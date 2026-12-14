@@ -1,0 +1,169 @@
+import type { MapBox, MapDefinition } from '@tactical/shared';
+
+/**
+ * "Training Yard" — original prototype map used to test movement and physics (TASK 001–003).
+ * Layout (top view, -Z is north): spawn in the south, cover and crates in the centre,
+ * a ramp platform (NE), a stair platform (NW), a crouch-only tunnel (E).
+ */
+
+const WALL_HEIGHT = 4;
+const HALF = 24; // inner half size of the yard, m
+
+// Ramp: rises from z = -3 (y = 0) to z = -9 (y = 2) at x = 14.
+const RAMP_RISE = 2;
+const RAMP_RUN = 6;
+const RAMP_THICKNESS = 0.4;
+const RAMP_ANGLE = Math.atan2(RAMP_RISE, RAMP_RUN);
+const RAMP_LENGTH = Math.hypot(RAMP_RISE, RAMP_RUN) + 0.2; // small overlap into the platform
+
+// Crouch tunnel: clear height between floor and roof.
+const TUNNEL_CLEARANCE = 1.4;
+
+const stairs: MapBox[] = Array.from({ length: 6 }, (_, i) => {
+  const step = i + 1;
+  const height = step / 3; // 0.333 m risers (below autostep height)
+  return {
+    id: `stair-${step}`,
+    center: { x: -14, y: height / 2, z: -6 - (step - 0.5) * 0.5 },
+    size: { x: 3, y: height, z: 0.5 },
+    surface: 'concrete',
+    look: 'stone',
+  };
+});
+
+const solids: MapBox[] = [
+  // Ground and perimeter
+  { id: 'ground', center: { x: 0, y: -0.5, z: 0 }, size: { x: 56, y: 1, z: 56 }, surface: 'sand', look: 'sand' },
+  {
+    id: 'wall-north',
+    center: { x: 0, y: WALL_HEIGHT / 2, z: -HALF - 0.5 },
+    size: { x: 2 * HALF + 2, y: WALL_HEIGHT, z: 1 },
+    surface: 'concrete',
+    look: 'plaster',
+  },
+  {
+    id: 'wall-south',
+    center: { x: 0, y: WALL_HEIGHT / 2, z: HALF + 0.5 },
+    size: { x: 2 * HALF + 2, y: WALL_HEIGHT, z: 1 },
+    surface: 'concrete',
+    look: 'plaster',
+  },
+  {
+    id: 'wall-west',
+    center: { x: -HALF - 0.5, y: WALL_HEIGHT / 2, z: 0 },
+    size: { x: 1, y: WALL_HEIGHT, z: 2 * HALF },
+    surface: 'concrete',
+    look: 'plaster',
+  },
+  {
+    id: 'wall-east',
+    center: { x: HALF + 0.5, y: WALL_HEIGHT / 2, z: 0 },
+    size: { x: 1, y: WALL_HEIGHT, z: 2 * HALF },
+    surface: 'concrete',
+    look: 'plaster',
+  },
+
+  // Central concrete pad (surface detection test: sand -> concrete)
+  { id: 'pad', center: { x: 0, y: 0.05, z: 0 }, size: { x: 10, y: 0.1, z: 10 }, surface: 'concrete', look: 'concrete' },
+
+  // Crates
+  { id: 'crate-1', center: { x: 4, y: 0.5, z: -4 }, size: { x: 1, y: 1, z: 1 }, surface: 'wood', look: 'woodCrate' },
+  { id: 'crate-2', center: { x: 5.05, y: 0.5, z: -4 }, size: { x: 1, y: 1, z: 1 }, surface: 'wood', look: 'woodCrate' },
+  { id: 'crate-3', center: { x: 4.5, y: 1.5, z: -4 }, size: { x: 1, y: 1, z: 1 }, surface: 'wood', look: 'woodCrate' },
+  {
+    id: 'crate-big',
+    center: { x: -5, y: 0.6, z: -6 },
+    size: { x: 1.2, y: 1.2, z: 1.2 },
+    surface: 'wood',
+    look: 'woodCrate',
+  },
+  {
+    id: 'crate-metal',
+    center: { x: -6.5, y: 0.5, z: 2 },
+    size: { x: 1, y: 1, z: 1 },
+    surface: 'metal',
+    look: 'metalCrate',
+  },
+
+  // Cover wall and pillar
+  { id: 'cover-wall', center: { x: 0, y: 0.6, z: -10 }, size: { x: 8, y: 1.2, z: 0.4 }, surface: 'concrete', look: 'concrete' },
+  { id: 'pillar', center: { x: 8, y: 2, z: 4 }, size: { x: 1.5, y: 4, z: 1.5 }, surface: 'concrete', look: 'concrete' },
+
+  // L-shaped inner wall (west)
+  { id: 'l-wall-a', center: { x: -10, y: 1.5, z: 6 }, size: { x: 0.5, y: 3, z: 8 }, surface: 'concrete', look: 'plaster' },
+  { id: 'l-wall-b', center: { x: -7, y: 1.5, z: 10 }, size: { x: 6, y: 3, z: 0.5 }, surface: 'concrete', look: 'plaster' },
+
+  // Ramp platform (north-east)
+  { id: 'platform-east', center: { x: 14, y: 1, z: -12 }, size: { x: 6, y: 2, z: 6 }, surface: 'concrete', look: 'stone' },
+  {
+    id: 'ramp',
+    center: {
+      x: 14,
+      y: RAMP_RISE / 2 - (RAMP_THICKNESS / 2) * Math.cos(RAMP_ANGLE),
+      z: -3 - RAMP_RUN / 2 - (RAMP_THICKNESS / 2) * Math.sin(RAMP_ANGLE),
+    },
+    size: { x: 3, y: RAMP_THICKNESS, z: RAMP_LENGTH },
+    rotation: { x: RAMP_ANGLE, y: 0, z: 0 },
+    surface: 'wood',
+    look: 'concrete',
+  },
+
+  // Stair platform (north-west)
+  { id: 'platform-west', center: { x: -14, y: 1, z: -12 }, size: { x: 6, y: 2, z: 6 }, surface: 'concrete', look: 'stone' },
+  ...stairs,
+
+  // Crouch-only tunnel (east): 3 m wide inside, 4 m long
+  {
+    id: 'tunnel-roof',
+    center: { x: 14, y: TUNNEL_CLEARANCE + 0.15, z: 8 },
+    size: { x: 3.6, y: 0.3, z: 4 },
+    surface: 'concrete',
+    look: 'concrete',
+  },
+  {
+    id: 'tunnel-left',
+    center: { x: 12.35, y: TUNNEL_CLEARANCE / 2, z: 8 },
+    size: { x: 0.3, y: TUNNEL_CLEARANCE, z: 4 },
+    surface: 'concrete',
+    look: 'stone',
+  },
+  {
+    id: 'tunnel-right',
+    center: { x: 15.65, y: TUNNEL_CLEARANCE / 2, z: 8 },
+    size: { x: 0.3, y: TUNNEL_CLEARANCE, z: 4 },
+    surface: 'concrete',
+    look: 'stone',
+  },
+];
+
+export const TRAINING_GROUND: MapDefinition = {
+  id: 'training',
+  name: 'Training Yard',
+  solids,
+  spawns: [
+    { position: { x: 0, y: 0, z: 18 }, yaw: 0 },
+    { position: { x: 4, y: 0, z: 18 }, yaw: 0 },
+  ],
+  killY: -30,
+  environment: {
+    skyColor: '#9cc3e4',
+    fogColor: '#d9c9a3',
+    fogNear: 45,
+    fogFar: 140,
+    sunDirection: { x: 0.45, y: 0.8, z: 0.35 },
+    shadowExtent: 34,
+  },
+};
+
+/** Named reference points of this map (used by tests and debugging). */
+export const TRAINING_GROUND_LANDMARKS = {
+  spawn: { x: 0, y: 0, z: 18 },
+  southWallInnerZ: HALF,
+  rampBottom: { x: 14, y: 0, z: -1.5 },
+  platformTopY: RAMP_RISE,
+  stairsBottom: { x: -14, y: 0, z: -4.5 },
+  tunnelEntrance: { x: 14, y: 0, z: 11.5 },
+  tunnelCenter: { x: 14, y: 0, z: 8 },
+  tunnelClearance: TUNNEL_CLEARANCE,
+  concretePadCenter: { x: 0, y: 0.1, z: 0 },
+} as const;

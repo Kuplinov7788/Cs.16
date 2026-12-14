@@ -1,0 +1,35 @@
+import { isFiniteVec3, type MapDefinition } from '@tactical/shared';
+
+/** Returns a list of human-readable problems (empty = valid). Cheap; run in tests for every map. */
+export const validateMapDefinition = (map: MapDefinition): string[] => {
+  const problems: string[] = [];
+  const ids = new Set<string>();
+  if (map.spawns.length === 0) problems.push('map has no spawn points');
+  for (const solid of map.solids) {
+    if (ids.has(solid.id)) problems.push(`duplicate solid id "${solid.id}"`);
+    ids.add(solid.id);
+    if (!isFiniteVec3(solid.center)) problems.push(`solid "${solid.id}" has a non-finite center`);
+    if (!isFiniteVec3(solid.size) || solid.size.x <= 0 || solid.size.y <= 0 || solid.size.z <= 0) {
+      problems.push(`solid "${solid.id}" must have a positive finite size`);
+    }
+    if (solid.rotation && !isFiniteVec3(solid.rotation)) problems.push(`solid "${solid.id}" has a non-finite rotation`);
+  }
+  map.spawns.forEach((spawn, index) => {
+    if (!isFiniteVec3(spawn.position) || !Number.isFinite(spawn.yaw)) {
+      problems.push(`spawn #${index} is not finite`);
+      return;
+    }
+    if (spawn.position.y <= map.killY) problems.push(`spawn #${index} is below killY`);
+    // A spawn must not start inside an (unrotated) solid; the point is lifted slightly above the feet.
+    const p = { x: spawn.position.x, y: spawn.position.y + 0.1, z: spawn.position.z };
+    for (const solid of map.solids) {
+      if (solid.rotation) continue;
+      const inside =
+        Math.abs(p.x - solid.center.x) < solid.size.x / 2 &&
+        Math.abs(p.y - solid.center.y) < solid.size.y / 2 &&
+        Math.abs(p.z - solid.center.z) < solid.size.z / 2;
+      if (inside) problems.push(`spawn #${index} is inside solid "${solid.id}"`);
+    }
+  });
+  return problems;
+};

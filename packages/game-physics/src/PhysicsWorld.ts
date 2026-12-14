@@ -1,0 +1,231 @@
+import type { Collider, RigidBody, World } from '@dimforge/rapier3d-compat';
+import {
+  DEFAULT_PHYSICS_CONFIG,
+  IDENTITY_QUAT,
+  quatFromEulerXYZ,
+  type CharacterPhysicsConfig,
+  type MapDefinition,
+  type PhysicsConfig,
+  type SurfaceMaterial,
+  type Vec3,
+} from '@tactical/shared';
+import { CharacterBody } from './CharacterBody';
+import { CollisionGroups } from './collisionGroups';
+import type {
+  ProjectileHandle,
+  ProjectileOptions,
+  RaycastHit,
+  RaycastOptions,
+  SensorBoxOptions,
+  SensorZone,
+} from './queries';
+import { initPhysics, type RapierModule } from './rapier';
+
+const DEFAULT_PROJECTILE_DENSITY = 800; // kg/m³ — a 5 cm grenade weighs ≈ 0.4 kg
+const DEFAULT_PROJECTILE_LINEAR_DAMPING = 0.05;
+const DEFAULT_PROJECTILE_ANGULAR_DAMPING = 0.5;
+
+const copyVec = (v: { x: number; y: number; z: number }): Vec3 => ({ x: v.x, y: v.y, z: v.z });
+
+/**
+ * Physics world for one match or one local session. React/three independent; runs in the browser
+ * and in Node.js (server-authoritative simulation, D-004).
+ *
+ * Tick contract: move characters (CharacterBody.move), then call `step()` once per fixed tick.
+ */
+export class PhysicsWorld {
+  readonly world: World;
+  private readonly surfaceByCollider = new Map<number, SurfaceMaterial>();
+  private staticBody: RigidBody | null = null;
+  private staticColliderHandles: number[] = [];
+  private disposed = false;
+
+  private constructor(
+    readonly rapier: RapierModule,
+    readonly config: PhysicsConfig,
+  ) {
+    this.world = new rapier.World({ x: 0, y: -config.gravity, z: 0 });
+    this.world.timestep = 1 / config.tickRate;
+  }
+
+  /** Initialises Rapier (once) and creates an empty world. */
+  static async create(config: PhysicsConfig = DEFAULT_PHYSICS_CONFIG): Promise<PhysicsWorld> {
+    const rapier = await initPhysics();
+    return new PhysicsWorld(rapier, config);
+  }
+
+  /** Fixed simulation step, s. */
+  get fixedDelta(): number {
+    return 1 / this.config.tickRate;
+  }
+
+  get isDisposed(): boolean {
+    return this.disposed;
+  }
+
+  /** Builds static colliders for every solid of the map (replaces a previously loaded map). */
+  loadMap(map: MapDefinition): void {
+    this.assertAlive();
+    this.clearMap();
+    const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.fixed());
+    for (const solid of map.solids) {
+      const props = this.config.surfaces[solid.surface];
+      const rotation = solid.rotation
+        ? quatFromEulerXYZ(solid.rotation.x, solid.rotation.y, solid.rotation.z)
+        : IDENTITY_QUAT;
+      const desc = this.rapier.ColliderDesc.cuboid(solid.size.x / 2, solid.size.y / 2, solid.size.z / 2)
+        .setTranslation(solid.center.x, solid.center.y, solid.center.z)
+        .setRotation(rotation)
+        .setFriction(props.friction)
+        .setRestitution(props.restitution)
+        .setCollisionGroups(CollisionGroups.world);
+      const collider = this.world.createCollider(desc, body);
+      this.surfaceByCollider.set(collider.handle, solid.surface);
+      this.staticColliderHandles.push(collider.handle);
+    }
+    this.staticBody = body;
+    this.refreshQueries();
+  }
+
+  /**
+   * Makes added, removed or teleported colliders visible to scene queries (raycasts, KCC) without
+   * advancing the simulation. Rapier 0.21 updates its query BVH only inside `step()`, so this runs a
+   * zero-length step. Called automatically by `loadMap`; call it after creating sensors/projectiles if a
+   * query must see them before the next regular step.
+   */
+  refreshQueries(): void {
+    this.assertAlive();
+    const timestep = this.world.timestep;
+    this.world.timestep = 0;
+    this.world.step();
+    this.world.timestep = timestep;
+  }
+
+  /** Removes the static map geometry. */
+  clearMap(): void {
+    this.assertAlive();
+    if (this.staticBody) {
+      this.world.removeRigidBody(this.staticBody); // also removes its colliders
+      this.staticBody = null;
+    }
+    for (const handle of this.staticColliderHandles) this.surfaceByCollider.delete(handle);
+    this.staticColliderHandles = [];
+  }
+
+  /** Advances the simulation by one fixed step (`1 / tickRate`). */
+  step(): void {
+    this.assertAlive();
+    this.world.step();
+  }
+
+  /** Creates a player capsule driven by Rapier's kinematic character controller. */
+  createCharacter(feet: Vec3, config: CharacterPhysicsConfig = this.config.character): CharacterBody {
+    this.assertAlive();
+    return new CharacterBody(this, feet, config);
+  }
+
+  /** Surface material of a static collider, or null if unknown. */
+  surfaceOf(colliderHandle: number): SurfaceMaterial | null {
+    return this.surfaceByCollider.get(colliderHandle) ?? null;
+  }
+
+  /**
+   * Closest ray hit. Reusable for bullets (default groups), line-of-sight and ground probes.
+   * `direction` does not need to be normalised.
+   */
+  raycast(origin: Vec3, direction: Vec3, maxDistance: number, options: RaycastOptions = {}): RaycastHit | null {
+    this.assertAlive();
+    const length = Math.hypot(direction.x, direction.y, direction.z);
+    if (!(length > 0) || !(maxDistance > 0) || !Number.isFinite(length)) return null;
+    const dir = { x: direction.x / length, y: direction.y / length, z: direction.z / length };
+    const ray = new this.rapier.Ray(origin, dir);
+    const exclude =
+      options.excludeColliderHandle === undefined ? undefined : this.world.getCollider(options.excludeColliderHandle);
+    const flags = options.includeSensors ? undefined : this.rapier.QueryFilterFlags.EXCLUDE_SENSORS;
+    const hit = this.world.castRayAndGetNormal(
+      ray,
+      maxDistance,
+      true,
+      flags,
+      options.groups ?? CollisionGroups.bulletQuery,
+      exclude ?? undefined,
+    );
+    if (!hit) return null;
+    const t = hit.timeOfImpact;
+    return {
+      point: { x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t },
+      normal: copyVec(hit.normal),
+      distance: t,
+      colliderHandle: hit.collider.handle,
+      surface: this.surfaceOf(hit.collider.handle),
+    };
+  }
+
+  /** Dynamic sphere with continuous collision detection (grenades, dropped bomb). */
+  createProjectile(options: ProjectileOptions): ProjectileHandle {
+    this.assertAlive();
+    const { rapier, world } = this;
+    const body = world.createRigidBody(
+      rapier.RigidBodyDesc.dynamic()
+        .setTranslation(options.position.x, options.position.y, options.position.z)
+        .setLinvel(options.velocity.x, options.velocity.y, options.velocity.z)
+        .setLinearDamping(options.linearDamping ?? DEFAULT_PROJECTILE_LINEAR_DAMPING)
+        .setAngularDamping(options.angularDamping ?? DEFAULT_PROJECTILE_ANGULAR_DAMPING)
+        .setCcdEnabled(true),
+    );
+    let desc = rapier.ColliderDesc.ball(options.radius)
+      .setDensity(options.density ?? DEFAULT_PROJECTILE_DENSITY)
+      .setCollisionGroups(CollisionGroups.projectile);
+    if (options.restitution !== undefined) desc = desc.setRestitution(options.restitution);
+    if (options.friction !== undefined) desc = desc.setFriction(options.friction);
+    const collider: Collider = world.createCollider(desc, body);
+    let removed = false;
+    return {
+      colliderHandle: collider.handle,
+      position: () => copyVec(body.translation()),
+      velocity: () => copyVec(body.linvel()),
+      isSleeping: () => body.isSleeping(),
+      dispose: () => {
+        if (removed || this.disposed) return;
+        removed = true;
+        world.removeRigidBody(body);
+      },
+    };
+  }
+
+  /** Box trigger volume (bomb site, buy zone). Does not block anything. */
+  createSensorBox(options: SensorBoxOptions): SensorZone {
+    this.assertAlive();
+    const { rapier, world } = this;
+    const desc = rapier.ColliderDesc.cuboid(options.halfExtents.x, options.halfExtents.y, options.halfExtents.z)
+      .setTranslation(options.center.x, options.center.y, options.center.z)
+      .setRotation(options.rotation ?? IDENTITY_QUAT)
+      .setSensor(true)
+      .setCollisionGroups(CollisionGroups.trigger);
+    const collider = world.createCollider(desc);
+    let removed = false;
+    return {
+      colliderHandle: collider.handle,
+      containsPoint: (point) => !removed && !this.disposed && collider.containsPoint(point),
+      dispose: () => {
+        if (removed || this.disposed) return;
+        removed = true;
+        world.removeCollider(collider, false);
+      },
+    };
+  }
+
+  /** Frees the WASM memory of the world. The instance (and its characters) must not be used afterwards. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.surfaceByCollider.clear();
+    this.staticColliderHandles = [];
+    this.staticBody = null;
+    this.world.free();
+  }
+
+  private assertAlive(): void {
+    if (this.disposed) throw new Error('PhysicsWorld has been disposed');
+  }
+}

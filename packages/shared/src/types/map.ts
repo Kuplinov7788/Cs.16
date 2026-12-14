@@ -1,0 +1,51 @@
+import type { Vec3 } from '../math/vec3';
+
+/** Physical surface type: used for footstep sounds, grenade bounce and surface detection. */
+export type SurfaceMaterial = 'sand' | 'concrete' | 'wood' | 'metal';
+
+export const SURFACE_MATERIALS: readonly SurfaceMaterial[] = ['sand', 'concrete', 'wood', 'metal'];
+
+/** Visual look of a solid (renderer picks texture/material). Independent of `surface`. */
+export type SolidLook = 'sand' | 'plaster' | 'concrete' | 'woodCrate' | 'metalCrate' | 'stone';
+
+/** Axis-aligned (optionally rotated) box solid. Pure data, shared by renderer, physics and server. */
+export interface MapBox {
+  readonly id: string;
+  /** Centre of the box, metres. */
+  readonly center: Vec3;
+  /** Full size (not half extents), metres. */
+  readonly size: Vec3;
+  /** Euler rotation, radians, XYZ order. Omitted = no rotation. */
+  readonly rotation?: Vec3;
+  readonly surface: SurfaceMaterial;
+  readonly look: SolidLook;
+}
+
+export interface SpawnPoint {
+  /** Feet position. */
+  readonly position: Vec3;
+  /** Facing direction, radians (0 = -Z). */
+  readonly yaw: number;
+}
+
+/** Render-only hints. Ignored by physics/server. */
+export interface MapEnvironment {
+  readonly skyColor: string;
+  readonly fogColor: string;
+  readonly fogNear: number;
+  readonly fogFar: number;
+  /** Direction towards the sun (does not need to be normalised). */
+  readonly sunDirection: Vec3;
+  /** Half size of the square area covered by the sun's shadow camera, metres. */
+  readonly shadowExtent: number;
+}
+
+export interface MapDefinition {
+  readonly id: string;
+  readonly name: string;
+  readonly solids: readonly MapBox[];
+  readonly spawns: readonly SpawnPoint[];
+  /** If a player's feet fall below this height they are respawned (safety net). */
+  readonly killY: number;
+  readonly environment: MapEnvironment;
+}

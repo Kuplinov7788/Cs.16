@@ -1,0 +1,35 @@
+import { z } from 'zod';
+import { DEFAULT_MOUSE_CONFIG } from './mouse';
+
+/** User-adjustable settings. Persisted on the client, so every value is validated (D-013). */
+export const userSettingsSchema = z.object({
+  mouseSensitivity: z
+    .number()
+    .finite()
+    .min(DEFAULT_MOUSE_CONFIG.minSensitivity)
+    .max(DEFAULT_MOUSE_CONFIG.maxSensitivity),
+  invertY: z.boolean(),
+});
+
+export type UserSettings = z.infer<typeof userSettingsSchema>;
+
+export const DEFAULT_USER_SETTINGS: UserSettings = Object.freeze({
+  mouseSensitivity: DEFAULT_MOUSE_CONFIG.defaultSensitivity,
+  invertY: false,
+});
+
+/**
+ * Parses untrusted settings (e.g. from localStorage). Every invalid or missing field falls back to its
+ * default independently, so one bad value never resets the others.
+ */
+export const parseUserSettings = (raw: unknown): UserSettings => {
+  const result: UserSettings = { ...DEFAULT_USER_SETTINGS };
+  if (typeof raw !== 'object' || raw === null) return result;
+  const record = raw as Record<string, unknown>;
+  const shape = userSettingsSchema.shape;
+  const sensitivity = shape.mouseSensitivity.safeParse(record['mouseSensitivity']);
+  if (sensitivity.success) result.mouseSensitivity = sensitivity.data;
+  const invertY = shape.invertY.safeParse(record['invertY']);
+  if (invertY.success) result.invertY = invertY.data;
+  return result;
+};
