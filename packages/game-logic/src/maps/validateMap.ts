@@ -13,6 +13,9 @@ export const validateMapDefinition = (map: MapDefinition): string[] => {
       problems.push(`solid "${solid.id}" must have a positive finite size`);
     }
     if (solid.rotation && !isFiniteVec3(solid.rotation)) problems.push(`solid "${solid.id}" has a non-finite rotation`);
+    if (solid.collision === false && solid.visible === false) {
+      problems.push(`solid "${solid.id}" is neither visible nor collidable`);
+    }
   }
   map.spawns.forEach((spawn, index) => {
     if (!isFiniteVec3(spawn.position) || !Number.isFinite(spawn.yaw)) {
@@ -23,7 +26,7 @@ export const validateMapDefinition = (map: MapDefinition): string[] => {
     // A spawn must not start inside an (unrotated) solid; the point is lifted slightly above the feet.
     const p = { x: spawn.position.x, y: spawn.position.y + 0.1, z: spawn.position.z };
     for (const solid of map.solids) {
-      if (solid.rotation) continue;
+      if (solid.rotation || solid.collision === false) continue;
       const inside =
         Math.abs(p.x - solid.center.x) < solid.size.x / 2 &&
         Math.abs(p.y - solid.center.y) < solid.size.y / 2 &&

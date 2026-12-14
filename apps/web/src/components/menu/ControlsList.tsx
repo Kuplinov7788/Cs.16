@@ -1,0 +1,23 @@
+import { uz } from '@/i18n/uz';
+
+const ROWS: ReadonlyArray<readonly [string, string]> = [
+  ['W A S D', uz.controls.move],
+  [uz.controls.mouse, uz.controls.look],
+  ['Shift', uz.controls.sprint],
+  ['Ctrl / C', uz.controls.crouch],
+  ['Space', uz.controls.jump],
+  ['Esc', uz.controls.menu],
+];
+
+export function ControlsList() {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 font-mono text-sm">
+      {ROWS.map(([keys, label]) => (
+        <div key={keys} className="contents">
+          <dt className="text-hud">{keys}</dt>
+          <dd className="text-stone-300">{label}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

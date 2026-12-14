@@ -1,0 +1,292 @@
+#!/usr/bin/env node
+/**
+ * Browser smoke test (D-014): starts `next start` on the production build, drives the game in the
+ * system Google Chrome (headless, via playwright-core — no browser download) and checks real behaviour
+ * through the read-only `?debug=1` hook. Screenshots go to <repo>/artifacts/e2e (git-ignored).
+ *
+ * Usage: npm run build && npm run test:e2e
+ * Env: E2E_PORT (default 3107), E2E_HEADED=1 to watch the run,
+ *      E2E_MODE=dev to test `next dev` instead (React StrictMode double mount, no build needed).
+ */
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const require = createRequire(import.meta.url);
+const appDir = fileURLToPath(new URL('..', import.meta.url));
+const artifactsDir = join(appDir, '..', '..', 'artifacts', 'e2e');
+const PORT = Number(process.env.E2E_PORT ?? 3107);
+const BASE = `http://127.0.0.1:${PORT}`;
+const MODE = process.env.E2E_MODE === 'dev' ? 'dev' : 'start';
+
+const SOUTH_WALL_INNER_Z = 24;
+const RADIUS = 0.35;
+const WALK_SPEED = 4.2;
+const RUN_SPEED = 6.4;
+const CROUCH_EYE = 1.02;
+const STAND_EYE = 1.62;
+const PITCH_LIMIT = (89 * Math.PI) / 180;
+
+/**
+ * Third-party warnings we cannot fix in our code. Every entry must reference bug-report.md.
+ * Any other console warning or error fails the run.
+ */
+const KNOWN_WARNINGS = [
+  // BR-004: @react-three/fiber 9.8.2 creates `new THREE.Clock()`; three r183+ deprecates Clock.
+  /THREE\.Clock: This module has been deprecated/,
+];
+
+if (MODE === 'start' && !existsSync(join(appDir, '.next', 'BUILD_ID'))) {
+  console.error('No production build found. Run `npm run build` first.');
+  process.exit(1);
+}
+mkdirSync(artifactsDir, { recursive: true });
+
+const results = [];
+const check = (name, ok, details = '') => {
+  results.push({ name, ok: Boolean(ok), details });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${details ? `  — ${details}` : ''}`);
+};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const fmt = (n) => (typeof n === 'number' ? n.toFixed(3) : String(n));
+
+const startServer = async () => {
+  const nextBin = require.resolve('next/dist/bin/next');
+  const server = spawn(process.execPath, [nextBin, MODE, '-p', String(PORT), '-H', '127.0.0.1'], {
+    cwd: appDir,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  server.stdout.on('data', (d) => (output += d));
+  server.stderr.on('data', (d) => (output += d));
+  const deadline = Date.now() + 120_000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error(`next start exited early:\n${output}`);
+    try {
+      const res = await fetch(BASE);
+      if (res.ok) return server;
+    } catch {
+      /* not up yet */
+    }
+    await sleep(300);
+  }
+  server.kill('SIGTERM');
+  throw new Error(`next start did not answer within 60 s:\n${output}`);
+};
+
+const run = async () => {
+  const server = await startServer();
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    headless: process.env.E2E_HEADED !== '1',
+    args: ['--enable-unsafe-swiftshader'],
+  });
+  const consoleErrors = [];
+  const knownWarnings = [];
+  const failedRequests = [];
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const page = await context.newPage();
+    page.on('console', (msg) => {
+      if (msg.type() !== 'error' && msg.type() !== 'warning') return;
+      const text = `[${msg.type()}] ${msg.text()}`;
+      if (msg.type() === 'warning' && KNOWN_WARNINGS.some((re) => re.test(msg.text()))) knownWarnings.push(text);
+      else consoleErrors.push(text);
+    });
+    page.on('response', (res) => {
+      if (res.status() >= 400) failedRequests.push(`${res.status()} ${res.url()}`);
+    });
+    page.on('pageerror', (err) => consoleErrors.push(`[pageerror] ${err.message}`));
+
+    // ---- Main menu -------------------------------------------------------------------------------
+    const home = await page.goto(BASE);
+    check('home page responds 200', home?.status() === 200, `status ${home?.status()}`);
+    const headers = home?.headers() ?? {};
+    check(
+      'security headers present',
+      headers['x-content-type-options'] === 'nosniff' && headers['x-frame-options'] === 'DENY' && !headers['x-powered-by'],
+    );
+    check('main menu title visible', await page.getByRole('heading', { name: 'TACTICAL FPS' }).isVisible());
+    const playLink = page.getByRole('link', { name: "Mashg'ulot maydoni" });
+    check('play link points to /play', (await playLink.getAttribute('href')) === '/play');
+    await page.screenshot({ path: join(artifactsDir, '01-main-menu.png') });
+
+    // ---- Game page -------------------------------------------------------------------------------
+    await page.goto(`${BASE}/play?debug=1`);
+    await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });
+    check('game loads (Rapier WASM + map)', true);
+    await page.waitForFunction(() => Boolean(window.__TACTICAL_DEBUG__), null, { timeout: 10_000 });
+    // R3F sizes the canvas after its first ResizeObserver callback (default canvas size is 300x150).
+    await page
+      .waitForFunction(() => (document.querySelector('[data-testid="game-canvas"] canvas')?.width ?? 0) > 300, null, {
+        timeout: 5_000,
+      })
+      .catch(() => {});
+    const webgl = await page.evaluate(() => {
+      const canvas = document.querySelector('[data-testid="game-canvas"] canvas');
+      const gl = canvas?.getContext('webgl2');
+      return canvas ? { w: canvas.width, h: canvas.height, webgl2: Boolean(gl) } : null;
+    });
+    check('WebGL2 canvas fills the viewport', webgl && webgl.webgl2 && webgl.w >= 1280 && webgl.h >= 720, JSON.stringify(webgl));
+    await sleep(800);
+    await page.screenshot({ path: join(artifactsDir, '02-play-overlay.png') });
+
+    const snap = () => page.evaluate(() => window.__TACTICAL_DEBUG__.snapshot());
+    const locked = () => page.evaluate(() => window.__TACTICAL_DEBUG__.pointerLocked());
+
+    await page.getByTestId('play-button').click();
+    await page.waitForFunction(() => window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 5_000 }).catch(() => {});
+    const isLocked = await locked();
+    check('pointer lock acquired on click', isLocked);
+    if (!isLocked) throw new Error('Pointer lock unavailable in this browser; remaining checks need it.');
+    check('HUD visible while playing', await page.getByTestId('hud').isVisible());
+    // The crosshair container is 0x0 (centre anchor); its four lines are what is visible.
+    check('crosshair visible', await page.getByTestId('crosshair').locator('span').first().isVisible());
+
+    let s = await snap();
+    check('player stands on the ground at spawn', s.grounded && Math.abs(s.position.y) < 0.03, `y=${fmt(s.position.y)}`);
+    check('surface detected (sand)', s.surface === 'sand', String(s.surface));
+
+    // W — forward (-Z)
+    const z0 = s.position.z;
+    await page.keyboard.down('KeyW');
+    let maxWalk = 0;
+    for (let i = 0; i < 10; i++) {
+      await sleep(100);
+      const v = (await snap()).velocity;
+      maxWalk = Math.max(maxWalk, Math.hypot(v.x, v.z));
+    }
+    await page.keyboard.up('KeyW');
+    s = await snap();
+    check('W moves forward', z0 - s.position.z > 2.5, `Δz=${fmt(z0 - s.position.z)} m in ~1 s`);
+    check('walk speed matches config', Math.abs(maxWalk - WALK_SPEED) < 0.15, `max ${fmt(maxWalk)} m/s`);
+    await sleep(400);
+    s = await snap();
+    check('deceleration stops the player', Math.hypot(s.velocity.x, s.velocity.z) < 0.01);
+
+    // A / D — strafe
+    const x0 = s.position.x;
+    await page.keyboard.down('KeyD');
+    await sleep(500);
+    await page.keyboard.up('KeyD');
+    const xRight = (await snap()).position.x;
+    await page.keyboard.down('KeyA');
+    await sleep(500);
+    await page.keyboard.up('KeyA');
+    const xLeft = (await snap()).position.x;
+    check('D strafes right (+X), A strafes left', xRight > x0 + 1 && xLeft < xRight - 1, `x: ${fmt(x0)} → ${fmt(xRight)} → ${fmt(xLeft)}`);
+
+    // Shift — sprint
+    await page.keyboard.down('ShiftLeft');
+    await page.keyboard.down('KeyW');
+    let maxRun = 0;
+    for (let i = 0; i < 8; i++) {
+      await sleep(100);
+      const v = (await snap()).velocity;
+      maxRun = Math.max(maxRun, Math.hypot(v.x, v.z));
+    }
+    await page.keyboard.up('KeyW');
+    await page.keyboard.up('ShiftLeft');
+    check('Shift sprints at run speed', Math.abs(maxRun - RUN_SPEED) < 0.15, `max ${fmt(maxRun)} m/s`);
+    await sleep(400);
+
+    // Space — jump
+    await page.keyboard.press('Space');
+    let apex = 0;
+    for (let i = 0; i < 14; i++) {
+      await sleep(60);
+      apex = Math.max(apex, (await snap()).position.y);
+    }
+    await sleep(400);
+    s = await snap();
+    check('Space jumps (apex ≈ 1.05 m) and lands', apex > 0.8 && apex < 1.2 && s.grounded, `apex ${fmt(apex)} m`);
+
+    // Ctrl / C — crouch
+    for (const key of ['ControlLeft', 'KeyC']) {
+      await page.keyboard.down(key);
+      await sleep(400);
+      const c = await snap();
+      await page.keyboard.up(key);
+      await sleep(400);
+      const st = await snap();
+      check(
+        `${key} crouches (camera ${CROUCH_EYE} m) and releases (${STAND_EYE} m)`,
+        c.stance === 'crouching' && Math.abs(c.eyeHeight - CROUCH_EYE) < 0.01 && st.stance === 'standing' && Math.abs(st.eyeHeight - STAND_EYE) < 0.01,
+        `crouch eye ${fmt(c.eyeHeight)}, stand eye ${fmt(st.eyeHeight)}`,
+      );
+    }
+
+    // S — walk into the south wall: must not pass through
+    await page.keyboard.down('ShiftLeft');
+    await page.keyboard.down('KeyS');
+    await sleep(6500);
+    await page.keyboard.up('KeyS');
+    await page.keyboard.up('ShiftLeft');
+    s = await snap();
+    check(
+      'wall collision: cannot pass the south wall',
+      s.position.z <= SOUTH_WALL_INNER_Z - RADIUS + 0.02 && s.position.z > SOUTH_WALL_INNER_Z - RADIUS - 0.1,
+      `z=${fmt(s.position.z)} (wall face ${SOUTH_WALL_INNER_Z}, radius ${RADIUS})`,
+    );
+    check('never below the ground during the run', s.position.y > -0.03 && s.respawns === 0, `y=${fmt(s.position.y)}, respawns ${s.respawns}`);
+
+    // Mouse look
+    const yaw0 = (await snap()).yaw;
+    await page.mouse.move(640, 360);
+    for (let i = 1; i <= 10; i++) await page.mouse.move(640 + i * 20, 360);
+    const yaw1 = (await snap()).yaw;
+    check('mouse right turns right (yaw decreases)', yaw1 < yaw0 - 0.1, `yaw ${fmt(yaw0)} → ${fmt(yaw1)}`);
+    for (let i = 1; i <= 40; i++) await page.mouse.move(840, 360 + i * 25);
+    const pitchDown = (await snap()).pitch;
+    check('pitch is clamped at -89°', Math.abs(pitchDown + PITCH_LIMIT) < 1e-3, `pitch ${fmt(pitchDown)} rad`);
+    for (let i = 1; i <= 20; i++) await page.mouse.move(840, 1360 - i * 25);
+    await sleep(300);
+    await page.screenshot({ path: join(artifactsDir, '03-in-game.png') });
+
+    // HUD values (10 Hz updates)
+    const hudSpeed = await page.getByTestId('hud-speed').textContent();
+    check('HUD shows speed', /m\/s/.test(hudSpeed ?? ''), String(hudSpeed));
+
+    // Escape — menu
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 3_000 }).catch(() => {});
+    check('Escape releases pointer lock', !(await locked()));
+    check('menu overlay shown after Escape', await page.getByTestId('pause-overlay').isVisible());
+    const playText = await page.getByTestId('play-button').textContent();
+    check('overlay offers "Davom etish" after the first start', playText?.includes('Davom etish'), String(playText));
+
+    // Settings: sensitivity persists across reloads (localStorage, Zod-validated)
+    await page.getByTestId('sensitivity-slider').fill('2.5');
+    const shown = await page.getByTestId('sensitivity-value').textContent();
+    check('sensitivity slider updates value', shown === '2.50', String(shown));
+    await page.reload();
+    await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });
+    const persisted = await page.getByTestId('sensitivity-value').textContent();
+    check('sensitivity persists after reload', persisted === '2.50', String(persisted));
+    await page.evaluate(() => localStorage.setItem('tactical-fps.settings', JSON.stringify({ state: { mouseSensitivity: 1e9, invertY: 'x' }, version: 1 })));
+    await page.reload();
+    await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });
+    const sanitized = await page.getByTestId('sensitivity-value').textContent();
+    check('tampered settings fall back to defaults', sanitized === '1.00', String(sanitized));
+    await page.screenshot({ path: join(artifactsDir, '04-menu-overlay.png') });
+
+    check('no failed HTTP requests', failedRequests.length === 0, failedRequests.slice(0, 5).join(' | '));
+    check('no console errors or unknown warnings', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
+    if (knownWarnings.length > 0) console.log(`INFO  known third-party warnings: ${knownWarnings.length} (see bug-report.md)`);
+  } finally {
+    await browser.close();
+    server.kill('SIGTERM');
+  }
+};
+
+try {
+  await run();
+} catch (error) {
+  check('smoke run completed', false, error instanceof Error ? error.message : String(error));
+}
+const failed = results.filter((r) => !r.ok);
+console.log(`\n[next ${MODE}] ${results.length - failed.length}/${results.length} checks passed. Screenshots: ${artifactsDir}`);
+process.exit(failed.length === 0 ? 0 : 1);

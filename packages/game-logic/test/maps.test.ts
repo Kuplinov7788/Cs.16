@@ -29,3 +29,20 @@ describe('maps', () => {
     expect(isMapId('unknown')).toBe(false);
   });
 });
+
+describe('training map stairs', () => {
+  it('uses visual steps with an invisible clip ramp', () => {
+    const map = getMapDefinition('training');
+    const clip = map.solids.find((s) => s.id === 'stairs-clip');
+    expect(clip?.visible).toBe(false);
+    const steps = map.solids.filter((s) => s.id.startsWith('stair-'));
+    expect(steps).toHaveLength(6);
+    expect(steps.filter((s) => s.collision !== false)).toHaveLength(1); // only the top step collides
+  });
+
+  it('rejects a solid that is neither visible nor collidable', () => {
+    const map = getMapDefinition('training');
+    const ghost = { ...map.solids[0]!, id: 'ghost', collision: false, visible: false };
+    expect(validateMapDefinition({ ...map, solids: [...map.solids, ghost] }).some((p) => p.includes('ghost'))).toBe(true);
+  });
+});

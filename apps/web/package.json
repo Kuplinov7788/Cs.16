@@ -9,7 +9,9 @@
     "start": "next start",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint .",
-    "test:e2e": "node e2e/smoke.mjs"
+    "test:e2e": "node e2e/smoke.mjs",
+    "test": "vitest run",
+    "test:e2e:dev": "E2E_MODE=dev node e2e/smoke.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

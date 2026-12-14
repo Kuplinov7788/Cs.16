@@ -19,17 +19,43 @@ const RAMP_LENGTH = Math.hypot(RAMP_RISE, RAMP_RUN) + 0.2; // small overlap into
 // Crouch tunnel: clear height between floor and roof.
 const TUNNEL_CLEARANCE = 1.4;
 
-const stairs: MapBox[] = Array.from({ length: 6 }, (_, i) => {
+// Stairs: 6 visual steps (0.333 m risers, 0.5 m treads) from z = -6 to z = -9.
+// Rapier's autostep hitches for a few ticks on every step (bug-report.md BR-003), so — as is common in the
+// genre — the steps are visual only and an invisible "clip ramp" through their front edges carries the player.
+const STAIR_STEPS = 6;
+const STAIR_RISER = RAMP_RISE / STAIR_STEPS;
+const STAIR_TREAD = 0.5;
+const stairs: MapBox[] = Array.from({ length: STAIR_STEPS }, (_, i) => {
   const step = i + 1;
-  const height = step / 3; // 0.333 m risers (below autostep height)
+  const height = step * STAIR_RISER;
   return {
     id: `stair-${step}`,
-    center: { x: -14, y: height / 2, z: -6 - (step - 0.5) * 0.5 },
-    size: { x: 3, y: height, z: 0.5 },
+    center: { x: -14, y: height / 2, z: -6 - (step - 0.5) * STAIR_TREAD },
+    size: { x: 3, y: height, z: STAIR_TREAD },
     surface: 'concrete',
     look: 'stone',
+    // The top step is flush with the platform and keeps its collider; the others are under the clip ramp.
+    collision: step === STAIR_STEPS,
   };
 });
+
+// Clip ramp through the front edges of the steps: from (z = -5.5, y = 0) to (z = -8.5, y = 2).
+const CLIP_RUN = (STAIR_STEPS - 1) * STAIR_TREAD + STAIR_TREAD; // 3 m
+const CLIP_ANGLE = Math.atan2(RAMP_RISE, CLIP_RUN);
+const CLIP_THICKNESS = 0.2;
+const stairsClip: MapBox = {
+  id: 'stairs-clip',
+  center: {
+    x: -14,
+    y: RAMP_RISE / 2 - (CLIP_THICKNESS / 2) * Math.cos(CLIP_ANGLE),
+    z: -5.5 - CLIP_RUN / 2 - (CLIP_THICKNESS / 2) * Math.sin(CLIP_ANGLE),
+  },
+  size: { x: 3, y: CLIP_THICKNESS, z: Math.hypot(RAMP_RISE, CLIP_RUN) + 0.05 },
+  rotation: { x: CLIP_ANGLE, y: 0, z: 0 },
+  surface: 'concrete',
+  look: 'stone',
+  visible: false,
+};
 
 const solids: MapBox[] = [
   // Ground and perimeter
@@ -111,6 +137,7 @@ const solids: MapBox[] = [
   // Stair platform (north-west)
   { id: 'platform-west', center: { x: -14, y: 1, z: -12 }, size: { x: 6, y: 2, z: 6 }, surface: 'concrete', look: 'stone' },
   ...stairs,
+  stairsClip,
 
   // Crouch-only tunnel (east): 3 m wide inside, 4 m long
   {

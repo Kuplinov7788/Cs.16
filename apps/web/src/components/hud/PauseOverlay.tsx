@@ -1,0 +1,128 @@
+'use client';
+
+import Link from 'next/link';
+import { useState, type RefObject } from 'react';
+import { motion } from 'framer-motion';
+import { DEFAULT_MOUSE_CONFIG } from '@tactical/shared';
+import { enterFullscreenWithKeyboardLock, isFullscreenSupported } from '@/game/input/fullscreen';
+import { uz } from '@/i18n/uz';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { ControlsList } from '@/components/menu/ControlsList';
+
+export type GameStatus = 'loading' | 'ready' | 'error';
+
+interface PauseOverlayProps {
+  readonly status: GameStatus;
+  readonly error: string | null;
+  readonly lockFailed: boolean;
+  readonly started: boolean;
+  readonly onPlay: () => void;
+  readonly fullscreenTarget: RefObject<HTMLDivElement | null>;
+}
+
+export function PauseOverlay({ status, error, lockFailed, started, onPlay, fullscreenTarget }: PauseOverlayProps) {
+  const sensitivity = useSettingsStore((s) => s.mouseSensitivity);
+  const invertY = useSettingsStore((s) => s.invertY);
+  const setSensitivity = useSettingsStore((s) => s.setMouseSensitivity);
+  const setInvertY = useSettingsStore((s) => s.setInvertY);
+  const reset = useSettingsStore((s) => s.reset);
+  const [fullscreenNote, setFullscreenNote] = useState<string | null>(null);
+  const fullscreenSupported = isFullscreenSupported();
+
+  const handleFullscreen = async () => {
+    const target = fullscreenTarget.current;
+    if (!target) return;
+    const result = await enterFullscreenWithKeyboardLock(target);
+    setFullscreenNote(result.keyboardLocked ? uz.overlay.fullscreenHint : result.fullscreen ? uz.overlay.crouchHint : null);
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.15 }}
+      className="absolute inset-0 z-10 flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-[2px]"
+      data-testid="pause-overlay"
+    >
+      <div className="w-full max-w-md rounded-sm border border-stone-700/70 bg-black/75 p-6 font-mono text-stone-200 shadow-2xl">
+        <h1 className="text-xs uppercase tracking-[0.3em] text-stone-500">{uz.overlay.menuTitle}</h1>
+
+        {status === 'loading' && <p className="mt-4 text-hud">{uz.overlay.loading}</p>}
+        {status === 'error' && (
+          <div role="alert" className="mt-4 text-red-300">
+            <p>{uz.overlay.loadError}</p>
+            {error && <pre className="mt-2 whitespace-pre-wrap text-xs text-red-400/80">{error}</pre>}
+          </div>
+        )}
+        {status === 'ready' && (
+          <button
+            type="button"
+            onClick={onPlay}
+            data-testid="play-button"
+            className="mt-4 w-full rounded-sm border border-hud/60 bg-hud/10 px-4 py-3 text-lg uppercase tracking-widest text-hud transition-colors hover:bg-hud/20"
+          >
+            {started ? uz.overlay.resume : uz.overlay.play}
+          </button>
+        )}
+        {lockFailed && (
+          <p role="alert" className="mt-2 text-sm text-amber-300">
+            {uz.overlay.lockFailed}
+          </p>
+        )}
+
+        <section className="mt-6 space-y-3 border-t border-stone-800 pt-4 text-sm">
+          <label className="block">
+            <span className="flex justify-between">
+              <span>{uz.overlay.sensitivity}</span>
+              <span className="text-hud" data-testid="sensitivity-value">
+                {sensitivity.toFixed(2)}
+              </span>
+            </span>
+            <input
+              type="range"
+              min={DEFAULT_MOUSE_CONFIG.minSensitivity}
+              max={DEFAULT_MOUSE_CONFIG.maxSensitivity}
+              step={DEFAULT_MOUSE_CONFIG.sensitivityStep}
+              value={sensitivity}
+              onChange={(e) => setSensitivity(Number(e.target.value))}
+              className="mt-1 w-full accent-[var(--color-hud)]"
+              data-testid="sensitivity-slider"
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={invertY} onChange={(e) => setInvertY(e.target.checked)} />
+            <span>{uz.overlay.invertY}</span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={reset}
+              className="rounded-sm border border-stone-700 px-3 py-1 text-xs text-stone-300 hover:bg-stone-800"
+            >
+              {uz.overlay.resetSettings}
+            </button>
+            {fullscreenSupported && (
+              <button
+                type="button"
+                onClick={() => void handleFullscreen()}
+                className="rounded-sm border border-stone-700 px-3 py-1 text-xs text-stone-300 hover:bg-stone-800"
+              >
+                {uz.overlay.fullscreen}
+              </button>
+            )}
+          </div>
+          {fullscreenNote && <p className="text-xs text-stone-400">{fullscreenNote}</p>}
+          <p className="text-xs text-stone-500">{uz.overlay.crouchHint}</p>
+        </section>
+
+        <section className="mt-6 border-t border-stone-800 pt-4">
+          <ControlsList />
+        </section>
+
+        <Link href="/" className="mt-6 inline-block text-sm text-stone-400 underline-offset-4 hover:text-hud hover:underline">
+          ← {uz.overlay.mainMenu}
+        </Link>
+      </div>
+    </motion.div>
+  );
+}

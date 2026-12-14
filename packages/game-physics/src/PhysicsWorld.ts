@@ -69,6 +69,7 @@ export class PhysicsWorld {
     this.clearMap();
     const body = this.world.createRigidBody(this.rapier.RigidBodyDesc.fixed());
     for (const solid of map.solids) {
+      if (solid.collision === false) continue; // visual-only solid
       const props = this.config.surfaces[solid.surface];
       const rotation = solid.rotation
         ? quatFromEulerXYZ(solid.rotation.x, solid.rotation.y, solid.rotation.z)

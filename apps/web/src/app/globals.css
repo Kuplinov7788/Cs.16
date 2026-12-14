@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --color-hud: #f2d27a;
+  --color-hud-dim: #b59a52;
+}
+
+html,
+body {
+  height: 100%;
+  background: #0b0b0c;
+  color: #e8e2d0;
+  overscroll-behavior: none;
+}

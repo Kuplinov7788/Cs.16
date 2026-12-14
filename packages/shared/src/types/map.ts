@@ -19,6 +19,10 @@ export interface MapBox {
   readonly rotation?: Vec3;
   readonly surface: SurfaceMaterial;
   readonly look: SolidLook;
+  /** Physics collider is created (default true). `false` = visual only (e.g. stair steps under a clip ramp). */
+  readonly collision?: boolean;
+  /** Rendered (default true). `false` = invisible clip brush (smooth stair ramp, map boundary). */
+  readonly visible?: boolean;
 }
 
 export interface SpawnPoint {

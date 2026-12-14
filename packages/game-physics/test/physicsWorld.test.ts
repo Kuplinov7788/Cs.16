@@ -309,3 +309,18 @@ describe('movement smoothness (regression for KCC stalls)', () => {
     expect(Math.max(...history.map((h) => Math.abs(h.position.y)))).toBeLessThan(0.02);
   });
 });
+
+describe('visual-only and clip solids', () => {
+  it('solids with collision: false create no collider; invisible clip solids still collide', async () => {
+    const p = await PhysicsWorld.create();
+    physics = p;
+    p.loadMap(
+      arena([
+        { ...box('visual', { x: 0, y: 2, z: -5 }, { x: 10, y: 4, z: 1 }), collision: false },
+        { ...box('clip', { x: 0, y: 2, z: 5 }, { x: 10, y: 4, z: 1 }), visible: false },
+      ]),
+    );
+    expect(p.raycast({ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: -1 }, 20)).toBeNull();
+    expect(p.raycast({ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }, 20)?.distance).toBeCloseTo(4.5);
+  });
+});
