@@ -12,11 +12,16 @@ Bu fayl faqat Claude Code'ga xos qisqa eslatmalar; MASTER_PROMPT bilan zid bo'ls
 npm install                # barcha workspace'lar
 npm run dev                # http://localhost:3000  (o'yin: /play)
 npm run typecheck          # barcha workspace'lar, tsc --noEmit
-npm run test               # Vitest (shared, game-logic, game-physics)
+npm run test               # Vitest (shared, game-logic, game-physics, web runtime)
 npm run check:boundaries   # import chegaralari
+npm run lint               # ESLint (apps/web)
 npm run build              # Next.js production build
-npm run test:e2e           # build'dan keyin: brauzer smoke test (tizim Chrome)
+npm run test:e2e           # build'dan keyin: brauzer smoke test (next start + tizim Chrome)
+npm run test:e2e:dev       # xuddi shu, next dev rejimida (React StrictMode)
+npm run verify             # boundaries + typecheck + test + build
 ```
+
+E2E skrinshotlari: `artifacts/e2e/` (git'ga kirmaydi). `apps/web/AGENTS.md` ni Next.js avtomatik yaratadi (D-025).
 
 ## Claude Code uchun eslatmalar
 - Katta o'zgarishdan oldin reja → kichik commit'lar.

@@ -6,52 +6,78 @@
 ## Phase 0 — Planning & Initialization
 
 - [x] T-000.1 12 ta AI memory / loyiha hujjati yaratildi
-- [ ] T-000.2 Git repository (`main`) va `.gitignore`, `.editorconfig`, `.nvmrc`
-- [ ] T-000.3 Monorepo tuzilmasi: `apps/web`, `apps/game-server`, `packages/shared`, `packages/game-logic`, `packages/game-physics`, `docs`, `prisma`
-- [ ] T-000.4 Har modul mas'uliyati va import yo'nalishlari (`architecture.md` §2–3)
-- [ ] T-000.5 Client ↔ server protokol rejasi (`docs/protocol.md`)
-- [ ] T-000.6 Dependency compatibility — real o'rnatish bilan tekshirish (`architecture.md` §9)
-- [ ] T-000.7 `scripts/check-boundaries.mjs` — import chegaralarini avtomatik tekshirish
-- [ ] T-000.8 Root skriptlar: `dev`, `build`, `typecheck`, `test`, `test:e2e`, `check:boundaries`
+- [x] T-000.2 Git repository (`main`) va `.gitignore`, `.editorconfig`, `.nvmrc`
+- [x] T-000.3 Monorepo tuzilmasi: `apps/web`, `apps/game-server`, `packages/shared`, `packages/game-logic`, `packages/game-physics`, `docs`, `prisma`
+- [x] T-000.4 Har modul mas'uliyati va import yo'nalishlari (`architecture.md` §2–3)
+- [x] T-000.5 Client ↔ server protokol rejasi (`docs/protocol.md`)
+- [x] T-000.6 Dependency compatibility — real o'rnatish bilan tekshirish (`architecture.md` §9)
+- [x] T-000.7 `scripts/check-boundaries.mjs` — import chegaralarini avtomatik tekshirish
+- [x] T-000.8 Root skriptlar: `dev`, `build`, `typecheck`, `test`, `test:e2e`, `check:boundaries`
 
 ## Phase 1 — Core prototype
 
 ### TASK 001 — Initial 3D FPS prototype
-- [ ] 001.1 Next.js app (`apps/web`) + Tailwind + R3F Canvas
-- [ ] 001.2 3D environment: ground, devorlar, yashiklar (map data → mesh)
-- [ ] 001.3 Lighting + shadows (directional sun, shadow map)
-- [ ] 001.4 First-person kamera + spawn nuqta
-- [ ] 001.5 Pointer Lock (bosish → lock, Esc → pauza)
-- [ ] 001.6 WASD, Shift, Ctrl, Space boshqaruvi
-- [ ] 001.7 Basic HUD (crosshair, holat, FPS)
-- [ ] 001.8 Gravity, collision, ground detection, jump
-- [ ] 001.9 Test: `npm run dev`, brauzer, typecheck, production build
+- [x] 001.1 Next.js app (`apps/web`) + Tailwind + R3F Canvas
+- [x] 001.2 3D environment: ground, devorlar, yashiklar (map data → mesh)
+- [x] 001.3 Lighting + shadows (directional sun, shadow map)
+- [x] 001.4 First-person kamera + spawn nuqta
+- [x] 001.5 Pointer Lock (bosish → lock, Esc → pauza)
+- [x] 001.6 WASD, Shift, Ctrl, Space boshqaruvi
+- [x] 001.7 Basic HUD (crosshair, holat, FPS)
+- [x] 001.8 Gravity, collision, ground detection, jump
+- [x] 001.9 Test: `npm run dev`, brauzer, typecheck, production build
 
 ### TASK 002 — Professional FPS player controller
-- [ ] 002.1 Controller React UI'dan mustaqil modul (`game-logic/movement` + `GameRuntime`)
-- [ ] 002.2 Acceleration / deceleration, air control
-- [ ] 002.3 Walk / run (sprint) / crouch tezliklari config'da
-- [ ] 002.4 Crouch: collider va kamera balandligi silliq o'zgaradi; ship ostida turib bo'lmaydi
-- [ ] 002.5 Jump: coyote time + jump buffer
-- [ ] 002.6 Mouse sensitivity sozlamasi (UI + localStorage + Zod), invert Y
-- [ ] 002.7 Yaw 360° erkin, pitch ±89° bilan cheklangan
-- [ ] 002.8 Key binding'lar alohida config'da
-- [ ] 002.9 Unit testlar (movement, look)
+- [x] 002.1 Controller React UI'dan mustaqil modul (`game-logic/movement` + `GameRuntime`)
+- [x] 002.2 Acceleration / deceleration, air control
+- [x] 002.3 Walk / run (sprint) / crouch tezliklari config'da
+- [x] 002.4 Crouch: collider va kamera balandligi silliq o'zgaradi; ship ostida turib bo'lmaydi
+- [x] 002.5 Jump: coyote time + jump buffer
+- [x] 002.6 Mouse sensitivity sozlamasi (UI + localStorage + Zod), invert Y
+- [x] 002.7 Yaw 360° erkin, pitch ±89° bilan cheklangan
+- [x] 002.8 Key binding'lar alohida config'da
+- [x] 002.9 Unit testlar (movement, look)
 
 ### TASK 003 — FPS physics system (Rapier)
-- [ ] 003.1 `PhysicsWorld` — React'siz, Node'da ham ishlaydi
-- [ ] 003.2 `CharacterBody` (KCC): gravity, ground/wall/box collision, slope, autostep, snap-to-ground
-- [ ] 003.3 Fixed timestep (64 Hz, accumulator, max sub-steps) + render interpolatsiya
-- [ ] 003.4 Collision groups (`WORLD`, `PLAYER`, `HITBOX`, `PROJECTILE`, `TRIGGER`, `DEBRIS`)
-- [ ] 003.5 Surface detection (material + normal)
-- [ ] 003.6 Reusable API: raycast (o'q), projectile (granata), sensor (bombsite)
-- [ ] 003.7 Safety net: `killY` dan pastga tushsa respawn
-- [ ] 003.8 Barcha qiymatlar config orqali
-- [ ] 003.9 Integration testlar (real Rapier)
+- [x] 003.1 `PhysicsWorld` — React'siz, Node'da ham ishlaydi
+- [x] 003.2 `CharacterBody` (KCC): gravity, ground/wall/box collision, slope, autostep, snap-to-ground (autostep hitch: BR-003, zinapoyada clip ramp — D-023)
+- [x] 003.3 Fixed timestep (64 Hz, accumulator, max sub-steps) + render interpolatsiya
+- [x] 003.4 Collision groups (`WORLD`, `PLAYER`, `HITBOX`, `PROJECTILE`, `TRIGGER`, `DEBRIS`)
+- [x] 003.5 Surface detection (material + normal)
+- [x] 003.6 Reusable API: raycast (o'q), projectile (granata), sensor (bombsite)
+- [x] 003.7 Safety net: `killY` dan pastga tushsa respawn
+- [x] 003.8 Barcha qiymatlar config orqali
+- [x] 003.9 Integration testlar (real Rapier)
+
+### TASK 003+ — implementatsiya davomida qo'shilganlar
+- [x] 003.10 Map flag'lari `collision` / `visible` (clip brush), zinapoya clip ramp (D-023)
+- [x] 003.11 `PhysicsWorld.refreshQueries()` — scene query BVH yangilash (D-022)
+- [x] 003.12 E2E smoke: `next start` va `next dev` rejimlari (D-026)
+- [x] 003.13 ESLint (next core-web-vitals + typescript) toza
 
 ### TASK 004 — Audit (Senior Code Review)
-- [ ] 004.1 Audit hisoboti `bug-report.md` da (Critical/High/Medium/Low)
-- [ ] 004.2 Tuzatishlar — alohida tasdiqlangan task orqali (TASK 005)
+- [x] 004.1 Audit hisoboti `bug-report.md` da (Critical 0 / High 1 / Medium 6 / Low 11) — topilmalar qayta tekshirildi (`qlindi.md` Q-008)
+- [ ] 004.2 Tuzatishlar — alohida tasdiqlangan task orqali (TASK 005, foydalanuvchi tasdig'ini kutmoqda)
+
+### TASK 005 — Audit tuzatishlari (⏳ tasdiq kutilmoqda)
+> Tuzatish faqat foydalanuvchi tasdig'idan keyin. Tavsiya etilgan tartib: High → Medium → Low.
+- [ ] 005.1 BR-001 (High) — mouse spike filtri faqat pointer lock o'zgargandan keyingi ~100 ms da; unit test
+- [ ] 005.2 BR-002 (Medium) — bloklangan harakatda tezlikni `appliedDelta/dt` ga tenglash; 60° qiyalik regression testi
+- [ ] 005.3 BR-005 (Medium) — `canStand` tekshiruv shakli to'liq balandlikda; ship 1.81 / 1.83 / 1.85 m testlari
+- [ ] 005.4 BR-017 (Medium) — sakrash `v₀ = sqrt(2gh) − g·dt/2`; apex testi ±2%
+- [ ] 005.5 BR-007 (Medium) — o'yin davomida `beforeunload` (Ctrl+W xavfsizlik to'ri); D-010 ga qo'shimcha
+- [ ] 005.6 BR-010 (Low) — respawn'dan keyin accumulator ≥ 0; regression test
+- [ ] 005.7 BR-009 (Low) — boundary check relative importlarni ham tekshiradi
+- [ ] 005.8 BR-011 / BR-012 / BR-013 (Low) — `memo(GameCanvas)`, `/play` error boundary, `pointerlockerror`
+- [ ] 005.9 BR-014 (Low) — statik shadow map (`autoUpdate = false`), pauzada render sekinlashadi
+- [ ] 005.10 BR-015 / BR-016 (Low) — CSP + HSTS, `?debug=1` aniq qiymat, tooling qamrovi (`*.mjs`, packages lint)
+- [ ] 005.11 BR-008 (Medium, qaror kerak) — server uchun packages build qadami yoki `tsx` (Phase 6 dan oldin)
+- [ ] 005.12 BR-003 (Medium, qisman) — ≤ 0.4 m to'siqlarda autostep hitch
+
+### Kelajakdagi movement yaxshilanishlari
+- [ ] Crouch-jump: havoda cho'kkanda oyoq ko'tariladi (markaz anchor), baland yashikka chiqish
+- [ ] Autostep hitch'ni yo'qotish (custom step-up yoki tezlikni saqlash) — BR-003
+- [ ] Key rebinding UI (config tayyor: `DEFAULT_KEY_BINDINGS`)
 
 ## Phase 2 — Weapons & combat
 - [ ] Qurol config tizimi (damage, fire rate, spread, recoil, magazine, price, speed modifier)

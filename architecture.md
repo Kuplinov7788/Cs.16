@@ -86,10 +86,13 @@ Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`).
 │   │   ├── src/components/hud/       # Hud, Crosshair, PauseOverlay
 │   │   ├── src/game/runtime/         # GameRuntime (React'siz)
 │   │   ├── src/game/input/           # InputManager, pointer lock
-│   │   ├── src/game/render/          # protsedural teksturalar
-│   │   ├── src/stores/               # Zustand: settings (persist), hud
+│   │   ├── src/game/runtime/*.test.ts # runtime integration testlari (Vitest, real Rapier)
+│   │   ├── src/game/render/          # protsedural teksturalar, world-UV box geometriya (three)
+│   │   ├── src/stores/               # Zustand: settings (persist + Zod), hud
 │   │   ├── src/i18n/uz.ts            # UI matnlari
-│   │   └── e2e/smoke.mjs             # brauzer smoke test (playwright-core + Chrome)
+│   │   ├── src/app/icon.svg          # favicon (original)
+│   │   ├── e2e/smoke.mjs             # brauzer smoke test (playwright-core + Chrome; start/dev rejim)
+│   │   └── AGENTS.md                 # Next.js 16 avtomatik yaratadi (D-025)
 │   └── game-server/                  # 📋 README (reja)
 ├── packages/
 │   ├── shared/src/
@@ -129,7 +132,12 @@ Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`).
 
 - **Timestep:** `1 / tickRate` (64 Hz), `maxSubSteps` = 8, frame dt 0.25 s bilan cheklanadi (tab fonda qolganda "spiral of death" yo'q).
 - **Character:** capsule (radius 0.35 m, bo'yi 1.8 m tik / 1.2 m crouch), KCC: offset 0.02, slope climb 46°, slide 30°,
-  autostep 0.4 m, snap-to-ground 0.3 m.
+  autostep 0.4 m, snap-to-ground 0.3 m. Capsule oyoqdan `skinWidth` yuqorida turadi (D-021).
+- **Gravity:** faqat havoda; yerda vertikal tezlik 0, kontaktni snap-to-ground ushlaydi (D-020).
+- **Tick shartnomasi:** har tick: `CharacterBody.move()` (barcha personajlar) → `PhysicsWorld.step()` bir marta.
+  `move()` step'siz ketma-ket chaqirilsa (reconciliation replay) collider o'zi sinxronlanadi.
+- **Scene query'lar:** Rapier 0.21 BVH faqat `step()` da yangilanadi → `refreshQueries()` (zero-dt step), `loadMap()` ichida avtomatik (D-022).
+- **Map solid flag'lari:** `collision: false` — faqat vizual; `visible: false` — ko'rinmas clip brush (zinapoya ramp'i, D-023).
 - **Crouch → stand:** `canStand()` — tik capsule bilan `intersectionWithShape` (o'z collider'i bundan mustasno). Shift ostida turib bo'lmaydi.
 - **Surface detection:** oyoq ostiga qisqa raycast → collider'ning `SurfaceMaterial`i (`sand`, `concrete`, `wood`, `metal`) + normal.
 - **Reusable API (keyingi bosqichlar uchun):** `raycast()` (o'q), `createProjectile()` (granata — dynamic sphere, restitution),
@@ -160,20 +168,34 @@ Qisqacha (to'liq: `docs/protocol.md`):
 
 | Paket | Versiya | Peer talabi | Tekshirildi |
 |---|---|---|---|
-| next | 16.5.x | react ^18.2 \|\| ^19 | ⏳ |
-| react / react-dom | 19.3.x | — | ⏳ |
-| @react-three/fiber | 9.8.x | react >=19 <19.4, three >=0.156 | ⏳ |
-| @react-three/drei | 10.7.x | fiber ^9, react ^19 | ⏳ |
-| three / @types/three | 0.187.x | — | ⏳ |
-| @dimforge/rapier3d-compat | 0.21.x | — (WASM inline) | ⏳ |
-| zustand | 5.1.x | react >=18 | ⏳ |
-| framer-motion | 15.0.x | react ^18 \|\| ^19 | ⏳ |
-| tailwindcss + @tailwindcss/postcss | 4.3.x | — | ⏳ |
-| zod | 4.6.x | — | ⏳ |
-| typescript | 6.0.x | (D-003) | ⏳ |
-| vitest | 5.1.x | — | ⏳ |
-| playwright-core | 1.66.x | tizim Chrome | ⏳ |
+| next | 16.5.1 | react ^18.2 \|\| ^19 | ✅ build + e2e |
+| react / react-dom | 19.3.1 | — | ✅ |
+| @react-three/fiber | 9.8.2 | react >=19 <19.4, three >=0.156 | ✅ (warning: BR-004) |
+| @react-three/drei | 10.7.9 | fiber ^9, react ^19 | ✅ (`Sky`) |
+| three / @types/three | 0.187.0 | — | ✅ |
+| @dimforge/rapier3d-compat | 0.21.0 | — (WASM inline) | ✅ brauzer + Node 26 |
+| zustand | 5.1.0 | react >=18 | ✅ |
+| framer-motion | 15.0.2 | react ^18 \|\| ^19 | ✅ |
+| tailwindcss + @tailwindcss/postcss | 4.3.5 | — | ✅ |
+| zod | 4.6.7 | — | ✅ |
+| typescript | 6.0.3 | eslint-config-next: `<6.1.0` (D-003 tasdiqlandi) | ✅ |
+| vitest | 5.1.2 | — | ✅ |
+| playwright-core | 1.66.0 | tizim Google Chrome | ✅ |
+| eslint + eslint-config-next | 9.39.x + 16.5.1 | eslint >=9 | ✅ (eslint 9 "deprecated" ogohlantirishi: BR-006) |
 | colyseus / @colyseus/sdk | 0.18.x | Node ≥22 | 📋 (Phase 6) |
 | prisma / @prisma/client | 7.10.x | `latest`=8.0.0-rc — ishlatilmaydi | 📋 (Phase 7) |
 
-Node: ≥22 (Colyseus talabi), lokal muhit: Node 26.11.1, npm 11.20.0.
+Node: ≥22 (Colyseus talabi), lokal muhit: Node 26.11.1, npm 11.20.0. `npm install` peer konfliktsiz o'tdi (2026-12-14).
+Eslatma: `@types/three` o'z ichida `@dimforge/rapier3d-compat@0.12.0` ni tortadi — faqat tiplar uchun, bundle'ga kirmaydi.
+
+## 10. Tekshiruv buyruqlari
+
+| Buyruq | Nima tekshiradi |
+|---|---|
+| `npm run check:boundaries` | §3 import qoidalari (game core'da React/three/zustand yo'qligi ham) |
+| `npm run typecheck` | 4 workspace, strict TS |
+| `npm run test` | Vitest: shared, game-logic, game-physics (real Rapier), web runtime |
+| `npm run lint` | ESLint (next core-web-vitals + typescript, React Compiler qoidalari) |
+| `npm run build` | Next.js production build |
+| `npm run test:e2e` / `test:e2e:dev` | Brauzer smoke: `next start` / `next dev` + tizim Chrome |
+| `npm run verify` | boundaries + typecheck + test + build |

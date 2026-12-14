@@ -122,3 +122,47 @@
 - **Qaror:** Rapier 32-bit interaction groups: `WORLD`, `PLAYER`, `HITBOX`, `PROJECTILE`, `TRIGGER`, `DEBRIS`.
   Preset'lar `packages/game-physics/src/collisionGroups.ts` da. Bullet raycast: `WORLD | HITBOX`; granata: `WORLD`;
   trigger (bombsite, buy zone) — sensor.
+
+---
+
+## D-020 — Yerda turganda gravity "push" berilmaydi
+- **Sana:** 2026-12-14 · **Holat:** Qabul qilindi (o'lchov asosida)
+- **Qaror:** `stepMovement` da o'yinchi yerda (`grounded`) bo'lsa vertikal tezlik 0; yerga yopishib turishni Rapier
+  `snapToGround` ta'minlaydi. Gravity faqat havoda qo'llanadi.
+- **Sabab (dalil):** har tick kichik pastga harakat berilganda Rapier KCC tekis yerda tick'larning **14/384 (3.6%)** ida
+  gorizontal harakatni yo'qotdi (micro-stutter). Push olib tashlangach — **0/384**. Regression test: `packages/game-physics/test/physicsWorld.test.ts`
+  → "walking on flat ground never loses a tick".
+
+## D-021 — Capsule oyoqdan `skinWidth` yuqorida spawn qilinadi
+- **Sana:** 2026-12-14 · **Holat:** Qabul qilindi
+- **Qaror:** `CharacterBody` capsule markazini `feet + skinWidth + height/2` da joylashtiradi; `getFeetPosition()` buni qaytarib ayiradi.
+- **Sabab (dalil):** capsule yerga aynan tegib yaratilganda KCC uni penetratsiya deb hisobladi: personaj 3 sm yerga botdi
+  (y = -0.032) va gorizontal harakat to'liq bloklandi.
+
+## D-022 — Xarita yuklangach scene query'lar zero-dt step bilan yangilanadi
+- **Sana:** 2026-12-14 · **Holat:** Qabul qilindi
+- **Qaror:** `PhysicsWorld.refreshQueries()` — `timestep = 0` bilan bitta `step()`. `loadMap()` uni avtomatik chaqiradi.
+- **Sabab (dalil):** Rapier 0.21 da raycast/shape query broad-phase BVH orqali ishlaydi va BVH faqat `step()` ichida
+  yangilanadi; yuklangandan keyin darhol qilingan raycast `null` qaytardi. Alohida "update scene queries" API yo'q.
+
+## D-023 — Zinapoya: vizual pog'onalar + ko'rinmas clip ramp
+- **Sana:** 2026-12-14 · **Holat:** Qabul qilindi
+- **Qaror:** `MapBox` ga `collision?: boolean` va `visible?: boolean` qo'shildi. Zinapoya pog'onalari faqat vizual,
+  ustidan ko'rinmas ramp (clip brush) o'tadi — janrda keng tarqalgan usul. Autostep kichik to'siqlar (≤ 0.4 m) uchun qoladi.
+- **Sabab (dalil):** Rapier autostep 0.333 m pog'onalarda har pog'onada bir necha tick "qotadi"; runtime'da devorga urilganda
+  tezlik nolga tushgani sabab 3 s ichida platformaga chiqib bo'lmadi (max y = 1.635 m / 2.0 m). Clip ramp bilan silliq.
+
+## D-024 — Soyalar: `PCFShadowMap` (`shadows="percentage"`)
+- **Sana:** 2026-12-14 · **Holat:** Qabul qilindi
+- **Sabab:** R3F `shadows={true}` → `PCFSoftShadowMap`; three r187 da u olib tashlangan va konsolga warning chiqaradi.
+
+## D-025 — Next.js yaratgan `apps/web/AGENTS.md` commit qilinadi
+- **Sana:** 2026-12-14 · **Holat:** Qabul qilindi
+- **Qaror:** `next dev` bu faylni avtomatik yaratadi/tiklaydi (`node_modules/next/dist/server/lib/generate-agent-files.js`).
+  Daraxt toza turishi uchun commit qilinadi. Loyiha qoidalari uchun asosiy manba baribir root `MASTER_PROMPT.md`.
+
+## D-026 — E2E ikki rejimda
+- **Sana:** 2026-12-14 · **Holat:** Qabul qilindi
+- **Qaror:** `npm run test:e2e` — production (`next start`); `npm run test:e2e:dev` — `next dev` (React StrictMode
+  ikki marta mount qiladi → runtime yaratish/dispose poygasi ham tekshiriladi). Ma'lum uchinchi tomon warning'lari
+  faqat `KNOWN_WARNINGS` ro'yxati orqali (har biri `bug-report.md` ga havola bilan) o'tkaziladi.

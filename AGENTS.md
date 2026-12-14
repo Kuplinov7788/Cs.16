@@ -18,9 +18,13 @@ npm run dev               # localhost:3000
 npm run typecheck
 npm run test
 npm run check:boundaries
+npm run lint
 npm run build
-npm run test:e2e          # build'dan keyin
+npm run test:e2e          # build'dan keyin (next start)
+npm run test:e2e:dev      # next dev rejimida
+npm run verify            # boundaries + typecheck + test + build
 ```
+`apps/web/AGENTS.md` — Next.js 16 avtomatik yaratadigan fayl (D-025); loyiha qoidalari root'dagi hujjatlarda.
 
 ## Coding Style
 - TypeScript strict (`tsconfig.base.json`), ESM, 2 space indent.
@@ -29,7 +33,7 @@ npm run test:e2e          # build'dan keyin
 - `packages/*` ichida React, DOM, three.js, Next.js import qilinmaydi.
 
 ## Testing
-- Vitest: `packages/*/test/*.test.ts`. Xatti-harakat o'zgarsa — regression test qo'shiladi.
+- Vitest: `packages/*/test/*.test.ts` va `apps/web/src/**/*.test.ts` (runtime integration, Node). Xatti-harakat o'zgarsa — regression test qo'shiladi.
 - E2E smoke: `apps/web/e2e/smoke.mjs` (playwright-core + tizim Chrome).
 - Avtomatik test va qo'lda tekshirilmagan jonli integratsiya alohida yoziladi.
 
