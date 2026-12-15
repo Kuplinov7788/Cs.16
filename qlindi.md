@@ -138,3 +138,44 @@
 | Konsol | 0 error; ma'lum warning faqat `THREE.Clock` (BR-004) |
 - **Ochiq qoldi:** BR-003, BR-008 (qaror), BR-015 (nonce'li CSP), BR-016, kuzatiladiganlar BR-004/006/018.
 - **Avtomatik tekshirilmagan:** real sichqoncha bilan flick (BR-001), real brauzerda Ctrl+W dialogi (e2e reload bilan tekshirildi).
+
+## S-003 · 2026-12-15 · TASK 006 — qurol tizimi asosi (0.2.0)
+
+### Q-013 — Boshlash asosi
+- Foydalanuvchi: "ok endi keyingilariga o't" — "Phase 2 ni shu 4 ta taskka bo'lib, TASK 006 dan boshlaymi?" savoliga javob.
+  Bo'linish tasdiqlandi: 006 qurol asosi · 007 hitbox/HP/armor/o'lim/kill feed · 008 scope/pichoq/qurol modeli · 009 granatalar.
+- Reja `task.md` da 006.1–006.7 ga bo'lindi; arxitektura qarori D-028.
+
+### Q-014 — Bajarilgan ishlar (dalil bilan)
+| Qadam | Nima | Dalil | Commit |
+|---|---|---|---|
+| 006.1 | `shared`: `WeaponDefinition` + validator, 2 original qurol, `WeaponInput`, `HitscanWorld`, nishon config, `MapDefinition.targets`, boshqaruv (Mouse0, R, 1–5, Q) | shared testlar 13 → 19 | `cab14aa` |
+| 006.2 | `game-logic`: `stepWeapons`, `resolveShot`, spread (deterministik hash), recoil, `stepMovement(…, speedScale)` | 20 ta yangi unit test (10 o'q/s, semi, reload, deploy, spread, recoil, falloff); mutatsiya: interval 0.1 → 0.09 qilinganda 2 test qizil | `cab14aa` |
+| 006.3 | `game-physics`: `PLAYER_CLIP` layer, `createHitbox`, `createPlayerClip`, `castBullet` | 4 ta real Rapier testi (target id, devor to'sadi, clip o'yinchini to'sadi/o'qni o'tkazadi, dispose) + group matritsasi | `7226acb` |
+| 006.4 | Training Yard: 3 nishon (z = −14 / −18 / −22), validatsiya (dublikat, solid ichida, killY) | maps testi | `7226acb` |
+| 006.5 | Runtime + input: qurol tick'da, nishon hitbox/clip, o'q izlari ring buffer, kamera recoil, HUD/debug snapshot; `Mouse<n>` tugmalari, edge'lar | runtime 6 + input 5 yangi test (real Rapier: spawn'dan o'q o'rtadagi nishonga tegadi, burilsa boshqasiga); mutatsiya: pointer lock tekshiruvi olib tashlansa 1 test qizil | `4681eae` |
+| 006.6 | Render/UI: nishon maketi (bitta mesh, hit flash), `InstancedMesh` o'q izlari, ammo paneli, reload yozuvi, oxirgi zarba, hit marker, boshqaruv ro'yxati | `targetModel` testi (maket hitbox ichida); skrinshotlar (quyida) | `4681eae` |
+| 006.7 | E2E: +10 tekshiruv (qulflovchi klik otmaydi, HUD 30/90, klik → 29 va nishonga tegish, hit marker, spray + recoil, devordagi iz, recoil qaytishi, R reload, 2 → to'pponcha, Q → avtomat); tezlik tekshiruvlari × `speedScale` | `test:e2e` 46/46, `test:e2e:dev` 46/46 | `4681eae` |
+
+### Q-015 — Yo'l-yo'lakay topilgan va tuzatilgan (commit'dan oldin)
+- **Draw call regressiyasi:** probe (headless Chrome) 28 → 52 draw call/kadr ko'rsatdi (3 nishon × 8 bo'lak). Bo'laklar vertex rangli bitta
+  geometriyaga birlashtirildi (`mergeGeometries`) → **31**. Ranglar: `Color.set` allaqachon sRGB → linear (tekshirildi: `#b3` → 0.451),
+  ikkinchi konversiya qo'shilmadi.
+- **Fast Refresh:** `TargetsView.tsx` dan komponent bo'lmagan eksport → ma'lumot `game/render/targetModel.ts` ga ko'chirildi.
+- **Lint:** `useMemo` bog'liqligi har render'da yangi `[]` → doimiy `NO_TARGETS`.
+- **Edge'lar:** barcha bosilgan tugmalar edge sifatida to'planib qolmasligi uchun faqat `EDGE_ACTIONS` yoziladi.
+- Vizual tekshiruv (scratch probe skrinshotlari): qumdagi o'q izlari ko'rinadi; nishon tekkanda chaqnaydi; HUD "Zarba 31 · 8.4 m".
+
+### Q-016 — Yakuniy tekshiruv (2026-12-15)
+| Buyruq | Natija |
+|---|---|
+| `npm run verify` | ✅ exit 0 — boundaries 90 fayl / 8 qoida, typecheck, test, build |
+| `npm run test` | ✅ 143/143 (web 34, shared 19, game-logic 49, game-physics 41) — S-002 da 99 |
+| `npm run lint` | ✅ 0 |
+| `npm run test:e2e` (next start) | ✅ 46/46 |
+| `npm run test:e2e:dev` | ✅ 46/46 |
+| Konsol | 0 error; ma'lum warning faqat `THREE.Clock` (BR-004) |
+| Render (probe) | draw call/kadr 31 (S-002 da 28; +3 nishon) |
+- **Avtomatik tekshirilmagan:** real sichqoncha bilan recoil hissi va qurol balansi (o'yin sinovida sozlanadi), turli brauzerlar.
+- **Ma'lum cheklovlar (D-028):** o'q boshlanishi tick pozitsiyasida (kamera interpolatsiyalangan, ≤ 1 tick); first-person qurol modeli va
+  otish ovozi/muzzle flash yo'q (TASK 008); nishon bitta hitbox (TASK 007 da bosh/tana/oyoq).

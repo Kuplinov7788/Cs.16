@@ -31,8 +31,8 @@ brauzerda (prediction) va serverda (authority) ishlaydi.
 
 | Modul | Holat | Mas'uliyat | Mas'uliyati EMAS |
 |---|---|---|---|
-| `packages/shared` | ✅ | Tiplar, `Vec3` math, **barcha config** (movement, physics, controls, mouse), Zod schema'lar (settings, kelajakda protokol), map tiplari | Runtime logika, Rapier, React |
-| `packages/game-logic` | ✅ | Deterministik o'yin qoidalari: harakat (`stepMovement`), qarash (`applyLookDelta`), xaritalar (data). Kelajakda: raund, iqtisod, qurol, bomba, bot qarorlari | Rendering, DOM, Rapier'ga to'g'ridan bog'lanish |
+| `packages/shared` | ✅ | Tiplar, `Vec3` math, **barcha config** (movement, physics, controls, mouse, render, weapons, targets), Zod schema'lar (settings, kelajakda protokol), map tiplari, `CharacterCollider` / `HitscanWorld` interfeyslari | Runtime logika, Rapier, React |
+| `packages/game-logic` | ✅ | Deterministik o'yin qoidalari: harakat (`stepMovement`), qarash (`applyLookDelta`), qurollar (`stepWeapons`, `resolveShot`), xaritalar (data). Kelajakda: HP/armor, raund, iqtisod, bomba, bot qarorlari | Rendering, DOM, Rapier'ga to'g'ridan bog'lanish |
 | `packages/game-physics` | ✅ | Rapier world, xaritadan collider qurish, `CharacterBody` (KCC), fixed timestep, collision groups, raycast / shape query / projectile / sensor API | O'yin qoidalari, React, three.js |
 | `apps/web` | ✅ | Next.js UI, R3F rendering, `GameRuntime` (modullarni bog'laydi), input, HUD, sozlamalar | Avtoritativ qarorlar (multiplayer'da) |
 | `apps/game-server` | 📋 | Colyseus room'lar, avtoritativ simulyatsiya, input validatsiya, lag compensation, matchmaking, private room | UI |
@@ -53,6 +53,9 @@ interface CharacterCollider {
 
 `game-physics` dagi `CharacterBody` shu interfeysni Rapier KCC bilan amalga oshiradi; `game-logic` testlarida esa
 oddiy "fake" collider ishlatiladi.
+
+Qurollar uchun xuddi shu usul (D-028): `HitscanWorld { castBullet(origin, direction, maxDistance): BulletHit | null }` (`shared`),
+`PhysicsWorld` amalga oshiradi, `resolveShot` (game-logic) faqat interfeysni biladi; testlarda soxta dunyo.
 
 ## 3. Import yo'nalishlari (qat'iy)
 
@@ -83,12 +86,12 @@ Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`): bare imp
 ├── apps/
 │   ├── web/                          # @tactical/web (Next.js App Router)
 │   │   ├── src/app/                  # layout, sahifalar: / (menyu), /play (o'yin)
-│   │   ├── src/components/game/      # R3F: GameShell, GameCanvas, MapView, Lighting, FirstPersonCamera
-│   │   ├── src/components/hud/       # Hud, Crosshair, PauseOverlay
+│   │   ├── src/components/game/      # R3F: GameShell, GameCanvas, MapView, Lighting, FirstPersonCamera, TargetsView, ImpactMarks
+│   │   ├── src/components/hud/       # Hud (ammo paneli), Crosshair (hit marker), PauseOverlay
 │   │   ├── src/game/runtime/         # GameRuntime (React'siz)
 │   │   ├── src/game/input/           # InputManager, pointer lock
 │   │   ├── src/game/runtime/*.test.ts # runtime integration testlari (Vitest, real Rapier)
-│   │   ├── src/game/render/          # protsedural teksturalar, world-UV box geometriya (three)
+│   │   ├── src/game/render/          # protsedural teksturalar, world-UV box geometriya, nishon maketi (three)
 │   │   ├── src/stores/               # Zustand: settings (persist + Zod), hud
 │   │   ├── src/i18n/uz.ts            # UI matnlari
 │   │   ├── src/app/icon.svg          # favicon (original)
@@ -97,20 +100,21 @@ Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`): bare imp
 │   └── game-server/                  # 📋 README (reja)
 ├── packages/
 │   ├── shared/src/
-│   │   ├── config/                   # movement, physics, controls, mouse, settings (Zod)
+│   │   ├── config/                   # movement, physics, controls, mouse, render, weapons, targets, settings (Zod)
 │   │   ├── math/vec3.ts
-│   │   └── types/                    # input, player, character, map
+│   │   └── types/                    # input, player, character, map, weapon, hitscan
 │   ├── game-logic/src/
 │   │   ├── movement/                 # stepMovement, wishDirection, movementState
 │   │   ├── look/                     # applyLookDelta
-│   │   └── maps/                     # MapDefinition'lar (training)
+│   │   ├── weapons/                  # stepWeapons, resolveShot, aim (spread), random (deterministik hash)
+│   │   └── maps/                     # MapDefinition'lar (training: nishonlar bilan)
 │   └── game-physics/src/
 │       ├── rapier.ts                 # initPhysics (idempotent WASM init)
 │       ├── PhysicsWorld.ts           # world, map colliders, step, queries
 │       ├── CharacterBody.ts          # KCC → CharacterCollider
 │       ├── FixedTimestep.ts          # accumulator
-│       ├── collisionGroups.ts        # layer'lar va preset'lar
-│       └── queries.ts                # raycast / projectile / sensor tiplari
+│       ├── collisionGroups.ts        # layer'lar va preset'lar (PLAYER_CLIP ham)
+│       └── queries.ts                # raycast / projectile / sensor / hitbox / player clip tiplari
 ├── prisma/                           # 📋 README (reja)
 ├── docs/protocol.md                  # client ↔ server protokoli (reja)
 ├── scripts/check-boundaries.mjs
@@ -123,9 +127,11 @@ Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`): bare imp
    `loadMap(trainingMap)` → `CharacterBody` spawn nuqtada.
 2. Har kadr (`useFrame`): `runtime.update(frameDt)`:
    - sichqoncha delta → `applyLookDelta` (yaw/pitch darhol);
-   - `FixedTimestep` → 64 Hz qadamlar: `InputManager.sample()` → `stepMovement()` → `CharacterBody.move()` → `world.step()`;
+   - `FixedTimestep` → 64 Hz qadamlar: `sampleMovement()` + `sampleWeapon()` → `stepMovement(…, speedScale)` → `CharacterBody.move()`
+     → `world.step()` → `stepWeapons()` (ko'z pozitsiyasidan) → har o'q `resolveShot()` → `castBullet()` → nishon statistikasi,
+     o'q izlari (ring buffer 64), `onTargetHit` (hit marker darhol);
    - safety net: oyoq `killY` dan pastga tushsa → spawn'ga qaytarish.
-3. Kamera: `getCameraPose(alpha)` — oldingi va joriy tick orasida interpolatsiya + crouch bo'yicha ko'z balandligi.
+3. Kamera: `getCameraPose(alpha)` — oldingi va joriy tick orasida interpolatsiya + crouch bo'yicha ko'z balandligi; yaw/pitch ga recoil qo'shiladi.
 4. HUD: runtime har ~100 ms snapshot'ni Zustand `hudStore` ga yozadi.
    Render: shadow map bir marta chiziladi; menyu ochiq bo'lsa canvas har 100 ms render qilinadi, simulyatsiya 64 Hz da davom etadi (D-027).
    Canvas xatosi (masalan WebGL yo'q) `CanvasErrorBoundary` → menyudagi xato oynasi. O'yin boshlangach `beforeunload` tasdig'i (Ctrl+W).
@@ -146,8 +152,10 @@ Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`): bare imp
 - **Devor/ship aniqlash:** KCC kontakt normal.y < −0.7 → ship; normal.y < cos(maxSlopeClimbAngle) → devor (chiqib bo'lmaydigan
   qiyalik ham), shunda saqlangan tezlik haqiqiy harakatga teng bo'ladi (BR-002).
 - **Surface detection:** oyoq ostiga qisqa raycast → collider'ning `SurfaceMaterial`i (`sand`, `concrete`, `wood`, `metal`) + normal.
-- **Reusable API (keyingi bosqichlar uchun):** `raycast()` (o'q), `createProjectile()` (granata — dynamic sphere, restitution),
-  `createSensorBox()` (bombsite/buy zone), `intersectsShape`.
+- **Reusable API (keyingi bosqichlar uchun):** `raycast()` (natijada `targetId` ham), `castBullet()` (`HitscanWorld`),
+  `createHitbox()` (faqat o'q ko'radi, harakatni to'smaydi), `createPlayerClip()` (faqat o'yinchini to'sadi),
+  `createProjectile()` (granata — dynamic sphere, restitution), `createSensorBox()` (bombsite/buy zone), `intersectsShape`.
+  Yangi hitbox/clip'dan keyin `refreshQueries()`.
 - **Collision groups:** `decisions.md` D-019.
 
 ## 7. Multiplayer (reja) — server-authoritative

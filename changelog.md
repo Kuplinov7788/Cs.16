@@ -4,6 +4,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0
 
 ## [Unreleased]
 - TASK 005 qoldig'i: BR-003, BR-008 (qaror), BR-015 (nonce'li CSP), BR-016 — `task.md` 005.11–005.13.
+- Phase 2 davomi: TASK 007 (hitbox'lar, HP/armor, o'lim, kill feed), TASK 008, TASK 009.
+
+## [0.2.0] — 2026-12-15
+### Added (TASK 006 — qurol tizimi asosi, D-028)
+- Ikki original qurol: **Lochin AR-7** (avtomat, 600 rpm, 30/90) va **Qalqon P-9** (yarim avtomat to'pponcha, 13/52).
+  Config: zarar, masofa bo'yicha kamayish, otish oralig'i, magazin/zaxira, reload, deploy, narx, tezlik koeffitsiyenti, spread, recoil pattern.
+- Otish (hitscan), ammo, reload (R; bo'sh magazinda bosish ham), slotlar (1–5), oldingi qurol (Q), deploy vaqti.
+- Spread (harakat, havo, cho'kish), deterministik seed; recoil pattern, ko'rinish recoil bilan siljiydi va qaytadi.
+- Qurol qo'lda bo'lsa yurish sekinroq (avtomat × 0.88, to'pponcha × 0.96).
+- "Training Yard" ga 3 ta mashq nishoni (original maket, tekkanda qizil chaqnaydi); devor va yerdagi o'q izlari (64 tagacha).
+- HUD: qurol nomi va "magazin / zaxira", reload yozuvi, oxirgi zarba (zarar · masofa), crosshair'da hit marker.
+- Physics: `PLAYER_CLIP` layer, `createHitbox` / `createPlayerClip`, `castBullet` (`HitscanWorld`).
+- Testlar: 99 → 143 (+44), e2e 36 → 46 (+10).
+### Changed
+- E2E tezlik tekshiruvlari qurol koeffitsiyentini hisobga oladi; menyu matnlari v0.2.
+- Draw call/kadr 28 → 31 (har nishon bitta mesh).
 
 ## [0.1.1] — 2026-12-15
 ### Fixed (TASK 005, audit topilmalari — `bug-report.md`, `qlindi.md` Q-010)

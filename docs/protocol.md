@@ -23,7 +23,10 @@ Barcha payload'lar `packages/shared/src/protocol/` dagi Zod schema bilan validat
 | `chat` | hodisa | `{ text ≤ 120, scope: "all" \| "team" }` | ≤ 2/s, sanitizatsiya |
 | `ready` / `team` | hodisa | `{ team }` | balans, raund holati |
 
-`buttons` bitlari: forward, back, left, right, jump, crouch, sprint, attack, attack2 (scope), reload, use (bomb plant/defuse), slot1..5.
+`buttons` bitlari: forward, back, left, right, jump, crouch, sprint, attack, attack2 (scope), reload, use (bomb plant/defuse), slot1..5,
+lastWeapon. Bosish hodisalari (`attackPressed`, `reloadPressed`, slot tanlash, `lastWeaponPressed`) alohida yuborilmaydi: server ketma-ket
+ikki input'ning `buttons` farqidan oladi (oldin 0 → endi 1). Shuning uchun client tick'dan qisqa bosishni ham kamida bitta input'da 1 qilib
+yuboradi (`InputManager` edge'lari). Qurol mantiqi — `game-logic` `stepWeapons` (D-028), client prediction va server bir xil.
 Plant/defuse alohida xabar emas — `use` tugmasi + server holati (bombsite sensor, vaqt).
 
 ## 3. Server → Client
@@ -33,7 +36,7 @@ Plant/defuse alohida xabar emas — `use` tugmasi + server holati (bombsite sens
 | Colyseus schema state | 20–30 Hz patch | raund holati, vaqt, hisob, o'yinchilar (pozitsiya, yaw/pitch, stance, hp, armor, qurol, tirik), bomba holati |
 | `ack` | har patch bilan | `{ lastProcessedSeq, serverTick, position, velocity, stance }` (faqat o'z o'yinchisiga) — reconciliation uchun |
 | `event` | hodisa | kill feed, zarar indikatori, ovoz hodisalari (qadam, o'q), raund natijasi |
-| private state | patch | faqat egasiga: pul, ammo, inventar (`@view` / filter) |
+| private state | patch | faqat egasiga: pul, ammo, inventar, spread seed (`@view` / filter) |
 
 Maxfiylik: dushman jamoasining puli va inventari yuborilmaydi. Phase 8: ko'rinmaydigan dushman pozitsiyasini cheklash (PVS).
 
@@ -50,6 +53,8 @@ Interpolatsiya: ~100 ms (2–3 patch) orqada, ikki snapshot orasida lerp/slerp.
 ## 6. Lag compensation (hitscan)
 
 Server oxirgi ~1 s hitbox tarixini saqlaydi; `attack` input'i kelganda o'q egasining `RTT/2 + interpDelay` vaqtiga "orqaga qaytarib" raycast qiladi.
+Spread deterministik: `hash(spreadSeed, shotIndex)` (D-028) — server har o'yinchiga seed beradi (raund boshida yangilanadi), shuning uchun
+client'ning bashorat qilgan o'q izi server natijasiga mos keladi. O'q egasining o'z hitbox'i raycast'dan chiqarib tashlanadi.
 Maksimal rewind — 200 ms.
 
 ## 7. Xavfsizlik

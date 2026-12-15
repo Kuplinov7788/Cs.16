@@ -1,28 +1,27 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-15, S-002 yakuni. Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-15, S-003 yakuni. Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
-**Phase 2 — qurollar, TASK 006 dan** (bo'linish quyida). ⚠️ Bo'linish hali foydalanuvchi tomonidan tasdiqlanmagan:
-boshlashdan oldin so'ra yoki foydalanuvchi "davom et" desa — S-002 dagi kabi tavsiya etilgan yo'lni tanla va `qlindi.md` da qayd et.
+**Phase 2 — TASK 007: hitbox'lar (bosh/tana/oyoq), HP/armor zarar modeli, o'lim/respawn, kill feed.**
+Bo'linish foydalanuvchi tomonidan tasdiqlangan (2026-12-15): 006 ✅ · 007 · 008 scope/pichoq/first-person qurol modeli · 009 granatalar.
 
-TASK 005 qoldig'i (shoshilinch emas, Phase 2 ga to'sqinlik qilmaydi):
-- 005.13 BR-016 tooling (Low) — kichik, Phase 2 orasida qilish mumkin.
+TASK 007 uchun tayyor asos (TASK 006, D-028):
+- `resolveShot` hozir faqat `targetId` bo'yicha zarar beradi → hitbox qismi (`head`/`chest`/`legs`) va multiplikatorlar qo'shiladi.
+- `PhysicsWorld.createHitbox({ targetId, center, halfExtents, rotation })` — statik; o'yinchi/bot uchun harakatlanuvchi hitbox kerak
+  (kinematic yoki har tick `setTranslation`), o'q egasining o'z hitbox'i `castBullet` dan chiqarib tashlanadi.
+- Mashq nishonlari HP/o'lim uchun birinchi "dushman" bo'la oladi (keyin bot'lar, Phase 5).
+- Kill feed — `onTargetHit` kabi runtime hodisasi + HUD navbati.
+
+TASK 005 qoldig'i (shoshilinch emas):
+- 005.13 BR-016 tooling (Low).
 - 005.11 BR-008 (Medium) — **game-server (Phase 6) dan oldin** qaror: packages build qadami yoki `tsx`.
-- 005.12 BR-003 (Medium) — autostep hitch ≤ 0.4 m; xaritalar (Phase 4) dan oldin ko'rib chiqish.
+- 005.12 BR-003 (Medium) — autostep hitch ≤ 0.4 m; xaritalar (Phase 4) dan oldin.
 - BR-015 nonce'li CSP — deploy oldidan.
-
-## Phase 2 (qurollar), taklif qilingan bo'linish
-1. **TASK 006** — qurol config (`shared/config/weapons.ts`), hitscan (`PhysicsWorld.raycast`, `bulletQuery`), reload, ammo, slot 1–5,
-   mashq dummy'lari (nishon). Mantiq `game-logic` da (server qayta ishlatadi).
-2. **TASK 007** — hitbox (bosh/tana/oyoq), HP/armor zarar modeli, o'lim/respawn, kill feed.
-3. **TASK 008** — sniper scope, pichoq, first-person qurol modeli (original low-poly).
-4. **TASK 009** — granatalar (HE, flash, smoke) va otish fizikasi (`createProjectile`).
-Bu bo'linish hali foydalanuvchi tomonidan tasdiqlanmagan.
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 99/99 test, e2e 36/36).
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 143/143 test, e2e 46/46).
 3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play`; avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
@@ -31,7 +30,10 @@ Bu bo'linish hali foydalanuvchi tomonidan tasdiqlanmagan.
 - `shadows="percentage"` (D-024), `shadows={true}` emas.
 - `apps/web/src/game/{runtime,input}` — React/three/zustand importsiz (`check:boundaries`, relative importlar ham tekshiriladi).
 - Shadow map statik (D-027): qurol/granata/o'yinchi modeli soya tashlasa — `autoUpdate` ni qayta ko'r.
-- Hitscan uchun: `PhysicsWorld.raycast` + `CollisionGroups.bulletQuery`; granata: `createProjectile` (CCD) — testlari bor.
+- Qurollar (D-028): balans — faqat `shared/config/weapons.ts`; spread deterministik (`hashUnit`), `Math.random` emas;
+  hitscan — `castBullet` (`HitscanWorld`); yangi hitbox/clip'dan keyin `refreshQueries()`; granata: `createProjectile` (CCD).
+- Qurol tezlik koeffitsiyenti harakatga ta'sir qiladi: tezlik testlari `speedScale` ni hisobga olsin (e2e snapshot'da bor).
+- Nishon maketi `game/render/targetModel.ts` da, hitbox ichida turishi test bilan tekshiriladi; har nishon bitta mesh (draw call).
 - CSP: yangi tashqi resurs (font, CDN, WebSocket) qo'shilsa — `next.config.ts` dagi CSP'ni yangila, aks holda e2e konsol xatosi bilan yiqiladi.
 - E2E'da pointer lock'dan keyingi UI'ni darhol o'qima — `becomesVisible` / `waitForFunction` (BR-019).
 - `packages/*` oddiy Node'da yuklanmaydi (BR-008) — game-server boshlashdan oldin qaror kerak.
@@ -43,6 +45,8 @@ Bu bo'linish hali foydalanuvchi tomonidan tasdiqlanmagan.
 Real sichqoncha hissi (DPI, flick — BR-001), fullscreen + Keyboard Lock (Ctrl+W), turli brauzerlar (Safari/Firefox), past FPS qurilmalar.
 
 ## Tarix
+- **S-002 handoff:** "Phase 2, TASK 006 dan (bo'linish tasdiqlanmagan)." → S-003 da foydalanuvchi bo'linishni tasdiqladi
+  ("ok endi keyingilariga o't"), TASK 006 bajarildi, 0.2.0.
 - **S-001 handoff:** "TASK 005 — audit tuzatishlari, foydalanuvchi tasdig'i bilan; keyin Phase 2." → S-002 da foydalanuvchi
   "davom et" dedi, TASK 005 bajarildi (11 tuzatildi, BR-015 qisman, 4 ochiq).
 - **S-000 handoff:** "Monorepo arxitekturasini yaratish va dependency compatibility'ni real o'rnatish bilan tekshirish

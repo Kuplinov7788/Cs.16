@@ -3,13 +3,14 @@
 > Loyihaning **hozirgi holati** uchun yagona manba. Har sessiya oxirida yangilanadi.
 > Eski sessiyalar tarixi pastdagi "Sessiyalar tarixi" bo'limida saqlanadi (o'chirilmaydi).
 
-## Hozirgi holat (2026-12-15, S-002 yakuni)
+## Hozirgi holat (2026-12-15, S-003 yakuni)
 
-- **Versiya:** 0.1.1 — o'ynaladigan single-player harakat/fizika prototipi + audit tuzatishlari.
-- **Faza:** Phase 1 (Core prototype) — TASK 001–004 bajarildi; TASK 005: 18 topilmadan 11 tasi tuzatildi, BR-015 qisman.
+- **Versiya:** 0.2.0 — single-player harakat/fizika + qurollar (otish, ammo, reload, almashtirish, mashq nishonlari).
+- **Faza:** Phase 2 (Weapons & combat). Bo'linish tasdiqlangan (2026-12-15): TASK 006 ✅ · 007 hitbox/HP/armor/o'lim/kill feed ·
+  008 scope/pichoq/qurol modeli · 009 granatalar.
 - **Ochiq (TASK 005 qoldig'i):** BR-003 (autostep hitch), BR-008 (server uchun packages yuklash — qaror), BR-015 (nonce'li CSP),
   BR-016 (tooling). Tafsilot: `bug-report.md` → "Ochiq".
-- **Keyingi:** Phase 2 — qurollar (TASK 006–009 bo'linishi taklif qilingan, `next-session.md`; foydalanuvchi tasdig'i hali yo'q).
+- **Keyingi:** TASK 007 (`next-session.md`).
 - **Repo:** `~/Desktop/counter 1.6`, git `main`, remote yo'q.
 
 ### Nima ishlaydi (dalil: `qlindi.md` Q-003…Q-007)
@@ -21,15 +22,18 @@
 - O'yin boshlangach sahifadan chiqishda tasdiq (`beforeunload`, Ctrl+W himoyasi); WebGL bo'lmasa o'yinning o'z xato oynasi.
 - Xavfsizlik header'lari: CSP (nonce'siz), HSTS, nosniff, X-Frame-Options; debug hook faqat `?debug=1`.
 - Render: shadow map bir marta; menyu ochiqligida 10 FPS (D-027).
-- HUD: crosshair, tezlik, holat, sirt, FPS (10 Hz).
-- Kelajak uchun physics API: `raycast` (o'q), `createProjectile` (granata, CCD), `createSensorBox` (bombsite/buy zone).
+- HUD: crosshair (hit marker), tezlik, holat, sirt, oxirgi zarba, qurol/ammo paneli, FPS (10 Hz).
+- **Qurollar (D-028):** Lochin AR-7 (avtomat, slot 1) va Qalqon P-9 (to'pponcha, slot 2); chap tugma — otish, R — reload, 1–5 — slot,
+  Q — oldingi qurol; spread (harakat/havo/cho'kish), recoil pattern + tiklanish, deploy vaqti, qurol bilan sekinroq yurish.
+- 3 ta mashq nishoni (hitbox + player clip, tekkanda chaqnaydi), devor/yerdagi o'q izlari.
+- Physics API: `castBullet` (hitscan), `createHitbox`, `createPlayerClip`, `createProjectile` (granata, CCD), `createSensorBox` (bombsite/buy zone).
 
 ### Nima YO'Q (hali qilinmagan)
-Qurollar, zarar/HP/armor, granatalar, bomba, raundlar, iqtisod, jamoalar, bot AI, multiplayer (game-server), DB/Prisma,
+Bosh/tana/oyoq hitbox'lari, HP/armor/o'lim, kill feed, scope, pichoq, first-person qurol modeli, granatalar, bomba, raundlar, iqtisod, jamoalar, bot AI, multiplayer (game-server), DB/Prisma,
 akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebinding UI, crouch-jump.
 
 ### Tekshiruv (oxirgi ishga tushirish: 2026-12-15)
-`check:boundaries` ✅ (75 fayl) · `typecheck` ✅ · `test` ✅ 99/99 · `lint` ✅ · `build` ✅ · `test:e2e` ✅ 36/36 · `test:e2e:dev` ✅ 36/36.
+`check:boundaries` ✅ (90 fayl) · `typecheck` ✅ · `test` ✅ 143/143 · `lint` ✅ · `build` ✅ · `test:e2e` ✅ 46/46 · `test:e2e:dev` ✅ 46/46.
 
 ## Loyiha qisqacha
 - Brauzerda ishlaydigan 3D tactical FPS, 5v5, bomba qo'yish/zararsizlantirish, pul iqtisodi, 15 raund, bot AI,
@@ -41,16 +45,17 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 ## Kod xaritasi (qayerda nima)
 | Joy | Mazmun |
 |---|---|
-| `packages/shared/src/config/` | **Barcha** tuning qiymatlari: movement, physics, controls, mouse, render, settings (Zod) |
+| `packages/shared/src/config/` | **Barcha** tuning qiymatlari: movement, physics, controls, mouse, render, weapons, targets, settings (Zod) |
 | `packages/game-logic/src/movement/stepMovement.ts` | Harakat modeli (sof funksiya, client + kelajakda server) |
+| `packages/game-logic/src/weapons/` | `stepWeapons` (otish/ammo/reload/almashtirish/recoil), `resolveShot`, spread, deterministik hash |
 | `packages/game-logic/src/maps/trainingGround.ts` | Xarita ma'lumoti + `TRAINING_GROUND_LANDMARKS` (testlar uchun) |
 | `packages/game-physics/src/PhysicsWorld.ts` | Rapier world, map colliderlar, query/projectile/sensor API |
 | `packages/game-physics/src/CharacterBody.ts` | KCC capsule, stance, surface probe |
-| `apps/web/src/game/runtime/GameRuntime.ts` | O'yin sikli (fixed 64 Hz), kamera interpolatsiya, HUD snapshot |
-| `apps/web/src/game/input/InputManager.ts` | Klaviatura/sichqoncha, Pointer Lock |
-| `apps/web/src/components/game/` | R3F: `GameShell`, `GameCanvas`, `MapView`, `Lighting`, `FirstPersonCamera` |
+| `apps/web/src/game/runtime/GameRuntime.ts` | O'yin sikli (fixed 64 Hz), qurollar, nishonlar, o'q izlari, kamera (interpolatsiya + recoil), HUD snapshot |
+| `apps/web/src/game/input/InputManager.ts` | Klaviatura/sichqoncha (tugmalar `Mouse<n>`), edge'lar, Pointer Lock |
+| `apps/web/src/components/game/` | R3F: `GameShell`, `GameCanvas`, `MapView`, `Lighting`, `FirstPersonCamera`, `TargetsView`, `ImpactMarks` |
 | `apps/web/src/game/runtime/movementPhysics.test.ts` | game-logic + real Rapier integratsiya testlari (qiyalik, ship) |
-| `apps/web/e2e/smoke.mjs` | Brauzer smoke test (`?debug=1` hook orqali), 36 tekshiruv |
+| `apps/web/e2e/smoke.mjs` | Brauzer smoke test (`?debug=1` hook orqali), 46 tekshiruv |
 
 ## Muhim tuzoqlar (keyingi AI uchun)
 - **Rapier query'lar faqat `step()` dan keyin yangi geometriyani ko'radi** → yangi collider'dan keyin `refreshQueries()` (D-022).
@@ -63,6 +68,11 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 - Dinamik soya tashlovchi qo'shsang (o'yinchi, granata) — statik shadow map'ni qayta ko'r (D-027).
 - E2E'da pointer lock'dan keyingi UI'ni darhol o'qima — kut (`becomesVisible`), aks holda flaky (BR-019).
 - Ichki paketlar bir-biriga `"*"` bilan bog'langan; versiya: `npm version X --workspaces --include-workspace-root --no-git-tag-version`.
+- **Qurollar (D-028):** spread'da `Math.random` ishlatma — `hashUnit(seed, shotIndex, salt)`; o'q joriy recoil bo'yicha, kick keyingi o'qqa.
+  Yangi qurol — faqat `WEAPONS` ga ma'lumot (validator testdan o'tishi shart). Tezlik testlarida `speedScale` ni hisobga ol.
+- `InputManager` edge'lari faqat `EDGE_ACTIONS` uchun yoziladi; sichqoncha tugmasi faqat pointer lock'da (qulflovchi klik otmaydi).
+- Komponent fayllaridan komponent bo'lmagan narsa eksport qilma (Fast Refresh) — ma'lumotni `game/render/*.ts` ga chiqar.
+- `Color.set('#hex')` allaqachon chiziqli fazoga o'tkazadi — vertex rang uchun `convertSRGBToLinear()` qo'shma.
 
 ## Muhim fayllar
 | Fayl | Nima uchun |
@@ -71,7 +81,7 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 | `task.md` | Barcha vazifalar (checkbox) |
 | `qlindi.md` | Bajarilgan ishlar jurnali (dalil bilan) |
 | `architecture.md` | Modullar, import yo'nalishlari, protokol, xavfsizlik, dependency jadvali |
-| `decisions.md` | Qarorlar D-001 … D-027 |
+| `decisions.md` | Qarorlar D-001 … D-028 |
 | `bug-report.md` | Audit natijalari va ochiq muammolar |
 | `next-session.md` | Keyingi qadam |
 
@@ -80,3 +90,5 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
   (o'ynaladigan prototip, 88 test, e2e 32/32) → mustaqil audit (TASK 004) → sessiya yakuni.
 - **S-002 (2026-12-15):** TASK 005 — audit tuzatishlari: BR-001, 002, 005, 007, 009–014, 017 tuzatildi, BR-015 qisman,
   flaky e2e (BR-019) tuzatildi; 0.1.1; testlar 88 → 99, e2e 32 → 36. Ochiq: BR-003, 008, 015 (nonce), 016.
+- **S-003 (2026-12-15):** Phase 2 bo'linishi tasdiqlandi → TASK 006 (qurol tizimi asosi): config, sof `stepWeapons`, hitscan,
+  `PLAYER_CLIP`, nishonlar, HUD, o'q izlari; 143 test, e2e 46/46; 0.2.0.

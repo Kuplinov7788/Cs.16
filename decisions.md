@@ -175,3 +175,28 @@
 - **O'lchov:** draw call/kadr 54 → 28; pauzada 60 → 10 FPS; simulyatsiya 64 tick/s (o'zgarmadi).
 - **Qayta ko'rish sharti:** dinamik soya tashlovchilar (o'yinchi modellari, granatalar, bomba) qo'shilganda — `autoUpdate`
   qaytariladi yoki o'zgarishda `needsUpdate = true`; dinamik ob'ektlar uchun `castShadow` alohida hal qilinadi.
+
+## D-028 — Qurol tizimi: data config + sof `stepWeapons` + `HitscanWorld`
+- **Sana:** 2026-12-15 · **Holat:** Qabul qilindi (TASK 006)
+- **Qaror:**
+  - Qurollar faqat ma'lumot: `packages/shared/src/config/weapons.ts` (`WeaponDefinition` + `validateWeaponDefinition`, test katalogni tekshiradi).
+    Nomlar original (D-009): **Lochin AR-7** (avtomat, slot 1), **Qalqon P-9** (yarim avtomat to'pponcha, slot 2).
+  - Mantiq sof funksiya: `stepWeapons(state, input, aim, ctx, dt) → { state, shots }` (`game-logic`) — client va kelajakdagi server
+    bir xil kodni ishlatadi. Tartib: almashtirish → reload jarayoni → reload so'rovi → otish → recoil tiklanishi.
+  - Otish oralig'i qoldiq bilan (`cooldown += interval`): 600 rpm = aniq 10 o'q/s (64 Hz da 6–7 tick oralig'i). Tick'dan qisqa bosish ham
+    bitta o'q (edge `attackPressed`). Yarim avtomat faqat bosishda. Bo'sh magazinda bosish — reload. Almashtirish reload'ni bekor qiladi, deploy vaqti.
+  - Spread deterministik: `hash(seed, shotIndex)` → disk ichida tekis taqsimot; `Math.random` yo'q (server/client mos keladi).
+    Inaccuracy = base + harakat × (tezlik / runSpeed) + havo; cho'kkanda × `crouchMultiplier`.
+  - Recoil: har o'q pattern bo'yicha ko'rinishni siljitadi (cheklangan), o'q joriy recoil bo'yicha ketadi — birinchi o'q aniq.
+    Kamera `look + recoil` ni ko'rsatadi, ya'ni crosshair keyingi o'q markazida. Otilmasa recoil `recoveryDegPerSecond` bilan qaytadi.
+  - Dunyoga qarshi o'q `HitscanWorld` interfeysi orqali (`shared`), `PhysicsWorld.castBullet` amalga oshiradi (`CharacterCollider` kabi
+    dependency inversion). `resolveShot`: zarar = damage × falloff^(masofa/10), faqat `targetId` bo'lsa.
+  - Yangi collision layer `PLAYER_CLIP` (6): faqat o'yinchini to'sadi; o'q, granata va world query o'tadi (nishon tagligi, kelajakda clip brush'lar).
+  - O'yinchi tezligi × faol qurol `moveSpeedMultiplier` (`stepMovement` ning `speedScale` parametri).
+- **Sabab:** janrda hitscan standart va server uchun arzon; deterministik spread va sof funksiya prediction/reconciliation'ga tayyor;
+  config'dagi ma'lumot balansni koddan ajratadi.
+- **Rad etilgan:** sekin projectile o'q (janrga mos emas, server qimmat); `Math.random` spread (client/server farqlanadi);
+  faqat vizual recoil (o'q yo'nalishi bilan bog'liq bo'lishi kerak).
+- **Cheklovlar / keyingi:** o'q boshlanishi tick pozitsiyasidagi ko'z, kamera esa interpolatsiyalangan (≤ 1 tick, yugurishda ~6 sm);
+  multiplayer'da o'q egasining o'z hitbox'i chiqarib tashlanadi va bosh/tana/oyoq hitbox'lari bo'ladi — TASK 007.
+  Mashq nishoni hozircha bitta hitbox (0.5 × 1.8 × 0.3 m) + player clip; vizual maket hitbox ichida (test).
