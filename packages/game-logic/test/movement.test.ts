@@ -203,3 +203,17 @@ describe('stepMovement — crouch', () => {
     expect(s.crouchAmount).toBe(1);
   });
 });
+
+describe('stepMovement — weapon speed scale', () => {
+  it('the active weapon scales the walking speed; invalid scales are ignored', () => {
+    const run = (scale: number) => {
+      const c = new FakeCollider({ x: 0, y: 0, z: 0 });
+      let s = settle(c);
+      for (let i = 0; i < 64; i++) s = stepMovement(s, input({ forward: 1 }), c, ctx, DT, scale);
+      return horizontalLength(s.velocity);
+    };
+    expect(run(0.88)).toBeCloseTo(DEFAULT_MOVEMENT_CONFIG.walkSpeed * 0.88, 5);
+    expect(run(Number.NaN)).toBeCloseTo(DEFAULT_MOVEMENT_CONFIG.walkSpeed, 5);
+    expect(run(-1)).toBeCloseTo(DEFAULT_MOVEMENT_CONFIG.walkSpeed, 5);
+  });
+});

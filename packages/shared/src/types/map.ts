@@ -44,6 +44,15 @@ export interface MapEnvironment {
   readonly shadowExtent: number;
 }
 
+/** Training target (dummy) placement. */
+export interface TargetSpawn {
+  readonly id: string;
+  /** Feet position. */
+  readonly position: Vec3;
+  /** Facing direction, radians (0 = -Z). */
+  readonly yaw: number;
+}
+
 export interface MapDefinition {
   readonly id: string;
   readonly name: string;
@@ -52,4 +61,6 @@ export interface MapDefinition {
   /** If a player's feet fall below this height they are respawned (safety net). */
   readonly killY: number;
   readonly environment: MapEnvironment;
+  /** Shooting targets for the training mode (optional). */
+  readonly targets?: readonly TargetSpawn[];
 }

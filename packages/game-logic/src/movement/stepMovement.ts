@@ -53,6 +53,7 @@ export const eyeHeightFor = (crouchAmount: number, physics: PhysicsConfig): numb
  * Pure with respect to game state: returns a new state object. The only side effect is on the
  * supplied `collider` (its position/shape), which is the collision backend for this player.
  * The same function runs on the client (prediction) and on the server (authority).
+ * `speedScale` multiplies the target speed (the active weapon's `moveSpeedMultiplier`).
  */
 export const stepMovement = (
   state: PlayerMovementState,
@@ -60,8 +61,10 @@ export const stepMovement = (
   collider: CharacterCollider,
   ctx: MovementContext,
   dt: number,
+  speedScale = 1,
 ): PlayerMovementState => {
   const { movement, physics } = ctx;
+  const scale = Number.isFinite(speedScale) && speedScale > 0 ? speedScale : 1;
 
   // 1. Stance. Crouching always succeeds; standing up only if there is head room.
   let stance = state.stance;
@@ -83,7 +86,7 @@ export const stepMovement = (
   // 3. Horizontal velocity: accelerate towards the wish velocity, decelerate without input.
   const wish = computeWishDirection(input.forward, input.right, input.yaw);
   const hasInput = wish.magnitude > 0;
-  const targetSpeed = targetSpeedFor(stance, input.sprint, movement) * wish.magnitude;
+  const targetSpeed = targetSpeedFor(stance, input.sprint, movement) * wish.magnitude * scale;
   const targetX = wish.x * targetSpeed;
   const targetZ = wish.z * targetSpeed;
   let horizontal: { x: number; z: number };

@@ -81,6 +81,18 @@
 - [ ] Key rebinding UI (config tayyor: `DEFAULT_KEY_BINDINGS`)
 
 ## Phase 2 — Weapons & combat
+> 2026-12-15: foydalanuvchi Phase 2 ni 4 taskka bo'lishni tasdiqladi (TASK 006 → 009).
+
+### TASK 006 — Qurol tizimi asosi: config, hitscan, ammo/reload, slotlar, mashq nishonlari
+- [ ] 006.1 `shared`: qurol tiplari va config (zarar, otish oralig'i, magazin, zaxira, reload, deploy, narx, tezlik koeffitsiyenti,
+      spread, recoil pattern); 2 ta original qurol (D-009); boshqaruv: chap tugma, R, 1–5, Q
+- [ ] 006.2 `game-logic`: `stepWeapons` (avtomat/yarim avtomat, otish tezligi, ammo, reload, almashtirish, deploy, spread,
+      recoil, deterministik seed), `resolveShot` (masofa bo'yicha zarar), `stepMovement` ga qurol tezlik koeffitsiyenti; unit testlar
+- [ ] 006.3 `game-physics`: nishon hitbox'lari (`HITBOX`), `PLAYER_CLIP` layer (o'yinchini to'sadi, o'qni o'tkazadi), `castBullet`; testlar
+- [ ] 006.4 Xarita: mashq nishonlari (`targets`), validatsiya
+- [ ] 006.5 Runtime + input: otish tick'da, hit/impact hodisalari, HUD/debug snapshot, kamera recoil; sichqoncha tugmalari; testlar
+- [ ] 006.6 Render + UI: nishon modellari (hit flash), o'q izlari, ammo paneli, hit marker, boshqaruv ro'yxati
+- [ ] 006.7 E2E: otish, ammo, reload, almashtirish, nishonga tegish, devordagi iz; hujjatlar
 - [ ] Qurol config tizimi (damage, fire rate, spread, recoil, magazine, price, speed modifier)
 - [ ] Hitscan otish (`PhysicsWorld.raycast`, `WORLD | HITBOX`)
 - [ ] Recoil pattern + spread (harakat/crouch/havo ta'siri)
