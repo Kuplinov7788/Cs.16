@@ -27,6 +27,9 @@ const RADIUS = 0.35;
 const WALK_SPEED = 4.2;
 const RUN_SPEED = 6.4;
 const CROUCH_EYE = 1.02;
+const RIFLE = { name: 'Lochin AR-7', magazine: 30, reserve: 90, reloadMs: 2400 };
+const PISTOL = { id: 'qalqon_p9', name: 'Qalqon P-9', magazine: 13 };
+const TARGET_AHEAD = 'target-mid';
 const STAND_EYE = 1.62;
 const PITCH_LIMIT = (89 * Math.PI) / 180;
 
@@ -171,6 +174,66 @@ const run = async () => {
     check('player stands on the ground at spawn', s.grounded && Math.abs(s.position.y) < 0.03, `y=${fmt(s.position.y)}`);
     check('surface detected (sand)', s.surface === 'sand', String(s.surface));
 
+    // Weapons (TASK 006): spawn looks straight at the middle training target.
+    const text = (testId) => page.getByTestId(testId).textContent();
+    const waitSnap = (predicate, arg, timeout = 3_000) =>
+      page
+        .waitForFunction(predicate, arg, { timeout })
+        .then(() => true)
+        .catch(() => false);
+    check('the click that locks the pointer does not shoot', s.shotsFired === 0 && s.weapon?.magazine === RIFLE.magazine, `shots ${s.shotsFired}`);
+    check(
+      'HUD shows the rifle with full ammo',
+      (await waitSnap(() => document.querySelector('[data-testid="hud-magazine"]')?.textContent === '30')) &&
+        (await text('hud-reserve')) === String(RIFLE.reserve) &&
+        (await text('hud-weapon-name'))?.includes(RIFLE.name),
+      `${await text('hud-weapon-name')}: ${await text('hud-magazine')} / ${await text('hud-reserve')}`,
+    );
+    await page.mouse.down();
+    await page.mouse.up();
+    const hitAhead = await waitSnap((id) => (window.__TACTICAL_DEBUG__.snapshot().targetHits[id] ?? 0) === 1, TARGET_AHEAD);
+    s = await snap();
+    check('a click fires one shot and hits the target ahead', hitAhead && s.shotsFired === 1 && s.weapon?.magazine === 29, `shots ${s.shotsFired}, hits ${JSON.stringify(s.targetHits)}`);
+    const marker = await waitSnap(() => Number(document.querySelector('[data-testid="hit-marker"]')?.getAttribute('data-seq') ?? 0) >= 1);
+    const magazineHud = await waitSnap(() => document.querySelector('[data-testid="hud-magazine"]')?.textContent === '29');
+    check('hit marker and HUD ammo react to the shot', marker && magazineHud, `last hit: ${await text('hud-last-hit')}`);
+
+    await page.mouse.down();
+    let recoilPeak = 0;
+    for (let i = 0; i < 5; i++) {
+      await sleep(100);
+      recoilPeak = Math.max(recoilPeak, (await snap()).recoilPitch);
+    }
+    await page.mouse.up();
+    await sleep(150);
+    s = await snap();
+    const targetHitsTotal = Object.values(s.targetHits).reduce((a, b) => a + b, 0);
+    check('holding fire sprays automatically with recoil', s.shotsFired >= 5 && recoilPeak > 0.01, `shots ${s.shotsFired}, recoil peak ${fmt(recoilPeak)} rad`);
+    check('missed bullets leave impacts on the world', s.impacts - targetHitsTotal >= 1, `impacts ${s.impacts}, target hits ${targetHitsTotal}`);
+    await page.screenshot({ path: join(artifactsDir, '06-weapons.png') });
+    await sleep(800);
+    check('recoil recovers after releasing fire', (await snap()).recoilPitch === 0);
+
+    const beforeReload = (await snap()).weapon;
+    await page.keyboard.press('KeyR');
+    const reloadShown = await waitSnap(() => (document.querySelector('[data-testid="hud-reloading"]')?.textContent ?? '').length > 0);
+    const reloaded = await waitSnap((full) => window.__TACTICAL_DEBUG__.snapshot().weapon?.magazine === full, RIFLE.magazine, RIFLE.reloadMs + 1_500);
+    s = await snap();
+    check(
+      'R reloads from the reserve',
+      reloadShown && reloaded && s.weapon.reserve === beforeReload.reserve - (RIFLE.magazine - beforeReload.magazine),
+      `${beforeReload.magazine}/${beforeReload.reserve} → ${s.weapon.magazine}/${s.weapon.reserve}`,
+    );
+
+    await page.keyboard.press('Digit2');
+    const pistolDrawn = await waitSnap((id) => window.__TACTICAL_DEBUG__.snapshot().weapon?.id === id, PISTOL.id);
+    const pistolHud = await waitSnap((name) => (document.querySelector('[data-testid="hud-weapon-name"]')?.textContent ?? '').includes(name), PISTOL.name);
+    check('2 draws the pistol (own magazine, HUD updates)', pistolDrawn && pistolHud && (await snap()).weapon.magazine === PISTOL.magazine);
+    await page.keyboard.press('KeyQ');
+    check('Q switches back to the rifle', await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().weapon?.id === 'lochin_ar7'));
+    await sleep(900); // rifle deploy time
+    s = await snap();
+
     // W — forward (-Z)
     const z0 = s.position.z;
     await page.keyboard.down('KeyW');
@@ -183,7 +246,8 @@ const run = async () => {
     await page.keyboard.up('KeyW');
     s = await snap();
     check('W moves forward', z0 - s.position.z > 2.5, `Δz=${fmt(z0 - s.position.z)} m in ~1 s`);
-    check('walk speed matches config', Math.abs(maxWalk - WALK_SPEED) < 0.15, `max ${fmt(maxWalk)} m/s`);
+    const walkTarget = WALK_SPEED * s.speedScale; // the rifle slows the player down
+    check('walk speed matches config × weapon', Math.abs(maxWalk - walkTarget) < 0.15, `max ${fmt(maxWalk)} m/s (target ${fmt(walkTarget)})`);
     await sleep(400);
     s = await snap();
     check('deceleration stops the player', Math.hypot(s.velocity.x, s.velocity.z) < 0.01);
@@ -211,7 +275,8 @@ const run = async () => {
     }
     await page.keyboard.up('KeyW');
     await page.keyboard.up('ShiftLeft');
-    check('Shift sprints at run speed', Math.abs(maxRun - RUN_SPEED) < 0.15, `max ${fmt(maxRun)} m/s`);
+    const runTarget = RUN_SPEED * s.speedScale;
+    check('Shift sprints at run speed × weapon', Math.abs(maxRun - runTarget) < 0.15, `max ${fmt(maxRun)} m/s (target ${fmt(runTarget)})`);
     await sleep(400);
 
     // Space — jump

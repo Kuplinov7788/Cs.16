@@ -6,6 +6,10 @@ const ROWS: ReadonlyArray<readonly [string, string]> = [
   ['Shift', uz.controls.sprint],
   ['Ctrl / C', uz.controls.crouch],
   ['Space', uz.controls.jump],
+  [uz.controls.fireKey, uz.controls.fire],
+  ['R', uz.controls.reload],
+  ['1 / 2', uz.controls.weaponSelect],
+  ['Q', uz.controls.lastWeapon],
   ['Esc', uz.controls.menu],
 ];
 

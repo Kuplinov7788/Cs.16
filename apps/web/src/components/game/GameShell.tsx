@@ -47,6 +47,7 @@ export function GameShell() {
       input,
       settings: selectUserSettings(useSettingsStore.getState()),
       onHudUpdate: (hud) => useHudStore.getState().setHud(hud),
+      onTargetHit: () => useHudStore.getState().registerHit(),
     })
       .then((rt) => {
         if (cancelled) {

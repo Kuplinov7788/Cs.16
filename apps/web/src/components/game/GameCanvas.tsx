@@ -6,11 +6,13 @@ import { Sky } from '@react-three/drei';
 import { DEFAULT_RENDER_CONFIG } from '@tactical/shared';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { FirstPersonCamera } from './FirstPersonCamera';
+import { ImpactMarks } from './ImpactMarks';
 import { Lighting } from './Lighting';
 import { MapView } from './MapView';
+import { TargetsView } from './TargetsView';
 
 /**
- * The sun, its shadow camera and every shadow caster are static map geometry, so the shadow map is
+ * The sun, its shadow camera and every shadow caster (map solids, training targets) are static, so the shadow map is
  * drawn once instead of every frame (BR-014). Dynamic casters (players, grenades) will need
  * `autoUpdate` back on or a `needsUpdate` per change (decisions.md D-027).
  */
@@ -73,6 +75,8 @@ export const GameCanvas = memo(function GameCanvas({ runtime, paused }: { runtim
         />
         <Lighting environment={env} />
         <MapView map={runtime.map} />
+        <TargetsView runtime={runtime} />
+        <ImpactMarks runtime={runtime} />
         <FirstPersonCamera runtime={runtime} />
         <StaticShadowMap />
         <PauseThrottle paused={paused} />

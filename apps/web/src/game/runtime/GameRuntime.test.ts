@@ -5,14 +5,17 @@ import {
   DEFAULT_PHYSICS_CONFIG,
   DEFAULT_USER_SETTINGS,
   EMPTY_MOVEMENT_INPUT,
+  EMPTY_WEAPON_INPUT,
+  WEAPONS,
   degToRad,
   horizontalLength,
   type MovementInput,
   type Vec3,
+  type WeaponInput,
 } from '@tactical/shared';
-import { TRAINING_GROUND_LANDMARKS as L } from '@tactical/game-logic';
-import { GameRuntime } from './GameRuntime';
-import type { CameraPose, HudSnapshot, InputSource } from './types';
+import { TRAINING_GROUND_LANDMARKS as L, damageAtDistance, getMapDefinition } from '@tactical/game-logic';
+import { GameRuntime, type GameRuntimeOptions } from './GameRuntime';
+import type { CameraPose, HudSnapshot, InputSource, TargetHitEvent } from './types';
 
 const TICK = 1 / DEFAULT_PHYSICS_CONFIG.tickRate;
 const R = DEFAULT_PHYSICS_CONFIG.character.radius;
@@ -38,19 +41,31 @@ class ScriptedInput implements InputSource {
     this.jumpOnce = false;
     return { ...EMPTY_MOVEMENT_INPUT, yaw, ...this.hold, jumpPressed };
   }
+  /** Held weapon buttons (e.g. `{ attack: true }`) and one-tick edges queued with `tap`. */
+  weaponHold: Partial<WeaponInput> = {};
+  private weaponOnce: Partial<WeaponInput> = {};
+  tap(edge: Partial<WeaponInput>): void {
+    this.weaponOnce = { ...this.weaponOnce, ...edge };
+  }
+  sampleWeapon(): WeaponInput {
+    const once = this.weaponOnce;
+    this.weaponOnce = {};
+    return { ...EMPTY_WEAPON_INPUT, ...this.weaponHold, ...once };
+  }
 }
 
 /** Yaw that makes "forward" point from `from` towards `to` (forward = (-sin yaw, -cos yaw)). */
 const yawTowards = (from: Vec3, to: Vec3) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
 
 let runtime: GameRuntime | null = null;
-const setup = async (hud?: (h: HudSnapshot) => void) => {
+const setup = async (hud?: (h: HudSnapshot) => void, extra: Partial<GameRuntimeOptions> = {}) => {
   const input = new ScriptedInput();
   runtime = await GameRuntime.create({
     mapId: 'training',
     input,
     settings: DEFAULT_USER_SETTINGS,
     ...(hud ? { onHudUpdate: hud } : {}),
+    ...extra,
   });
   const rt = runtime;
   const run = (seconds: number) => {
@@ -81,11 +96,14 @@ describe('GameRuntime on the training map (real Rapier physics)', () => {
     const { input, run } = await setup();
     input.hold = { forward: 1 };
     const walk = run(1);
-    expect(walk.position.z).toBeLessThan(L.spawn.z - 3.5);
-    expect(horizontalLength(walk.velocity)).toBeCloseTo(DEFAULT_MOVEMENT_CONFIG.walkSpeed, 1);
+    // The spawn weapon (rifle) slows the player down (moveSpeedMultiplier).
+    const scale = WEAPONS.lochin_ar7.moveSpeedMultiplier;
+    expect(walk.speedScale).toBe(scale);
+    expect(walk.position.z).toBeLessThan(L.spawn.z - 3.2);
+    expect(horizontalLength(walk.velocity)).toBeCloseTo(DEFAULT_MOVEMENT_CONFIG.walkSpeed * scale, 1);
     input.hold = { forward: 1, sprint: true };
     const sprint = run(0.5);
-    expect(horizontalLength(sprint.velocity)).toBeCloseTo(DEFAULT_MOVEMENT_CONFIG.runSpeed, 1);
+    expect(horizontalLength(sprint.velocity)).toBeCloseTo(DEFAULT_MOVEMENT_CONFIG.runSpeed * scale, 1);
     input.hold = {};
     const stopped = run(0.5);
     expect(horizontalLength(stopped.velocity)).toBe(0);
@@ -230,5 +248,92 @@ describe('GameRuntime on the training map (real Rapier physics)', () => {
     expect(() => rt.update(0.016)).not.toThrow();
     expect(rt.isDisposed).toBe(true);
     runtime = null;
+  });
+});
+
+describe('GameRuntime weapons (TASK 006, real Rapier physics)', () => {
+  const RIFLE = WEAPONS.lochin_ar7;
+  const target = (id: string) => getMapDefinition('training').targets!.find((t) => t.id === id)!;
+
+  it('a shot fired right after spawning hits the target straight ahead', async () => {
+    const events: TargetHitEvent[] = [];
+    let hud: HudSnapshot | null = null;
+    const { rt, input, run } = await setup((h) => (hud = h), { onTargetHit: (e) => events.push(e) });
+    input.tap({ attackPressed: true });
+    const s = run(TICK);
+    expect(s.shotsFired).toBe(1);
+    expect(s.targetHits).toEqual({ [L.targetAhead.id]: 1 });
+    expect(s.weapon).toMatchObject({ id: 'lochin_ar7', slot: 1, magazine: 29, reserve: 90 });
+    expect(events).toHaveLength(1);
+    const distance = L.spawn.z - (L.targetAhead.position.z + 0.15); // front face of the 0.3 m deep target
+    expect(events[0]!.distance).toBeCloseTo(distance, 2);
+    expect(events[0]!.damage).toBe(damageAtDistance(RIFLE.damage, RIFLE.falloffPer10m, distance));
+    expect(rt.targetHitAge(L.targetAhead.id)).toBeLessThan(0.05);
+    expect(rt.targetHitAge('target-far')).toBe(Number.POSITIVE_INFINITY);
+    run(0.2); // let a HUD update happen
+    rt.update(0.2);
+    expect(hud).toMatchObject({ weaponName: RIFLE.name, magazine: 29, lastHitDamage: events[0]!.damage });
+  });
+
+  it('shots go where the player looks: turning towards another target hits that one', async () => {
+    const { rt, input, run } = await setup();
+    const eye = { x: L.spawn.x, y: 0, z: L.spawn.z };
+    const near = target('target-near');
+    const yaw = yawTowards(eye, near.position);
+    // Mouse: yaw decreases by dx · base · sensitivity (mouse right turns right).
+    input.moveMouse(-yaw / (DEFAULT_MOUSE_CONFIG.baseRadiansPerPixel * DEFAULT_USER_SETTINGS.mouseSensitivity), 0);
+    rt.update(0); // apply the look delta
+    input.tap({ attackPressed: true });
+    expect(run(TICK).targetHits).toEqual({ 'target-near': 1 });
+  });
+
+  it('holding fire shoots 600 rpm; recoil lifts the view and recovers after release', async () => {
+    const { rt, input, run } = await setup();
+    input.weaponHold = { attack: true };
+    const spraying = run(1);
+    expect(spraying.shotsFired).toBe(10);
+    expect(spraying.weapon?.magazine).toBe(20);
+    expect(spraying.recoilPitch).toBeGreaterThan(0);
+    const pose = rt.getCameraPose({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
+    expect(pose.pitch).toBeCloseTo(spraying.pitch + spraying.recoilPitch, 9);
+    expect(spraying.impacts).toBeGreaterThanOrEqual(1);
+    input.weaponHold = {};
+    expect(run(1).recoilPitch).toBe(0);
+  });
+
+  it('reload refills from the reserve; slot 2 draws the pistol with its own ammo and speed', async () => {
+    const { input, run } = await setup();
+    input.weaponHold = { attack: true };
+    run(0.45);
+    input.weaponHold = {};
+    expect(run(0.1).weapon?.magazine).toBe(25);
+    input.tap({ reloadPressed: true });
+    expect(run(TICK).weapon?.reloading).toBe(true);
+    const reloaded = run(RIFLE.reloadSeconds);
+    expect(reloaded.weapon).toMatchObject({ magazine: 30, reserve: 85, reloading: false });
+    input.tap({ selectSlot: 2 });
+    const pistol = run(TICK);
+    expect(pistol.weapon).toMatchObject({ id: 'qalqon_p9', slot: 2, magazine: 13, deploying: true });
+    expect(pistol.speedScale).toBe(WEAPONS.qalqon_p9.moveSpeedMultiplier);
+    input.tap({ lastWeaponPressed: true });
+    expect(run(TICK).weapon).toMatchObject({ id: 'lochin_ar7', magazine: 30 });
+  });
+
+  it('players cannot walk through a target (player clip)', async () => {
+    const { rt, input, run } = await setup();
+    const t = L.targetAhead.position;
+    rt.teleport({ x: t.x, y: 0, z: t.z + 3 });
+    input.hold = { forward: 1 };
+    const s = run(2);
+    expect(s.position.z).toBeGreaterThan(t.z + 0.15 + R - 0.05);
+  });
+
+  it('respawning restores the loadout', async () => {
+    const { rt, input, run } = await setup();
+    input.weaponHold = { attack: true };
+    run(0.5);
+    input.weaponHold = {};
+    rt.respawn();
+    expect(run(TICK).weapon).toMatchObject({ id: 'lochin_ar7', magazine: 30, reserve: 90 });
   });
 });

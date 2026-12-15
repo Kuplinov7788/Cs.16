@@ -3,10 +3,13 @@ import {
   DEFAULT_KEY_BINDINGS,
   DEFAULT_MOUSE_CONFIG,
   PAUSE_KEY_CODE,
+  mouseButtonCode,
   type ControlAction,
   type KeyBindings,
   type MouseConfig,
   type MovementInput,
+  type WeaponInput,
+  type WeaponSlot,
 } from '@tactical/shared';
 import type { InputSource } from '@/game/runtime/types';
 
@@ -25,6 +28,17 @@ export interface InputManagerOptions {
  * the runtime pulls input from it every frame/tick. All listeners are removed by `detach()`.
  * Input is only accepted while the pointer is locked (menus never move the player).
  */
+const SLOT_BY_ACTION: Partial<Record<ControlAction, WeaponSlot>> = {
+  slot1: 1,
+  slot2: 2,
+  slot3: 3,
+  slot4: 4,
+  slot5: 5,
+};
+const SLOT_ACTIONS = Object.keys(SLOT_BY_ACTION) as ControlAction[];
+/** Actions whose press (not only hold) matters; only these are recorded as edges. */
+const EDGE_ACTIONS: ReadonlySet<ControlAction> = new Set<ControlAction>(['jump', 'attack', 'reload', 'lastWeapon', ...SLOT_ACTIONS]);
+
 export class InputManager implements InputSource {
   private readonly bindings: KeyBindings;
   private readonly mouse: MouseConfig;
@@ -34,7 +48,10 @@ export class InputManager implements InputSource {
   private readonly now: () => number;
   private locked = false;
   private lockedAt = 0;
-  private jumpQueued = false;
+  /** Actions pressed since they were last sampled (edge triggers: jump, fire, reload, slots). */
+  private readonly edges = new Set<ControlAction>();
+  /** Latest slot key pressed since the last weapon sample. */
+  private slotQueued: WeaponSlot | null = null;
   private lookDx = 0;
   private lookDy = 0;
 
@@ -62,6 +79,8 @@ export class InputManager implements InputSource {
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
     document.addEventListener('mousemove', this.onMouseMove);
+    document.addEventListener('mousedown', this.onMouseDown);
+    document.addEventListener('mouseup', this.onMouseUp);
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
     document.addEventListener('pointerlockerror', this.onPointerLockError);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
@@ -72,6 +91,8 @@ export class InputManager implements InputSource {
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
     document.removeEventListener('mousemove', this.onMouseMove);
+    document.removeEventListener('mousedown', this.onMouseDown);
+    document.removeEventListener('mouseup', this.onMouseUp);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
     document.removeEventListener('pointerlockerror', this.onPointerLockError);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
@@ -117,8 +138,7 @@ export class InputManager implements InputSource {
   }
 
   sampleMovement(yaw: number): MovementInput {
-    const jumpPressed = this.jumpQueued;
-    this.jumpQueued = false;
+    const jumpPressed = this.consumeEdge('jump');
     return {
       forward: (this.isActive('forward') ? 1 : 0) - (this.isActive('backward') ? 1 : 0),
       right: (this.isActive('right') ? 1 : 0) - (this.isActive('left') ? 1 : 0),
@@ -130,13 +150,44 @@ export class InputManager implements InputSource {
     };
   }
 
+  sampleWeapon(): WeaponInput {
+    const selectSlot = this.slotQueued;
+    this.slotQueued = null;
+    for (const slotAction of SLOT_ACTIONS) this.edges.delete(slotAction);
+    return {
+      attack: this.isActive('attack'),
+      attackPressed: this.consumeEdge('attack'),
+      reloadPressed: this.consumeEdge('reload'),
+      selectSlot,
+      lastWeaponPressed: this.consumeEdge('lastWeapon'),
+    };
+  }
+
+  private consumeEdge(action: ControlAction): boolean {
+    return this.edges.delete(action);
+  }
+
+  /** Registers a press of `code` (keyboard or mouse button) for the actions bound to it. */
+  private press(code: string, actions: readonly ControlAction[]): void {
+    if (!this.pressed.has(code)) {
+      for (const action of actions) {
+        if (!EDGE_ACTIONS.has(action)) continue;
+        this.edges.add(action);
+        const slot = SLOT_BY_ACTION[action];
+        if (slot !== undefined) this.slotQueued = slot;
+      }
+    }
+    this.pressed.add(code);
+  }
+
   private isActive(action: ControlAction): boolean {
     return this.bindings[action].some((code) => this.pressed.has(code));
   }
 
   private clearState(): void {
     this.pressed.clear();
-    this.jumpQueued = false;
+    this.edges.clear();
+    this.slotQueued = null;
     this.lookDx = 0;
     this.lookDy = 0;
   }
@@ -151,8 +202,11 @@ export class InputManager implements InputSource {
     const actions = this.codeToActions.get(event.code);
     if (!actions) return;
     event.preventDefault(); // Space must not scroll, arrows must not move the page
-    if (!event.repeat && actions.includes('jump') && !this.pressed.has(event.code)) this.jumpQueued = true;
-    this.pressed.add(event.code);
+    if (event.repeat) {
+      this.pressed.add(event.code);
+      return;
+    }
+    this.press(event.code, actions);
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
@@ -169,6 +223,19 @@ export class InputManager implements InputSource {
     if (isSpike && this.now() - this.lockedAt < lockSpikeWindowMs) return;
     this.lookDx += event.movementX;
     this.lookDy += event.movementY;
+  };
+
+  private readonly onMouseDown = (event: MouseEvent): void => {
+    if (!this.locked) return; // the click that requests pointer lock never fires
+    const code = mouseButtonCode(event.button);
+    const actions = this.codeToActions.get(code);
+    if (!actions) return;
+    event.preventDefault();
+    this.press(code, actions);
+  };
+
+  private readonly onMouseUp = (event: MouseEvent): void => {
+    this.pressed.delete(mouseButtonCode(event.button)); // always release, like keys
   };
 
   private readonly onPointerLockChange = (): void => {

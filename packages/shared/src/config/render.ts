@@ -5,8 +5,14 @@ export interface RenderConfig {
    * its fixed tick rate; only rendering is throttled (BR-014).
    */
   readonly pausedFrameIntervalMs: number;
+  /** Bullet impact marks kept in the scene (oldest are replaced). */
+  readonly maxImpactMarks: number;
+  /** Duration of a target's hit flash, s. */
+  readonly targetHitFlashSeconds: number;
 }
 
 export const DEFAULT_RENDER_CONFIG: RenderConfig = Object.freeze({
   pausedFrameIntervalMs: 100,
+  maxImpactMarks: 64,
+  targetHitFlashSeconds: 0.15,
 });

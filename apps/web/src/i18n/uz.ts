@@ -4,9 +4,9 @@ export const uz = {
   appSubtitle: 'Brauzer uchun taktik shooter — prototip',
   menu: {
     play: "Mashg'ulot maydoni",
-    playHint: "Harakat va fizika prototipi: yurish, yugurish, cho'kish, sakrash",
-    version: 'Prototip v0.1 · single-player',
-    notYet: "Multiplayer, qurollar va raundlar keyingi bosqichlarda qo'shiladi.",
+    playHint: "Harakat va otish prototipi: nishonlarga avtomat va to'pponchadan o'q uzing",
+    version: 'Prototip v0.2 · single-player',
+    notYet: "Multiplayer, jon va zirh, granatalar va raundlar keyingi bosqichlarda qo'shiladi.",
   },
   controls: {
     title: 'Boshqaruv',
@@ -17,6 +17,11 @@ export const uz = {
     jump: 'Sakrash',
     menu: 'Menyu',
     mouse: 'Sichqoncha',
+    fire: 'Otish',
+    fireKey: 'Chap tugma',
+    reload: "Qayta o'qlash",
+    weaponSelect: 'Qurol tanlash',
+    lastWeapon: 'Oldingi qurol',
   },
   overlay: {
     loading: 'Yuklanmoqda…',
@@ -42,6 +47,9 @@ export const uz = {
     airborne: 'Havoda',
     surface: 'Sirt',
     pauseHint: 'Esc — menyu',
+    reloading: "Qayta o'qlanmoqda…",
+    lastHit: 'Zarba',
+    noWeapon: "Qurol yo'q",
     surfaces: {
       sand: 'Qum',
       concrete: 'Beton',

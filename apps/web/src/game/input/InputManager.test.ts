@@ -94,3 +94,54 @@ describe('InputManager pointer lock errors', () => {
     expect(errors).toBe(1); // listener removed
   });
 });
+
+describe('InputManager weapon input (TASK 006)', () => {
+  const button = (type: 'mousedown' | 'mouseup', which = 0): Event => Object.assign(new Event(type), { button: which });
+  const key = (type: 'keydown' | 'keyup', code: string, repeat = false): Event =>
+    Object.assign(new Event(type, { cancelable: true }), { code, repeat, ctrlKey: false, metaKey: false, altKey: false });
+
+  it('left mouse button is fire: a press is one edge, holding stays active until release', async () => {
+    const input = await lockedManager();
+    doc.dispatchEvent(button('mousedown'));
+    expect(input.sampleWeapon()).toMatchObject({ attack: true, attackPressed: true });
+    expect(input.sampleWeapon()).toMatchObject({ attack: true, attackPressed: false });
+    doc.dispatchEvent(button('mouseup'));
+    expect(input.sampleWeapon()).toMatchObject({ attack: false, attackPressed: false });
+  });
+
+  it('a click faster than one tick still reaches the simulation as a press', async () => {
+    const input = await lockedManager();
+    doc.dispatchEvent(button('mousedown'));
+    doc.dispatchEvent(button('mouseup'));
+    expect(input.sampleWeapon()).toMatchObject({ attack: false, attackPressed: true });
+  });
+
+  it('ignores mouse buttons while unlocked (the click that locks the pointer must not shoot)', () => {
+    const input = new InputManager({ now: () => clock });
+    input.attach(element as unknown as HTMLElement);
+    doc.dispatchEvent(button('mousedown'));
+    expect(input.sampleWeapon()).toMatchObject({ attack: false, attackPressed: false });
+    input.detach();
+  });
+
+  it('R reloads, digit keys select slots (the last one wins), Q is the previous weapon; repeats are ignored', async () => {
+    const input = await lockedManager();
+    window.dispatchEvent(key('keydown', 'KeyR'));
+    window.dispatchEvent(key('keydown', 'Digit2'));
+    window.dispatchEvent(key('keydown', 'Digit3'));
+    expect(input.sampleWeapon()).toMatchObject({ reloadPressed: true, selectSlot: 3, lastWeaponPressed: false });
+    window.dispatchEvent(key('keydown', 'KeyR', true));
+    expect(input.sampleWeapon()).toMatchObject({ reloadPressed: false, selectSlot: null });
+    window.dispatchEvent(key('keydown', 'KeyQ'));
+    expect(input.sampleWeapon()).toMatchObject({ lastWeaponPressed: true });
+    expect(input.sampleWeapon()).toMatchObject({ lastWeaponPressed: false });
+  });
+
+  it('losing the pointer lock releases held buttons and drops queued presses', async () => {
+    const input = await lockedManager();
+    doc.dispatchEvent(button('mousedown'));
+    window.dispatchEvent(key('keydown', 'KeyR'));
+    doc.exitPointerLock();
+    expect(input.sampleWeapon()).toMatchObject({ attack: false, attackPressed: false, reloadPressed: false });
+  });
+});

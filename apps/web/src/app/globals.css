@@ -4,6 +4,19 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --color-hud: #f2d27a;
   --color-hud-dim: #b59a52;
+  --color-hit: #ffffff;
+  --animate-hit-marker: hit-marker 0.22s ease-out forwards;
+
+  @keyframes hit-marker {
+    from {
+      opacity: 1;
+      transform: scale(1.15);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1);
+    }
+  }
 }
 
 html,

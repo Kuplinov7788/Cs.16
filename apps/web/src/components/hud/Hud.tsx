@@ -32,6 +32,43 @@ function SurfaceRow() {
   return <Row label={uz.hud.surface} value={surface ? uz.hud.surfaces[surface] : '—'} testId="hud-surface" />;
 }
 
+function LastHitRow() {
+  const damage = useHudStore((s) => s.hud.lastHitDamage);
+  const distance = useHudStore((s) => s.hud.lastHitDistance);
+  const value = damage === null || distance === null ? '—' : `${damage} · ${distance.toFixed(1)} m`;
+  return <Row label={uz.hud.lastHit} value={value} testId="hud-last-hit" />;
+}
+
+/** Active weapon and ammo: "magazine / reserve", or the reload notice. */
+function AmmoPanel() {
+  const name = useHudStore((s) => s.hud.weaponName);
+  const slot = useHudStore((s) => s.hud.weaponSlot);
+  const magazine = useHudStore((s) => s.hud.magazine);
+  const reserve = useHudStore((s) => s.hud.reserve);
+  const reloading = useHudStore((s) => s.hud.reloading);
+  return (
+    <div className="absolute bottom-6 right-6 min-w-44 rounded-sm bg-black/35 px-4 py-3 text-right" data-testid="hud-weapon">
+      <div className="text-xs text-hud-dim" data-testid="hud-weapon-name">
+        {name ? `${slot ?? ''} · ${name}` : uz.hud.noWeapon}
+      </div>
+      {name && (
+        <div className="mt-1 text-3xl leading-none tabular-nums">
+          <span data-testid="hud-magazine" className={magazine === 0 ? 'text-red-400' : undefined}>
+            {magazine}
+          </span>
+          <span className="text-lg text-hud-dim">
+            {' / '}
+            <span data-testid="hud-reserve">{reserve}</span>
+          </span>
+        </div>
+      )}
+      <div className="mt-1 h-4 text-xs text-hud-dim" data-testid="hud-reloading">
+        {reloading ? uz.hud.reloading : ''}
+      </div>
+    </div>
+  );
+}
+
 function Fps() {
   const fps = useHudStore((s) => s.hud.fps);
   return (
@@ -49,7 +86,9 @@ export function Hud() {
         <SpeedRow />
         <StanceRow />
         <SurfaceRow />
+        <LastHitRow />
       </div>
+      <AmmoPanel />
       <Fps />
       <div className="absolute left-4 top-3 text-xs text-hud-dim">{uz.hud.pauseHint}</div>
     </div>
