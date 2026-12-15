@@ -166,3 +166,12 @@
 - **Qaror:** `npm run test:e2e` — production (`next start`); `npm run test:e2e:dev` — `next dev` (React StrictMode
   ikki marta mount qiladi → runtime yaratish/dispose poygasi ham tekshiriladi). Ma'lum uchinchi tomon warning'lari
   faqat `KNOWN_WARNINGS` ro'yxati orqali (har biri `bug-report.md` ga havola bilan) o'tkaziladi.
+
+## D-027 — Statik shadow map va pauzada sekin render
+- **Sana:** 2026-12-15 · **Holat:** Qabul qilindi (BR-014)
+- **Qaror:** shadow map xarita yuklangach bir marta chiziladi (`gl.shadowMap.autoUpdate = false`), chunki quyosh, shadow kamerasi
+  va barcha soya tashlovchilar statik. Menyu overlay ochiq bo'lsa R3F `frameloop="demand"` + har 100 ms `invalidate()`
+  (`DEFAULT_RENDER_CONFIG.pausedFrameIntervalMs`); simulyatsiya fixed timestep bilan 64 tick/s da davom etadi.
+- **O'lchov:** draw call/kadr 54 → 28; pauzada 60 → 10 FPS; simulyatsiya 64 tick/s (o'zgarmadi).
+- **Qayta ko'rish sharti:** dinamik soya tashlovchilar (o'yinchi modellari, granatalar, bomba) qo'shilganda — `autoUpdate`
+  qaytariladi yoki o'zgarishda `needsUpdate = true`; dinamik ob'ektlar uchun `castShadow` alohida hal qilinadi.

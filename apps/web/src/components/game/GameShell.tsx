@@ -112,7 +112,7 @@ export function GameShell() {
     <div ref={containerRef} className="relative h-dvh w-full select-none overflow-hidden bg-black">
       {runtime && (
         <CanvasErrorBoundary onError={handleCanvasError}>
-          <GameCanvas runtime={runtime} />
+          <GameCanvas runtime={runtime} paused={!locked} />
         </CanvasErrorBoundary>
       )}
       {runtime && locked && <Hud />}
