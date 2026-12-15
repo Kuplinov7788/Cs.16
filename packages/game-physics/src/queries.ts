@@ -15,6 +15,32 @@ export interface RaycastHit {
   readonly distance: number;
   readonly colliderHandle: number;
   readonly surface: SurfaceMaterial | null;
+  /** Owner id of a hitbox (see `PhysicsWorld.createHitbox`), null for other colliders. */
+  readonly targetId: string | null;
+}
+
+export interface BoxColliderOptions {
+  readonly center: Vec3;
+  readonly halfExtents: Vec3;
+  readonly rotation?: Quat;
+}
+
+export interface HitboxOptions extends BoxColliderOptions {
+  /** Id reported by bullet hits on this box (player id, target id). */
+  readonly targetId: string;
+}
+
+/** Damage hitbox: only bullet rays (and later explosions) see it; it never blocks movement. */
+export interface HitboxHandle {
+  readonly colliderHandle: number;
+  readonly targetId: string;
+  dispose(): void;
+}
+
+/** Static box that blocks players only (see `CollisionGroups.playerClip`). */
+export interface PlayerClipHandle {
+  readonly colliderHandle: number;
+  dispose(): void;
 }
 
 export interface ProjectileOptions {

@@ -354,3 +354,58 @@ describe('visual-only and clip solids', () => {
     expect(p.raycast({ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }, 20)?.distance).toBeCloseTo(4.5);
   });
 });
+
+describe('hitscan targets (TASK 006)', () => {
+  const dummy = { targetId: 'dummy', center: { x: 0, y: 0.9, z: -10 }, halfExtents: { x: 0.25, y: 0.9, z: 0.15 } };
+
+  it('a bullet ray reports the hitbox owner; world geometry has no target id', async () => {
+    const p = await create([box('wall', { x: 0, y: 1, z: -20 }, { x: 6, y: 2, z: 0.4 })]);
+    p.createHitbox(dummy);
+    p.refreshQueries();
+    const hit = p.castBullet({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 100);
+    expect(hit).toMatchObject({ targetId: 'dummy', surface: null });
+    expect(hit!.distance).toBeCloseTo(10 - 0.15, 3);
+    const wall = p.castBullet({ x: 2, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 100);
+    expect(wall).toMatchObject({ targetId: null, surface: 'concrete' });
+    expect(p.castBullet({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 5)).toBeNull(); // out of range
+  });
+
+  it('world geometry in front of a target blocks the bullet', async () => {
+    const p = await create([box('cover', { x: 0, y: 1, z: -5 }, { x: 4, y: 2, z: 0.4 })]);
+    p.createHitbox(dummy);
+    p.refreshQueries();
+    expect(p.castBullet({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 100)?.targetId).toBeNull();
+  });
+
+  it('a player clip stops the character but bullets pass through it; hitboxes never block movement', async () => {
+    const p = await create();
+    p.createPlayerClip({ center: { x: 0, y: 0.9, z: -4 }, halfExtents: { x: 1, y: 0.9, z: 0.15 } });
+    p.createHitbox({ ...dummy, center: { x: 0, y: 0.9, z: -4 } });
+    p.refreshQueries();
+    expect(p.castBullet({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 100)?.targetId).toBe('dummy');
+    const c = p.createCharacter({ x: 0, y: 0, z: 0 });
+    const blocked = drive(p, c, 2, { x: 0, z: -3 }).last;
+    expect(blocked.position.z).toBeGreaterThan(-4 + 0.15 + R - 0.05);
+    expect(blocked.hitWall).toBe(true);
+
+    // A hitbox alone does not block (players walk through each other's hitboxes; capsules collide instead).
+    const q = await PhysicsWorld.create();
+    q.loadMap(arena());
+    q.createHitbox({ ...dummy, center: { x: 0, y: 0.9, z: -4 } });
+    q.refreshQueries();
+    const c2 = q.createCharacter({ x: 0, y: 0, z: 0 });
+    expect(drive(q, c2, 2, { x: 0, z: -4 }).last.position.z).toBeLessThan(-6);
+    q.dispose();
+  });
+
+  it('disposed hitboxes are no longer hit', async () => {
+    const p = await create();
+    const handle = p.createHitbox(dummy);
+    p.refreshQueries();
+    expect(p.castBullet({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 100)?.targetId).toBe('dummy');
+    handle.dispose();
+    handle.dispose(); // idempotent
+    p.refreshQueries();
+    expect(p.castBullet({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 100)).toBeNull();
+  });
+});

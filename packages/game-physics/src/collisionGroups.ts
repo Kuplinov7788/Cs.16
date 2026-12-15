@@ -10,6 +10,8 @@ export const CollisionLayer = {
   PROJECTILE: 3,
   TRIGGER: 4,
   DEBRIS: 5,
+  /** Blocks players only (bullets and grenades pass): e.g. the stand of a training target. */
+  PLAYER_CLIP: 6,
 } as const;
 
 export type CollisionLayerName = keyof typeof CollisionLayer;
@@ -30,13 +32,15 @@ export const CollisionGroups = {
    * Player movement capsule: blocked by the world and other players, detected by triggers, ignored by
    * bullets. Movement queries pass EXCLUDE_SENSORS, so triggers never block the capsule.
    */
-  player: interactionGroups(['PLAYER'], ['WORLD', 'PLAYER', 'TRIGGER']),
+  player: interactionGroups(['PLAYER'], ['WORLD', 'PLAYER', 'TRIGGER', 'PLAYER_CLIP']),
   /** Damage hitboxes (head/body/legs) — only bullets and explosions hit them. */
   hitbox: interactionGroups(['HITBOX'], ['PROJECTILE']),
   /** Grenades and other thrown objects: bounce off the world only. */
   projectile: interactionGroups(['PROJECTILE'], ['WORLD']),
   /** Sensors such as bomb sites and buy zones. */
   trigger: interactionGroups(['TRIGGER'], ['PLAYER']),
+  /** Player clip: stops movement capsules, invisible to bullets, grenades and world queries. */
+  playerClip: interactionGroups(['PLAYER_CLIP'], ['PLAYER']),
   /** Cosmetic physics (shell casings, debris). */
   debris: interactionGroups(['DEBRIS'], ['WORLD', 'DEBRIS']),
   /** Query preset: bullet ray — hits world and hitboxes, not movement capsules. */

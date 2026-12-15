@@ -3,7 +3,9 @@ import {
   DEFAULT_PHYSICS_CONFIG,
   IDENTITY_QUAT,
   quatFromEulerXYZ,
+  type BulletHit,
   type CharacterPhysicsConfig,
+  type HitscanWorld,
   type MapDefinition,
   type PhysicsConfig,
   type SurfaceMaterial,
@@ -12,6 +14,10 @@ import {
 import { CharacterBody } from './CharacterBody';
 import { CollisionGroups } from './collisionGroups';
 import type {
+  BoxColliderOptions,
+  HitboxHandle,
+  HitboxOptions,
+  PlayerClipHandle,
   ProjectileHandle,
   ProjectileOptions,
   RaycastHit,
@@ -33,9 +39,10 @@ const copyVec = (v: { x: number; y: number; z: number }): Vec3 => ({ x: v.x, y: 
  *
  * Tick contract: move characters (CharacterBody.move), then call `step()` once per fixed tick.
  */
-export class PhysicsWorld {
+export class PhysicsWorld implements HitscanWorld {
   readonly world: World;
   private readonly surfaceByCollider = new Map<number, SurfaceMaterial>();
+  private readonly targetByCollider = new Map<number, string>();
   private staticBody: RigidBody | null = null;
   private staticColliderHandles: number[] = [];
   private disposed = false;
@@ -159,6 +166,50 @@ export class PhysicsWorld {
       distance: t,
       colliderHandle: hit.collider.handle,
       surface: this.surfaceOf(hit.collider.handle),
+      targetId: this.targetByCollider.get(hit.collider.handle) ?? null,
+    };
+  }
+
+  /** Bullet ray against world geometry and hitboxes (implements `HitscanWorld` for game-logic). */
+  castBullet(origin: Vec3, direction: Vec3, maxDistance: number): BulletHit | null {
+    const hit = this.raycast(origin, direction, maxDistance, { groups: CollisionGroups.bulletQuery });
+    if (!hit) return null;
+    return { point: hit.point, normal: hit.normal, distance: hit.distance, surface: hit.surface, targetId: hit.targetId };
+  }
+
+  /**
+   * Static damage hitbox reported as `targetId` by bullet rays. Call `refreshQueries()` (or step) before
+   * raycasting against a newly created hitbox.
+   */
+  createHitbox(options: HitboxOptions): HitboxHandle {
+    this.assertAlive();
+    const collider = this.createBox(options, CollisionGroups.hitbox);
+    this.targetByCollider.set(collider.handle, options.targetId);
+    let removed = false;
+    return {
+      colliderHandle: collider.handle,
+      targetId: options.targetId,
+      dispose: () => {
+        if (removed || this.disposed) return;
+        removed = true;
+        this.targetByCollider.delete(collider.handle);
+        this.world.removeCollider(collider, false);
+      },
+    };
+  }
+
+  /** Static box that blocks players but not bullets, grenades or world queries. */
+  createPlayerClip(options: BoxColliderOptions): PlayerClipHandle {
+    this.assertAlive();
+    const collider = this.createBox(options, CollisionGroups.playerClip);
+    let removed = false;
+    return {
+      colliderHandle: collider.handle,
+      dispose: () => {
+        if (removed || this.disposed) return;
+        removed = true;
+        this.world.removeCollider(collider, false);
+      },
     };
   }
 
@@ -194,6 +245,14 @@ export class PhysicsWorld {
     };
   }
 
+  private createBox(options: BoxColliderOptions, groups: number): Collider {
+    const desc = this.rapier.ColliderDesc.cuboid(options.halfExtents.x, options.halfExtents.y, options.halfExtents.z)
+      .setTranslation(options.center.x, options.center.y, options.center.z)
+      .setRotation(options.rotation ?? IDENTITY_QUAT)
+      .setCollisionGroups(groups);
+    return this.world.createCollider(desc);
+  }
+
   /** Box trigger volume (bomb site, buy zone). Does not block anything. */
   createSensorBox(options: SensorBoxOptions): SensorZone {
     this.assertAlive();
@@ -221,6 +280,7 @@ export class PhysicsWorld {
     if (this.disposed) return;
     this.disposed = true;
     this.surfaceByCollider.clear();
+    this.targetByCollider.clear();
     this.staticColliderHandles = [];
     this.staticBody = null;
     this.world.free();

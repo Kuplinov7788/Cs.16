@@ -3,7 +3,8 @@ import type { MapBox, MapDefinition } from '@tactical/shared';
 /**
  * "Training Yard" — original prototype map used to test movement and physics (TASK 001–003).
  * Layout (top view, -Z is north): spawn in the south, cover and crates in the centre,
- * a ramp platform (NE), a stair platform (NW), a crouch-only tunnel (E).
+ * a ramp platform (NE), a stair platform (NW), a crouch-only tunnel (E), a shooting lane with three
+ * training targets in the north (TASK 006).
  */
 
 const WALL_HEIGHT = 4;
@@ -172,6 +173,13 @@ export const TRAINING_GROUND: MapDefinition = {
     { position: { x: 4, y: 0, z: 18 }, yaw: 0 },
   ],
   killY: -30,
+  // Shooting lane behind the cover wall, facing the spawn (yaw π = +Z). The middle one is straight ahead of
+  // spawn #0 at eye height (36 m), so a shot fired right after spawning hits it.
+  targets: [
+    { id: 'target-near', position: { x: 2.5, y: 0, z: -14 }, yaw: Math.PI },
+    { id: 'target-mid', position: { x: 0, y: 0, z: -18 }, yaw: Math.PI },
+    { id: 'target-far', position: { x: -2.5, y: 0, z: -22 }, yaw: Math.PI },
+  ],
   environment: {
     skyColor: '#9cc3e4',
     fogColor: '#d9c9a3',
@@ -193,4 +201,7 @@ export const TRAINING_GROUND_LANDMARKS = {
   tunnelCenter: { x: 14, y: 0, z: 8 },
   tunnelClearance: TUNNEL_CLEARANCE,
   concretePadCenter: { x: 0, y: 0.1, z: 0 },
+  /** Target straight ahead of spawn #0. */
+  targetAhead: { id: 'target-mid', position: { x: 0, y: 0, z: -18 } },
+  northWallInnerZ: -HALF,
 } as const;

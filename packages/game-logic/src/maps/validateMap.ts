@@ -34,5 +34,24 @@ export const validateMapDefinition = (map: MapDefinition): string[] => {
       if (inside) problems.push(`spawn #${index} is inside solid "${solid.id}"`);
     }
   });
+  const targetIds = new Set<string>();
+  for (const target of map.targets ?? []) {
+    if (targetIds.has(target.id)) problems.push(`duplicate target id "${target.id}"`);
+    targetIds.add(target.id);
+    if (!isFiniteVec3(target.position) || !Number.isFinite(target.yaw)) {
+      problems.push(`target "${target.id}" is not finite`);
+      continue;
+    }
+    if (target.position.y <= map.killY) problems.push(`target "${target.id}" is below killY`);
+    const p = { x: target.position.x, y: target.position.y + 0.1, z: target.position.z };
+    for (const solid of map.solids) {
+      if (solid.rotation || solid.collision === false) continue;
+      const inside =
+        Math.abs(p.x - solid.center.x) < solid.size.x / 2 &&
+        Math.abs(p.y - solid.center.y) < solid.size.y / 2 &&
+        Math.abs(p.z - solid.center.z) < solid.size.z / 2;
+      if (inside) problems.push(`target "${target.id}" is inside solid "${solid.id}"`);
+    }
+  }
   return problems;
 };

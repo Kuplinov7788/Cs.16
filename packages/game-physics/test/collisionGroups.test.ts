@@ -24,5 +24,9 @@ describe('collision groups', () => {
     expect(groupsInteract(G.worldQuery, G.world)).toBe(true);
     expect(groupsInteract(G.worldQuery, G.player)).toBe(false);
     expect(groupsInteract(G.debris, G.player)).toBe(false);
+    expect(groupsInteract(G.playerClip, G.player)).toBe(true); // blocks players
+    expect(groupsInteract(G.bulletQuery, G.playerClip)).toBe(false); // bullets pass through
+    expect(groupsInteract(G.projectile, G.playerClip)).toBe(false);
+    expect(groupsInteract(G.worldQuery, G.playerClip)).toBe(false);
   });
 });

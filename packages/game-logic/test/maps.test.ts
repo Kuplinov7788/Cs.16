@@ -45,4 +45,21 @@ describe('training map stairs', () => {
     const ghost = { ...map.solids[0]!, id: 'ghost', collision: false, visible: false };
     expect(validateMapDefinition({ ...map, solids: [...map.solids, ghost] }).some((p) => p.includes('ghost'))).toBe(true);
   });
+
+  it('validates training targets (duplicates, inside solids, below killY)', () => {
+    const map = getMapDefinition('training');
+    expect(map.targets?.length).toBe(3);
+    const broken = {
+      ...map,
+      targets: [
+        { id: 't', position: { x: 0, y: 0, z: 0 }, yaw: 0 },
+        { id: 't', position: { x: 0, y: -50, z: 0 }, yaw: 0 },
+        { id: 'in-pillar', position: { x: 8, y: 0, z: 4 }, yaw: 0 },
+      ],
+    };
+    const problems = validateMapDefinition(broken);
+    expect(problems.some((p) => p.includes('duplicate target'))).toBe(true);
+    expect(problems.some((p) => p.includes('below killY'))).toBe(true);
+    expect(problems.some((p) => p.includes('inside solid "pillar"'))).toBe(true);
+  });
 });
