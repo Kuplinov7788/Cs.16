@@ -1,6 +1,6 @@
 {
   "name": "@tactical/game-logic",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Deterministic, framework-agnostic game rules (movement, look, maps). Runs on client and server.",
@@ -12,6 +12,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@tactical/shared": "0.1.0"
+    "@tactical/shared": "*"
   }
 }

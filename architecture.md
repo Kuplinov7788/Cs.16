@@ -73,7 +73,8 @@ game-physics    │
 | `apps/web` | barcha `@tactical/*`, react, three, R3F, drei, zustand, framer-motion | `apps/game-server` |
 | `apps/game-server` | barcha `@tactical/*`, colyseus, prisma | `apps/web`, react, three |
 
-Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`).
+Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`): bare importlar (`allow`/`deny`), `@/` alias'lar
+(`aliasAllow`) va relative importlar — resolve qilingan yo'l `relativeRoots` dan chiqmasligi kerak (BR-009).
 
 ## 4. Fayl tuzilmasi
 
@@ -126,6 +127,8 @@ Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`).
    - safety net: oyoq `killY` dan pastga tushsa → spawn'ga qaytarish.
 3. Kamera: `getCameraPose(alpha)` — oldingi va joriy tick orasida interpolatsiya + crouch bo'yicha ko'z balandligi.
 4. HUD: runtime har ~100 ms snapshot'ni Zustand `hudStore` ga yozadi.
+   Render: shadow map bir marta chiziladi; menyu ochiq bo'lsa canvas har 100 ms render qilinadi, simulyatsiya 64 Hz da davom etadi (D-027).
+   Canvas xatosi (masalan WebGL yo'q) `CanvasErrorBoundary` → menyudagi xato oynasi. O'yin boshlangach `beforeunload` tasdig'i (Ctrl+W).
 5. Unmount: `runtime.dispose()` — listener'lar, Rapier world, pointer lock bo'shatiladi.
 
 ## 6. Fizika (game-physics)
@@ -138,7 +141,10 @@ Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`).
   `move()` step'siz ketma-ket chaqirilsa (reconciliation replay) collider o'zi sinxronlanadi.
 - **Scene query'lar:** Rapier 0.21 BVH faqat `step()` da yangilanadi → `refreshQueries()` (zero-dt step), `loadMap()` ichida avtomatik (D-022).
 - **Map solid flag'lari:** `collision: false` — faqat vizual; `visible: false` — ko'rinmas clip brush (zinapoya ramp'i, D-023).
-- **Crouch → stand:** `canStand()` — tik capsule bilan `intersectionWithShape` (o'z collider'i bundan mustasno). Shift ostida turib bo'lmaydi.
+- **Crouch → stand:** `canStand()` — tekshiruv capsule'i (radius − skin, tepasi feet + balandlik + 2·skin = 1.84 m) bilan
+  `intersectionWithShape` (o'z collider'i bundan mustasno). Ship ostida turib bo'lmaydi (BR-005).
+- **Devor/ship aniqlash:** KCC kontakt normal.y < −0.7 → ship; normal.y < cos(maxSlopeClimbAngle) → devor (chiqib bo'lmaydigan
+  qiyalik ham), shunda saqlangan tezlik haqiqiy harakatga teng bo'ladi (BR-002).
 - **Surface detection:** oyoq ostiga qisqa raycast → collider'ning `SurfaceMaterial`i (`sand`, `concrete`, `wood`, `metal`) + normal.
 - **Reusable API (keyingi bosqichlar uchun):** `raycast()` (o'q), `createProjectile()` (granata — dynamic sphere, restitution),
   `createSensorBox()` (bombsite/buy zone), `intersectsShape`.
@@ -161,6 +167,9 @@ Qisqacha (to'liq: `docs/protocol.md`):
 - Auth: session/JWT httpOnly cookie; Prisma — parametrlangan so'rovlar; `.env` git'ga kirmaydi; env Zod bilan tekshiriladi.
 - Ma'lumot sizib chiqishi (wallhack'ga qarshi): keyinchalik ko'rinmaydigan dushman pozitsiyasini yubormaslik (PVS) — Phase 8.
 - Client debug hook faqat o'qish uchun va faqat `?debug=1` bilan (multiplayer'da server ma'lumotiga ta'sir qilmaydi).
+- HTTP header'lar (`apps/web/next.config.ts`): CSP (nonce'siz: `'unsafe-inline'`, Rapier uchun `'wasm-unsafe-eval'`,
+  `frame-ancestors 'none'`), HSTS, `nosniff`, `X-Frame-Options: DENY`, Referrer/Permissions-Policy. Nonce'li CSP — ochiq (BR-015);
+  multiplayer'da `connect-src` ga game-server WebSocket manzili qo'shiladi.
 
 ## 9. Dependency moslik
 

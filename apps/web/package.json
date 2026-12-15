@@ -1,6 +1,6 @@
 {
   "name": "@tactical/web",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,9 +16,9 @@
   "dependencies": {
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
-    "@tactical/game-logic": "0.1.0",
-    "@tactical/game-physics": "0.1.0",
-    "@tactical/shared": "0.1.0",
+    "@tactical/game-logic": "*",
+    "@tactical/game-physics": "*",
+    "@tactical/shared": "*",
     "framer-motion": "^15.0.2",
     "next": "16.5.1",
     "react": "19.3.1",

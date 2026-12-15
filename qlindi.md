@@ -5,7 +5,7 @@
 
 ---
 
-## S-001 · 2026-12-14 · Planning & Initialization
+## S-001 · 2026-12-14 · Planning, prototip (TASK 001–003), audit (TASK 004)
 
 ### Q-001 — Loyiha hujjatlari
 - **Qilindi:** 12 ta hujjat yaratildi: `AI_MEMORY.md`, `MASTER_PROMPT.md`, `CLAUDE.md`, `AGY.md`, `AGENTS.md`, `task.md`,
@@ -95,3 +95,46 @@
   - BR-009: `check-boundaries.mjs:90` relative importni o'tkazib yuboradi ✅ (kod o'qildi).
   - BR-001, BR-013: **plausible** — real sichqoncha / brauzer bilan tasdiqlash kerak.
 - **Tuzatishlar:** TASK 005 (`task.md` 005.1–005.12) — **foydalanuvchi tasdig'ini kutmoqda**, hali hech biri bajarilmagan.
+
+---
+
+## S-002 · 2026-12-15 · TASK 005 — audit tuzatishlari (0.1.1)
+
+### Q-009 — Boshlash asosi
+- S-001 oxirida savol berildi: "TASK 005 dan boshlaymi yoki darhol TASK 006 ga o'taymi?" (tavsiya — TASK 005, BR-001 dan).
+  Foydalanuvchi javobi: **"davom et"** → tavsiya etilgan yo'l (TASK 005) tanlandi deb talqin qilindi.
+- Usul: har topilma uchun avval xatoni takrorlaydigan test yozildi va **qizil** ko'rildi, keyin bitta tuzatish, keyin yashil.
+
+### Q-010 — Tuzatilgan topilmalar (dalil bilan)
+| BR | Tuzatish | Qizil → yashil dalil | Commit |
+|---|---|---|---|
+| BR-001 (High) | Spike filtri faqat lock'dan keyin 100 ms (`lockSpikeWindowMs`), `InputManager` ga `now` (test uchun) | flick: `dx 30` → `dx 630` (`InputManager.test.ts`) | `a524015` |
+| BR-002 | Kontakt normal.y < cos(46°) → devor (`CharacterBody`) | 60° qiyalik: tezlik 4.2 → < 0.1 m/s (`movementPhysics.test.ts`); `hitWall` false → true | `a524015` |
+| BR-005 | `canStand` capsule tepasi feet + 1.84 m | ship 1.81 m: oldin turib 0.11 m/s da qotdi → endi cho'kkan holda ~2 m/s | `a524015` |
+| BR-010 | `FixedTimestep.reset()` advance ichida kadrni tugatadi | alpha −1 → 0, keyingi kadr 0 → 1 tick | `a524015` |
+| BR-017 | `v₀ = sqrt(2gh) − g·dt/2` | apex 1.101 m (±1% testida FAIL) → ±1% ichida | `a524015` |
+| BR-007 | `beforeunload` o'yin boshlangach | e2e: tuzatishsiz "no dialog" FAIL → PASS | `9c2cba1` |
+| BR-009 | `check-boundaries` relative importni resolve qiladi (`relativeRoots`) | 3 ta ataylab qo'yilgan buzilish ushlandi, keyin o'chirildi | `9c2cba1` |
+| BR-011 | `memo(GameCanvas)` | kod (faqat `paused` prop o'tadi) | `9c2cba1` |
+| BR-012 | `CanvasErrorBoundary` | e2e WebGL'siz kontekst: tuzatishsiz FAIL → o'yin xato oynasi; skrinshot `05-webgl-error.png` | `9c2cba1` |
+| BR-013 | `pointerlockerror` → menyuda xabar | unit test qizil → yashil | `9c2cba1` |
+| BR-014 | Statik shadow map, pauzada 10 FPS (D-027) | o'lchov (headless Chrome): draw call/kadr 54 → 28; pauza 60 → 10 FPS; simulyatsiya 64 tick/s | `e063a81` |
+| BR-015 (qisman) | CSP (Next.js "Without Nonces" + `'wasm-unsafe-eval'`), HSTS, `?debug=1` aniq | e2e header tekshiruvi; `'wasm-unsafe-eval'` olib tashlansa o'yin yuklanmaydi → CSP amal qiladi | `5a459aa` |
+
+### Q-011 — Yo'l-yo'lakay topilgan va tuzatilgan
+- **BR-019 (flaky e2e):** pointer lock'dan keyingi UI darhol o'qilardi; eski kodda ham takrorlandi. Dalil: `2.50 (first read 1.00)`.
+  Shart kutiladigan qilindi → `next start` 5/5, `next dev` o'tdi. (`9c2cba1`)
+- **Ichki paket versiyalari:** `npm version 0.1.1` dan keyin `"@tactical/*": "0.1.0"` aniq versiyalari `npm ls` da invalid bo'ldi →
+  `"*"` ga o'tkazildi, `npm install`, `npm ls` toza.
+
+### Q-012 — Yakuniy tekshiruv (2026-12-15)
+| Buyruq | Natija |
+|---|---|
+| `npm run verify` | ✅ exit 0 — boundaries 75 fayl / 8 qoida, typecheck, build |
+| `npm run test` | ✅ 99/99 (web 21, shared 13, game-logic 28, game-physics 37) — S-001 da 88 |
+| `npm run lint` | ✅ 0 |
+| `npm run test:e2e` (next start) | ✅ 36/36 (yangi: beforeunload ×2, WebGL xato oynasi, CSP/HSTS) |
+| `npm run test:e2e:dev` | ✅ 36/36 |
+| Konsol | 0 error; ma'lum warning faqat `THREE.Clock` (BR-004) |
+- **Ochiq qoldi:** BR-003, BR-008 (qaror), BR-015 (nonce'li CSP), BR-016, kuzatiladiganlar BR-004/006/018.
+- **Avtomatik tekshirilmagan:** real sichqoncha bilan flick (BR-001), real brauzerda Ctrl+W dialogi (e2e reload bilan tekshirildi).

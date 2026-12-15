@@ -57,20 +57,21 @@
 
 ### TASK 004 — Audit (Senior Code Review)
 - [x] 004.1 Audit hisoboti `bug-report.md` da (Critical 0 / High 1 / Medium 6 / Low 11) — topilmalar qayta tekshirildi (`qlindi.md` Q-008)
-- [ ] 004.2 Tuzatishlar — alohida tasdiqlangan task orqali (TASK 005, foydalanuvchi tasdig'ini kutmoqda)
+- [x] 004.2 Tuzatishlar — alohida tasdiqlangan task orqali: TASK 005 (2026-12-15 tasdiqlandi, asosiy qismi bajarildi)
 
-### TASK 005 — Audit tuzatishlari (⏳ tasdiq kutilmoqda)
+### TASK 005 — Audit tuzatishlari (2026-12-15 tasdiqlandi; 005.11–005.13 ochiq)
 > Tuzatish faqat foydalanuvchi tasdig'idan keyin. Tavsiya etilgan tartib: High → Medium → Low.
-- [ ] 005.1 BR-001 (High) — mouse spike filtri faqat pointer lock o'zgargandan keyingi ~100 ms da; unit test
-- [ ] 005.2 BR-002 (Medium) — bloklangan harakatda tezlikni `appliedDelta/dt` ga tenglash; 60° qiyalik regression testi
-- [ ] 005.3 BR-005 (Medium) — `canStand` tekshiruv shakli to'liq balandlikda; ship 1.81 / 1.83 / 1.85 m testlari
-- [ ] 005.4 BR-017 (Medium) — sakrash `v₀ = sqrt(2gh) − g·dt/2`; apex testi ±2%
-- [ ] 005.5 BR-007 (Medium) — o'yin davomida `beforeunload` (Ctrl+W xavfsizlik to'ri); D-010 ga qo'shimcha
-- [ ] 005.6 BR-010 (Low) — respawn'dan keyin accumulator ≥ 0; regression test
-- [ ] 005.7 BR-009 (Low) — boundary check relative importlarni ham tekshiradi
-- [ ] 005.8 BR-011 / BR-012 / BR-013 (Low) — `memo(GameCanvas)`, `/play` error boundary, `pointerlockerror`
-- [ ] 005.9 BR-014 (Low) — statik shadow map (`autoUpdate = false`), pauzada render sekinlashadi
-- [ ] 005.10 BR-015 / BR-016 (Low) — CSP + HSTS, `?debug=1` aniq qiymat, tooling qamrovi (`*.mjs`, packages lint)
+- [x] 005.1 BR-001 (High) — mouse spike filtri faqat pointer lock o'zgargandan keyingi ~100 ms da; unit test — `a524015`
+- [x] 005.2 BR-002 (Medium) — bloklangan harakatda tezlikni `appliedDelta/dt` ga tenglash; 60° qiyalik regression testi — `a524015`
+- [x] 005.3 BR-005 (Medium) — `canStand` tekshiruv shakli to'liq balandlikda; ship 1.81 / 1.83 / 1.85 m testlari — `a524015`
+- [x] 005.4 BR-017 (Medium) — sakrash `v₀ = sqrt(2gh) − g·dt/2`; apex testi ±2% — `a524015` (test ±1%)
+- [x] 005.5 BR-007 (Medium) — o'yin davomida `beforeunload` (Ctrl+W xavfsizlik to'ri); D-010 ga qo'shimcha — `9c2cba1`, e2e
+- [x] 005.6 BR-010 (Low) — respawn'dan keyin accumulator ≥ 0; regression test — `a524015`
+- [x] 005.7 BR-009 (Low) — boundary check relative importlarni ham tekshiradi — `9c2cba1`
+- [x] 005.8 BR-011 / BR-012 / BR-013 (Low) — `memo(GameCanvas)`, `/play` error boundary, `pointerlockerror` — `9c2cba1`
+- [x] 005.9 BR-014 (Low) — statik shadow map (`autoUpdate = false`), pauzada render sekinlashadi — `e063a81`, D-027
+- [x] 005.10 BR-015 (Low) — CSP (nonce'siz) + HSTS, `?debug=1` aniq qiymat — `5a459aa`; nonce'li CSP — keyin
+- [ ] 005.13 BR-016 (Low) — tooling qamrovi: web'da Node tiplari, `*.mjs` va `packages/*` lint/typecheck
 - [ ] 005.11 BR-008 (Medium, qaror kerak) — server uchun packages build qadami yoki `tsx` (Phase 6 dan oldin)
 - [ ] 005.12 BR-003 (Medium, qisman) — ≤ 0.4 m to'siqlarda autostep hitch
 

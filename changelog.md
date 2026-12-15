@@ -3,7 +3,25 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0.x` — prototip davri).
 
 ## [Unreleased]
-- TASK 005 (audit tuzatishlari) — foydalanuvchi tasdig'ini kutmoqda. Ro'yxat: `bug-report.md`.
+- TASK 005 qoldig'i: BR-003, BR-008 (qaror), BR-015 (nonce'li CSP), BR-016 — `task.md` 005.11–005.13.
+
+## [0.1.1] — 2026-12-15
+### Fixed (TASK 005, audit topilmalari — `bug-report.md`, `qlindi.md` Q-010)
+- Tez sichqoncha burilishlari endi yo'qolmaydi: katta delta faqat pointer lock'dan keyingi 100 ms da tashlanadi (BR-001).
+- Tik qiyalikka itarilganda saqlangan tezlik haqiqiy harakatga teng (BR-002).
+- Past ship ostida o'yinchi tik turib qotib qolmaydi: `canStand` to'liq balandlikni tekshiradi (BR-005).
+- Sakrash balandligi config'ga mos (1.101 → 1.05 m, BR-017); respawn kadridagi manfiy interpolatsiya (BR-010).
+- Pointer lock rad etilsa menyu xabar beradi (`pointerlockerror`, BR-013).
+- WebGL ishlamasa o'yinning o'z xato oynasi chiqadi (BR-012).
+- Boundary check relative importlarni ham tekshiradi (BR-009).
+- E2E'dagi flaky tekshiruvlar (UI kutilmasdan o'qilardi, BR-019).
+### Added
+- O'yin boshlangach sahifani tark etishda tasdiq so'raladi (`beforeunload`) — Ctrl+W himoyasi (BR-007).
+- Xavfsizlik: Content-Security-Policy (nonce'siz, `'wasm-unsafe-eval'`), HSTS; debug hook faqat `?debug=1` (BR-015, qisman).
+- `DEFAULT_RENDER_CONFIG` (`shared/config/render.ts`); 11 ta yangi unit/integration test (88 → 99), 4 ta yangi e2e tekshiruv (32 → 36).
+### Changed
+- Performance: shadow map bir marta chiziladi; menyu ochiqligida 10 FPS render (draw call/kadr 54 → 28) — D-027 (BR-014).
+- `GameCanvas` memo bilan (BR-011). Ichki paketlar bir-biriga `"*"` bilan bog'landi (versiya ko'tarishda `npm ls` buzilmaydi).
 
 ## [0.1.0] — 2026-12-14
 ### Added
