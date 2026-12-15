@@ -74,7 +74,7 @@ export function GameShell() {
   // Read-only debug hook for e2e tests, only with ?debug=1.
   useEffect(() => {
     if (!runtime) return undefined;
-    if (!new URLSearchParams(window.location.search).has('debug')) return undefined;
+    if (new URLSearchParams(window.location.search).get('debug') !== '1') return undefined;
     window.__TACTICAL_DEBUG__ = {
       snapshot: () => runtime.getDebugSnapshot(),
       pointerLocked: () => inputRef.current?.isLocked ?? false,

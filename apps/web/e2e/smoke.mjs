@@ -124,6 +124,12 @@ const run = async () => {
       'security headers present',
       headers['x-content-type-options'] === 'nosniff' && headers['x-frame-options'] === 'DENY' && !headers['x-powered-by'],
     );
+    const csp = headers['content-security-policy'] ?? '';
+    check(
+      'CSP and HSTS headers present',
+      csp.includes("frame-ancestors 'none'") && csp.includes("'wasm-unsafe-eval'") && Boolean(headers['strict-transport-security']),
+      csp.slice(0, 80),
+    );
     check('main menu title visible', await page.getByRole('heading', { name: 'TACTICAL FPS' }).isVisible());
     const playLink = page.getByRole('link', { name: "Mashg'ulot maydoni" });
     check('play link points to /play', (await playLink.getAttribute('href')) === '/play');
