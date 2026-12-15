@@ -8,8 +8,13 @@ export interface MouseConfig {
   readonly sensitivityStep: number;
   /** Vertical look limit, degrees (anatomical limit; yaw is unlimited). */
   readonly pitchLimitDeg: number;
-  /** Mouse events with a larger delta (px) are dropped as browser spikes. */
+  /**
+   * Right after the pointer gets locked, some browsers emit one bogus huge delta. Events larger than
+   * `maxDeltaPerEvent` (px or raw counts) are dropped, but only within `lockSpikeWindowMs` of locking:
+   * later, large deltas are real fast flicks and must never be lost (BR-001).
+   */
   readonly maxDeltaPerEvent: number;
+  readonly lockSpikeWindowMs: number;
 }
 
 export const DEFAULT_MOUSE_CONFIG: MouseConfig = Object.freeze({
@@ -20,4 +25,5 @@ export const DEFAULT_MOUSE_CONFIG: MouseConfig = Object.freeze({
   sensitivityStep: 0.05,
   pitchLimitDeg: 89,
   maxDeltaPerEvent: 400,
+  lockSpikeWindowMs: 100,
 });

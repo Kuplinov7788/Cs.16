@@ -201,6 +201,36 @@ describe('CharacterBody (Rapier KCC)', () => {
     expect(c.setStance('standing')).toBe(true);
   });
 
+  it('stands up only where the full standing capsule plus skin fits (BR-005)', async () => {
+    // The standing capsule reaches feet + skin + height and the KCC keeps another skin gap: 1.84 m.
+    for (const [ceilingBottom, canStand] of [
+      [1.81, false],
+      [1.83, false],
+      [1.85, true],
+    ] as const) {
+      const p = await PhysicsWorld.create();
+      p.loadMap(arena([box('ceiling', { x: 0, y: ceilingBottom + 0.1, z: 0 }, { x: 10, y: 0.2, z: 10 })]));
+      const c = p.createCharacter({ x: 0, y: 0, z: 0 });
+      c.setStance('crouching');
+      drive(p, c, 0.3);
+      expect(c.canStand(), `ceiling at ${ceilingBottom} m`).toBe(canStand);
+      p.dispose();
+    }
+  });
+
+  it('a slope too steep to climb blocks like a wall (BR-002)', async () => {
+    const steep = (60 * Math.PI) / 180;
+    const p = await create([
+      box('steep', { x: 0, y: 1.5, z: -3 - 1.5 / Math.tan(steep) }, { x: 3, y: 0.4, z: 3 / Math.sin(steep) }, {
+        rotation: { x: steep, y: 0, z: 0 },
+      }),
+    ]);
+    const c = p.createCharacter({ x: 0, y: 0, z: 0 });
+    const { last } = drive(p, c, 3, { x: 0, z: -4 });
+    expect(last.hitWall).toBe(true);
+    expect(Math.hypot(last.appliedDelta.x, last.appliedDelta.z)).toBeLessThan(0.01);
+  });
+
   it('stance change keeps the feet in place', async () => {
     const p = await create();
     const c = p.createCharacter({ x: 1, y: 0, z: 1 });

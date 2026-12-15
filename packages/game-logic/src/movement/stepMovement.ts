@@ -101,7 +101,9 @@ export const stepMovement = (
   const canUseGround = state.grounded || timeSinceGrounded <= movement.coyoteTime;
   const jumped = canUseGround && jumpBufferTimer > 0 && vy <= ASCENDING_EPSILON;
   if (jumped) {
-    vy = jumpVelocityFor(movement.jumpHeight, physics.gravity);
+    // The jump tick moves without gravity, which with discrete integration overshoots the apex by
+    // v0·dt/2 (measured 1.101 m for 1.05 m, BR-017). Removing half a tick of gravity cancels it.
+    vy = jumpVelocityFor(movement.jumpHeight, physics.gravity) - physics.gravity * dt * 0.5;
     jumpBufferTimer = 0;
     timeSinceGrounded = movement.coyoteTime + dt; // coyote window is consumed
   } else if (state.grounded) {

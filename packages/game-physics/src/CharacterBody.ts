@@ -12,9 +12,8 @@ import {
 import { CollisionGroups } from './collisionGroups';
 import type { PhysicsWorld } from './PhysicsWorld';
 
-/** Contact normal thresholds (Y component of the obstacle's outward normal). */
+/** Contact normals pointing further down than this (Y of the obstacle's outward normal) are ceilings. */
 const CEILING_NORMAL_Y = -0.7;
-const WALL_NORMAL_Y = 0.3;
 /** Ground probe starts slightly above the feet so it never begins inside the floor. */
 const PROBE_START_OFFSET = 0.05;
 const SYNC_EPSILON = 1e-6;
@@ -29,6 +28,8 @@ export class CharacterBody implements CharacterCollider {
   private readonly collider: Collider;
   private readonly controller: KinematicCharacterController;
   private stance: Stance = 'standing';
+  /** Contacts with a normal Y below this are too steep to climb and block like a wall (BR-002). */
+  private readonly blockingNormalY: number;
   private center: Vec3;
   private disposed = false;
 
@@ -38,6 +39,7 @@ export class CharacterBody implements CharacterCollider {
     private readonly config: CharacterPhysicsConfig,
   ) {
     const { rapier, world } = physics;
+    this.blockingNormalY = Math.cos(degToRad(config.maxSlopeClimbAngleDeg));
     this.center = this.centerFromFeet(feet, 'standing');
     this.body = world.createRigidBody(
       rapier.RigidBodyDesc.kinematicPositionBased().setTranslation(this.center.x, this.center.y, this.center.z),
@@ -99,7 +101,7 @@ export class CharacterBody implements CharacterCollider {
       if (!collision) continue;
       const ny = collision.normal1.y;
       if (ny < CEILING_NORMAL_Y) hitCeiling = true;
-      else if (Math.abs(ny) < WALL_NORMAL_Y) hitWall = true;
+      else if (ny < this.blockingNormalY) hitWall = true; // walls, overhangs and unclimbable slopes
     }
     this.center = { x: this.center.x + m.x, y: this.center.y + m.y, z: this.center.z + m.z };
     this.body.setNextKinematicTranslation(this.center);
@@ -118,12 +120,17 @@ export class CharacterBody implements CharacterCollider {
     this.assertAlive();
     if (this.stance === 'standing') return true;
     const { rapier, world } = this.physics;
-    const standCenter = this.centerFromFeet(this.getFeetPosition(), 'standing');
-    // Slightly thinner than the real capsule so touching a wall does not count as blocked.
-    const radius = this.config.radius - this.config.skinWidth;
-    const shape = new rapier.Capsule(this.halfHeight('standing'), radius);
+    const { radius, skinWidth, standingHeight } = this.config;
+    const feet = this.getFeetPosition();
+    // Test capsule (BR-005): its lower sphere centre matches the real capsule's, but it is `skinWidth`
+    // thinner, so floors, slopes and touching walls never count as blocked. Its top reaches the height
+    // the KCC really needs: capsule top (feet + skin + height) plus the controller's own skin gap.
+    const testRadius = radius - skinWidth;
+    const testHalfHeight = standingHeight / 2 + skinWidth - radius;
+    const testCenter = { x: feet.x, y: feet.y + standingHeight / 2 + 2 * skinWidth, z: feet.z };
+    const shape = new rapier.Capsule(testHalfHeight, testRadius);
     const blocker = world.intersectionWithShape(
-      standCenter,
+      testCenter,
       IDENTITY_QUAT,
       shape,
       rapier.QueryFilterFlags.EXCLUDE_SENSORS,

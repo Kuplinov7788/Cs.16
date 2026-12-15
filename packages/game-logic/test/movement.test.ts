@@ -124,8 +124,9 @@ describe('stepMovement — jumping and falling', () => {
     const c = new FakeCollider({ x: 0, y: 0, z: 0 });
     const { history } = simulate(c, settle(c), 1.5, (tick) => input({ jump: tick === 0, jumpPressed: tick === 0 }));
     const apex = Math.max(...history.map((s) => s.position.y));
-    expect(apex).toBeGreaterThan(DEFAULT_MOVEMENT_CONFIG.jumpHeight * 0.95);
-    expect(apex).toBeLessThan(DEFAULT_MOVEMENT_CONFIG.jumpHeight * 1.05);
+    // ±1%: the discrete integration must not overshoot the configured height (BR-017).
+    expect(apex).toBeGreaterThan(DEFAULT_MOVEMENT_CONFIG.jumpHeight * 0.99);
+    expect(apex).toBeLessThan(DEFAULT_MOVEMENT_CONFIG.jumpHeight * 1.01);
     const last = history[history.length - 1]!;
     expect(last.grounded).toBe(true);
     expect(last.position.y).toBe(0);

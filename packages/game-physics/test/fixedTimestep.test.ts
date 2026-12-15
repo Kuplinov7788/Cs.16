@@ -45,6 +45,18 @@ describe('FixedTimestep', () => {
     expect(stepper.advance(dt * 0.5, () => undefined).steps).toBe(0);
   });
 
+  it('reset inside the step callback (respawn) leaves no negative time behind (BR-010)', () => {
+    const stepper = new FixedTimestep(dt, 8, 0.25);
+    let calls = 0;
+    const frame = stepper.advance(dt * 3.5, () => {
+      calls++;
+      if (calls === 1) stepper.reset();
+    });
+    expect(frame.steps).toBe(1); // the rest of the frame is discarded after a reset
+    expect(frame.alpha).toBe(0);
+    expect(stepper.advance(dt, () => undefined).steps).toBe(1);
+  });
+
   it('rejects invalid construction', () => {
     expect(() => new FixedTimestep(0, 8, 0.25)).toThrow(RangeError);
     expect(() => new FixedTimestep(dt, 0, 0.25)).toThrow(RangeError);

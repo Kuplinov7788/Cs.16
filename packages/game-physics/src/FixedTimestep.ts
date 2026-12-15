@@ -13,6 +13,8 @@ export interface FixedTimestepResult {
  */
 export class FixedTimestep {
   private accumulator = 0;
+  /** Set by `reset()`; lets `advance()` notice a reset made from inside its own step callback. */
+  private resetRequested = false;
 
   constructor(
     readonly stepSeconds: number,
@@ -27,11 +29,18 @@ export class FixedTimestep {
   advance(frameSeconds: number, step: (dt: number) => void): FixedTimestepResult {
     const frame = Number.isFinite(frameSeconds) && frameSeconds > 0 ? Math.min(frameSeconds, this.maxFrameTime) : 0;
     this.accumulator += frame;
+    this.resetRequested = false;
     let steps = 0;
     while (this.accumulator >= this.stepSeconds && steps < this.maxSubSteps) {
       step(this.stepSeconds);
-      this.accumulator -= this.stepSeconds;
       steps++;
+      if (this.resetRequested) {
+        // The step reset the simulation (e.g. respawn): the rest of this frame's time is discarded.
+        this.resetRequested = false;
+        this.accumulator = 0;
+        return { steps, alpha: 0, droppedTime: 0 };
+      }
+      this.accumulator -= this.stepSeconds;
     }
     let droppedTime = 0;
     if (this.accumulator >= this.stepSeconds) {
@@ -42,7 +51,9 @@ export class FixedTimestep {
     return { steps, alpha: this.accumulator / this.stepSeconds, droppedTime };
   }
 
+  /** Discards accumulated time. Safe to call from inside the `advance()` step callback. */
   reset(): void {
     this.accumulator = 0;
+    this.resetRequested = true;
   }
 }

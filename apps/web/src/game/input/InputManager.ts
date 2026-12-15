@@ -14,6 +14,8 @@ export interface InputManagerOptions {
   readonly bindings?: KeyBindings;
   readonly mouse?: MouseConfig;
   readonly onPointerLockChange?: (locked: boolean) => void;
+  /** Clock in ms (injectable for tests). Default: `performance.now()`. */
+  readonly now?: () => number;
 }
 
 /**
@@ -27,7 +29,9 @@ export class InputManager implements InputSource {
   private readonly codeToActions = new Map<string, ControlAction[]>();
   private readonly pressed = new Set<string>();
   private element: HTMLElement | null = null;
+  private readonly now: () => number;
   private locked = false;
+  private lockedAt = 0;
   private jumpQueued = false;
   private lookDx = 0;
   private lookDy = 0;
@@ -35,6 +39,7 @@ export class InputManager implements InputSource {
   constructor(private readonly options: InputManagerOptions = {}) {
     this.bindings = options.bindings ?? DEFAULT_KEY_BINDINGS;
     this.mouse = options.mouse ?? DEFAULT_MOUSE_CONFIG;
+    this.now = options.now ?? (() => performance.now());
     for (const action of CONTROL_ACTIONS) {
       for (const code of this.bindings[action]) {
         const list = this.codeToActions.get(code) ?? [];
@@ -154,9 +159,10 @@ export class InputManager implements InputSource {
 
   private readonly onMouseMove = (event: MouseEvent): void => {
     if (!this.locked) return;
-    const max = this.mouse.maxDeltaPerEvent;
-    // Some browsers emit a huge bogus delta right after locking; drop it.
-    if (Math.abs(event.movementX) > max || Math.abs(event.movementY) > max) return;
+    const { maxDeltaPerEvent: max, lockSpikeWindowMs } = this.mouse;
+    const isSpike = Math.abs(event.movementX) > max || Math.abs(event.movementY) > max;
+    // Only right after locking: a huge delta later is a real flick (BR-001).
+    if (isSpike && this.now() - this.lockedAt < lockSpikeWindowMs) return;
     this.lookDx += event.movementX;
     this.lookDy += event.movementY;
   };
@@ -165,6 +171,7 @@ export class InputManager implements InputSource {
     const locked = this.element !== null && document.pointerLockElement === this.element;
     if (locked === this.locked) return;
     this.locked = locked;
+    if (locked) this.lockedAt = this.now();
     this.clearState();
     this.options.onPointerLockChange?.(locked);
   };
