@@ -7,6 +7,7 @@ import { selectUserSettings, useSettingsStore } from '@/stores/settingsStore';
 import { useHudStore } from '@/stores/hudStore';
 import { Hud } from '@/components/hud/Hud';
 import { PauseOverlay, type GameStatus } from '@/components/hud/PauseOverlay';
+import { CanvasErrorBoundary } from './CanvasErrorBoundary';
 import { GameCanvas } from './GameCanvas';
 
 /**
@@ -36,6 +37,7 @@ export function GameShell() {
           setLockFailed(false);
         }
       },
+      onPointerLockError: () => setLockFailed(true),
     });
     input.attach(container);
     inputRef.current = input;
@@ -82,6 +84,23 @@ export function GameShell() {
     };
   }, [runtime]);
 
+  // Ctrl+W (crouch + forward) closes the tab and no page can intercept it (D-010). Once a game has
+  // started, ask before leaving: the browser shows its "Leave site?" dialog (BR-007).
+  useEffect(() => {
+    if (!started) return undefined;
+    const onBeforeUnload = (event: BeforeUnloadEvent): void => {
+      event.preventDefault();
+      event.returnValue = ''; // older browsers need it to show the dialog
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [started]);
+
+  const handleCanvasError = useCallback((message: string) => {
+    inputRef.current?.exitPointerLock();
+    setError(message);
+  }, []);
+
   const handlePlay = useCallback(async () => {
     const ok = (await inputRef.current?.requestPointerLock()) ?? false;
     if (!ok) setLockFailed(true);
@@ -91,7 +110,11 @@ export function GameShell() {
 
   return (
     <div ref={containerRef} className="relative h-dvh w-full select-none overflow-hidden bg-black">
-      {runtime && <GameCanvas runtime={runtime} />}
+      {runtime && (
+        <CanvasErrorBoundary onError={handleCanvasError}>
+          <GameCanvas runtime={runtime} />
+        </CanvasErrorBoundary>
+      )}
       {runtime && locked && <Hud />}
       {!locked && (
         <PauseOverlay

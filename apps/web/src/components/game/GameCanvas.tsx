@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Sky } from '@react-three/drei';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
@@ -7,7 +8,11 @@ import { FirstPersonCamera } from './FirstPersonCamera';
 import { Lighting } from './Lighting';
 import { MapView } from './MapView';
 
-export function GameCanvas({ runtime }: { runtime: GameRuntime }) {
+/**
+ * The 3D scene. Memoised: pausing/resuming changes GameShell state, which must not push the whole
+ * R3F tree through reconciliation again (BR-011). The scene itself is driven by `useFrame`.
+ */
+export const GameCanvas = memo(function GameCanvas({ runtime }: { runtime: GameRuntime }) {
   const env = runtime.map.environment;
   const sun = env.sunDirection;
   return (
@@ -35,4 +40,4 @@ export function GameCanvas({ runtime }: { runtime: GameRuntime }) {
       </Canvas>
     </div>
   );
-}
+});

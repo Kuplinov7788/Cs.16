@@ -5,42 +5,51 @@
  * Usage: node scripts/check-boundaries.mjs
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-/** Each rule: directories to scan and the allowed bare (non-relative) import prefixes. */
+/**
+ * Each rule: directories to scan, the allowed bare (non-relative) import prefixes, and `relativeRoots`:
+ * relative imports ('./', '../') must resolve inside one of these directories (BR-009).
+ */
 const RULES = [
   {
     name: '@tactical/shared',
     dirs: ['packages/shared/src'],
     allow: ['zod'],
+    relativeRoots: ['packages/shared'],
   },
   {
     name: '@tactical/shared (tests)',
     dirs: ['packages/shared/test'],
     allow: ['vitest', '@tactical/shared'],
+    relativeRoots: ['packages/shared'],
   },
   {
     name: '@tactical/game-logic',
     dirs: ['packages/game-logic/src'],
     allow: ['@tactical/shared'],
+    relativeRoots: ['packages/game-logic'],
   },
   {
     name: '@tactical/game-logic (tests)',
     dirs: ['packages/game-logic/test'],
     allow: ['vitest', '@tactical/shared'],
+    relativeRoots: ['packages/game-logic'],
   },
   {
     name: '@tactical/game-physics',
     dirs: ['packages/game-physics/src'],
     allow: ['@tactical/shared', '@dimforge/rapier3d-compat'],
+    relativeRoots: ['packages/game-physics'],
   },
   {
     name: '@tactical/game-physics (tests)',
     dirs: ['packages/game-physics/test'],
     allow: ['vitest', '@tactical/shared'],
+    relativeRoots: ['packages/game-physics'],
   },
   {
     // React-independent game core inside the web app (TASK 002: controller independent of React UI).
@@ -49,11 +58,13 @@ const RULES = [
     allow: ['@tactical/shared', '@tactical/game-logic', '@tactical/game-physics', 'vitest'],
     // '@/…' aliases are checked too: the core may only use other core folders (no stores/components).
     aliasAllow: ['@/game/runtime', '@/game/input'],
+    relativeRoots: ['apps/web/src/game/runtime', 'apps/web/src/game/input'],
   },
   {
     name: 'apps/web',
     dirs: ['apps/web/src'],
     deny: ['@tactical/game-server', 'apps/game-server', 'node:', 'fs', 'child_process'],
+    relativeRoots: ['apps/web/src'],
   },
 ];
 
@@ -87,7 +98,16 @@ for (const rule of RULES) {
       const source = readFileSync(file, 'utf8');
       for (const match of source.matchAll(IMPORT_RE)) {
         const spec = match[1] ?? match[2] ?? match[3];
-        if (!spec || spec.startsWith('.')) continue;
+        if (!spec) continue;
+        if (spec.startsWith('.')) {
+          const target = resolve(dirname(file), spec);
+          const inside = (rule.relativeRoots ?? []).some((r) => {
+            const rootDir = join(root, r);
+            return target === rootDir || target.startsWith(rootDir + sep);
+          });
+          if (!inside) violations.push(`${relative(root, file)}: "${spec}" leaves ${rule.relativeRoots?.join(', ') ?? 'its module'} (${rule.name})`);
+          continue;
+        }
         if (spec.startsWith('@/')) {
           if (rule.aliasAllow && !rule.aliasAllow.some((prefix) => matches(spec, prefix))) {
             violations.push(`${relative(root, file)}: "${spec}" is not allowed in ${rule.name}`);

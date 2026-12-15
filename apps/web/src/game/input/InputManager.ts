@@ -14,6 +14,8 @@ export interface InputManagerOptions {
   readonly bindings?: KeyBindings;
   readonly mouse?: MouseConfig;
   readonly onPointerLockChange?: (locked: boolean) => void;
+  /** The browser refused pointer lock (some browsers report it only through this event, BR-013). */
+  readonly onPointerLockError?: () => void;
   /** Clock in ms (injectable for tests). Default: `performance.now()`. */
   readonly now?: () => number;
 }
@@ -61,6 +63,7 @@ export class InputManager implements InputSource {
     window.addEventListener('blur', this.onBlur);
     document.addEventListener('mousemove', this.onMouseMove);
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
+    document.addEventListener('pointerlockerror', this.onPointerLockError);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
   }
 
@@ -70,6 +73,7 @@ export class InputManager implements InputSource {
     window.removeEventListener('blur', this.onBlur);
     document.removeEventListener('mousemove', this.onMouseMove);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
+    document.removeEventListener('pointerlockerror', this.onPointerLockError);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     if (this.element && document.pointerLockElement === this.element) document.exitPointerLock();
     this.element = null;
@@ -174,6 +178,10 @@ export class InputManager implements InputSource {
     if (locked) this.lockedAt = this.now();
     this.clearState();
     this.options.onPointerLockChange?.(locked);
+  };
+
+  private readonly onPointerLockError = (): void => {
+    this.options.onPointerLockError?.();
   };
 
   private readonly onBlur = (): void => {

@@ -80,3 +80,17 @@ describe('InputManager mouse look', () => {
     expect(input.consumeLookDelta()).toEqual({ dx: 0, dy: 0 });
   });
 });
+
+describe('InputManager pointer lock errors', () => {
+  it('reports a refused lock through pointerlockerror, even if the request promise resolved (BR-013)', () => {
+    let errors = 0;
+    const input = new InputManager({ now: () => clock, onPointerLockError: () => errors++ });
+    input.attach(element as unknown as HTMLElement);
+    doc.dispatchEvent(new Event('pointerlockerror'));
+    expect(errors).toBe(1);
+    expect(input.isLocked).toBe(false);
+    input.detach();
+    doc.dispatchEvent(new Event('pointerlockerror'));
+    expect(errors).toBe(1); // listener removed
+  });
+});

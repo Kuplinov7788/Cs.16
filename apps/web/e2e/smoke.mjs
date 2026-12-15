@@ -51,6 +51,15 @@ const check = (name, ok, details = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${details ? `  — ${details}` : ''}`);
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * UI that reacts to pointer lock changes renders a few frames later (React schedules the update and the
+ * main thread is busy with software WebGL), so wait for it instead of reading the DOM immediately.
+ */
+const becomesVisible = (locator, timeout = 3_000) =>
+  locator.waitFor({ state: 'visible', timeout }).then(
+    () => true,
+    () => false,
+  );
 const fmt = (n) => (typeof n === 'number' ? n.toFixed(3) : String(n));
 
 const startServer = async () => {
@@ -100,6 +109,12 @@ const run = async () => {
       if (res.status() >= 400) failedRequests.push(`${res.status()} ${res.url()}`);
     });
     page.on('pageerror', (err) => consoleErrors.push(`[pageerror] ${err.message}`));
+    // BR-007: a started game asks before the page is left. Accept, so navigations in this test continue.
+    const dialogs = [];
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.type());
+      void dialog.accept();
+    });
 
     // ---- Main menu -------------------------------------------------------------------------------
     const home = await page.goto(BASE);
@@ -142,9 +157,9 @@ const run = async () => {
     const isLocked = await locked();
     check('pointer lock acquired on click', isLocked);
     if (!isLocked) throw new Error('Pointer lock unavailable in this browser; remaining checks need it.');
-    check('HUD visible while playing', await page.getByTestId('hud').isVisible());
+    check('HUD visible while playing', await becomesVisible(page.getByTestId('hud')));
     // The crosshair container is 0x0 (centre anchor); its four lines are what is visible.
-    check('crosshair visible', await page.getByTestId('crosshair').locator('span').first().isVisible());
+    check('crosshair visible', await becomesVisible(page.getByTestId('crosshair').locator('span').first()));
 
     let s = await snap();
     check('player stands on the ground at spawn', s.grounded && Math.abs(s.position.y) < 0.03, `y=${fmt(s.position.y)}`);
@@ -254,16 +269,28 @@ const run = async () => {
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 3_000 }).catch(() => {});
     check('Escape releases pointer lock', !(await locked()));
-    check('menu overlay shown after Escape', await page.getByTestId('pause-overlay').isVisible());
+    check('menu overlay shown after Escape', await becomesVisible(page.getByTestId('pause-overlay')));
+    await becomesVisible(page.getByTestId('play-button'));
     const playText = await page.getByTestId('play-button').textContent();
     check('overlay offers "Davom etish" after the first start', playText?.includes('Davom etish'), String(playText));
 
     // Settings: sensitivity persists across reloads (localStorage, Zod-validated)
     await page.getByTestId('sensitivity-slider').fill('2.5');
-    const shown = await page.getByTestId('sensitivity-value').textContent();
-    check('sensitivity slider updates value', shown === '2.50', String(shown));
+    // React re-renders after the input event; under software WebGL load that can land after an immediate read.
+    const firstRead = await page.getByTestId('sensitivity-value').textContent();
+    const shown = await page
+      .waitForFunction(() => document.querySelector('[data-testid="sensitivity-value"]')?.textContent === '2.50', null, {
+        timeout: 2_000,
+      })
+      .then(
+        () => '2.50',
+        () => page.getByTestId('sensitivity-value').textContent(),
+      );
+    check('sensitivity slider updates value', shown === '2.50', `${shown}${firstRead === shown ? '' : ` (first read ${firstRead})`}`);
+    check('no leave-confirmation before the game started', dialogs.length === 0, dialogs.join(', '));
     await page.reload();
     await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });
+    check('leaving a started game asks for confirmation (beforeunload)', dialogs.includes('beforeunload'), dialogs.join(', ') || 'no dialog');
     const persisted = await page.getByTestId('sensitivity-value').textContent();
     check('sensitivity persists after reload', persisted === '2.50', String(persisted));
     await page.evaluate(() => localStorage.setItem('tactical-fps.settings', JSON.stringify({ state: { mouseSensitivity: 1e9, invertY: 'x' }, version: 1 })));
@@ -272,6 +299,27 @@ const run = async () => {
     const sanitized = await page.getByTestId('sensitivity-value').textContent();
     check('tampered settings fall back to defaults', sanitized === '1.00', String(sanitized));
     await page.screenshot({ path: join(artifactsDir, '04-menu-overlay.png') });
+
+    // ---- WebGL unavailable: the game's own error overlay, not Next's generic error page (BR-012) ----
+    const noGl = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await noGl.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function getContext(type, ...rest) {
+        if (typeof type === 'string' && type.startsWith('webgl')) return null;
+        return original.call(this, type, ...rest);
+      };
+    });
+    const noGlPage = await noGl.newPage();
+    await noGlPage.goto(`${BASE}/play`);
+    const glAlert = noGlPage.getByTestId('pause-overlay').getByRole('alert');
+    const glAlertShown = await glAlert.waitFor({ state: 'visible', timeout: 30_000 }).then(
+      () => true,
+      () => false,
+    );
+    const glAlertText = glAlertShown ? ((await glAlert.textContent()) ?? '') : '';
+    check('WebGL unavailable → game error overlay', glAlertShown && glAlertText.includes("O'yinni yuklab bo'lmadi"), glAlertText.slice(0, 120));
+    await noGlPage.screenshot({ path: join(artifactsDir, '05-webgl-error.png') });
+    await noGl.close();
 
     check('no failed HTTP requests', failedRequests.length === 0, failedRequests.slice(0, 5).join(' | '));
     check('no console errors or unknown warnings', consoleErrors.length === 0, consoleErrors.slice(0, 5).join(' | '));
