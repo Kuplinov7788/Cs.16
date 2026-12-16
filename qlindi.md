@@ -226,6 +226,19 @@
 - **E2E cheklovi:** respawn va kill feed muddati brauzerda faqat "bo'ladi / erta emas" darajasida (tekshiruv kech ishga tushadi);
   aniq vaqt (±1 tick) runtime testida.
 
+## S-006 · 2026-12-16 · TASK 008 — snayper prizmasi, pichoq, qurol modeli (0.4.0)
+
+### Q-027 — Boshlash asosi va natija
+- Foydalanuvchi: **"go go tezlashtir"** (0.3.2 hisobotidan keyin) → TASK 008 rejasi (`task.md`) bo'yicha 008.1–008.5.
+- Commit'lar: `29190b8` (shared + game-logic), `54c3a21` (runtime, input, render, UI), `afa943f` (model joylashuvi + e2e), release.
+- **Mutatsiyalar (7/7 qizil):** bolt qaytishi o'chirilsa; pichoq masofasi 50 m bo'lsa; prizmasiz jarima o'chirilsa; `contextmenu`
+  bloklanmasa; zoom sezgirligi o'chirilsa; HUD darhol yuborilmasa; pichoq o'q izi qoldirsa.
+- **Skrinshot orqali topilgan xato:** birinchi e2e'da model juda katta va qora edi — qo'ndoq/yeng kameradan 0.04 m (pichoq yengi
+  kamera orqasida). Test noto'g'ri chegarani tekshirgan (`< 0.3`). Avval test qat'iylashtirildi (har qism ≥ 0.1 m, model pastki
+  o'ng chorakda) → qizil, keyin offset'lar → yashil, skrinshotlar qayta ko'rildi (`03-in-game`, `08-knife`, `09-scope`).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 104 fayl, typecheck + scripts, 218 test: web 68, shared 29, game-logic 76,
+  game-physics 45; `check:node`, build), lint 0, `test:e2e` 64/64, `test:e2e:dev` 64/64.
+
 ## S-005 · 2026-12-16 · Loyiha tekshiruvi, TASK 007 review tuzatishlari (0.3.1)
 
 ### Q-022 — Boshlash asosi

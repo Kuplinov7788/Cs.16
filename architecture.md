@@ -139,7 +139,11 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
      `resolveShot()` → `castBullet()` → `applyDamage()` (nishon HP/zirh) → o'lsa hitbox'lar o'chadi, `onKill`; o'q izlari
      (ring buffer 64), `onTargetHit` (hit marker darhol, turi: oddiy/bosh/o'ldirish);
    - safety net: oyoq `killY` dan pastga tushsa → spawn'ga qaytarish.
-3. Kamera: `getCameraPose(alpha)` — oldingi va joriy tick orasida interpolatsiya + crouch bo'yicha ko'z balandligi; yaw/pitch ga recoil qo'shiladi.
+3. Kamera: `getCameraPose(alpha)` — oldingi va joriy tick orasida interpolatsiya + crouch bo'yicha ko'z balandligi; yaw/pitch ga recoil
+   qo'shiladi; `fov` — prizma darajasi yoki `baseFovDeg`, `FirstPersonCamera` unga silliq yaqinlashadi (D-030).
+   Qurol modeli: `Viewmodel` (`useFrame` priority 1) avval dunyoni, keyin `clearDepth` bilan o'z sahnasini chizadi;
+   `getViewmodelState()` → `viewmodelPose()` (sof animatsiya, `game/render/viewmodelModel.ts`). Pichoq zarbalari `stepWeapons().strikes`
+   → `resolveStrike()` (qisqa nur, qat'iy zarar) → o'qlar bilan umumiy `damageTarget()`.
 4. HUD: runtime har ~100 ms snapshot'ni Zustand `hudStore` ga yozadi; hit va kill hodisalari store'ga darhol (kill feed: 5 ta, 5 s).
    Nishon animatsiyasi: `targetDeathAge` / `targetRespawnAge` (interpolatsiyalangan) → `TargetsView` yiqilish burchagi; nishon
    harakatlanayotgan kadrlarda soya xaritasi qayta chiziladi (D-027, D-029).

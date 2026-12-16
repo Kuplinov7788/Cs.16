@@ -3,7 +3,18 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0.x` — prototip davri).
 
 ## [Unreleased]
-- Phase 2 davomi: TASK 008 (snayper prizmasi, pichoq, first-person qurol modeli — reja `task.md`), TASK 009 (granatalar).
+- Phase 2 davomi: TASK 009 (granatalar: HE, flash, smoke).
+
+## [0.4.0] — 2026-12-16 — TASK 008: snayper, pichoq, qurol modeli (D-030)
+### Added
+- **Burgut SR-1** snayper miltig'i: o'ng tugma — prizma (40° → 15° → o'chiq), silliq zoom, prizma overlay, zoom'ga mos sezgirlik;
+  prizmasiz aniqlik past, prizmada sekin yurish; bolt — otgandan keyin prizma tushadi va qaytadi.
+- **Tig'** pichog'i (3): chap tugma — tez zarba, o'ng — kuchli sanchish; qisqa masofa, o'q izi yo'q; HUD'da o'q soni ko'rinmaydi.
+- Birinchi shaxs qurol modellari (avtomat, to'pponcha, snayper, pichoq): olish, qayta o'qlash, otish turtkisi, yurishda tebranish,
+  pichoq silkinishi, o'q chaqnashi; devorga kirmaydi.
+- Pauza menyusida asosiy qurol tanlovi (AR-7 / SR-1), sozlamalarda saqlanadi; boshqaruv ro'yxatida o'ng tugma.
+- O'yin paytida o'ng tugma kontekst menyusini ochmaydi.
+- Testlar 189 → 218, e2e 55 → 64.
 
 ## [0.3.2] — 2026-12-16
 ### Fixed (ochiq bug'lar: TASK 005 qoldig'i va TASK 007 review)

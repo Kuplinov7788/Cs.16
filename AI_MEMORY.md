@@ -3,14 +3,14 @@
 > Loyihaning **hozirgi holati** uchun yagona manba. Har sessiya oxirida yangilanadi.
 > Eski sessiyalar tarixi pastdagi "Sessiyalar tarixi" bo'limida saqlanadi (o'chirilmaydi).
 
-## Hozirgi holat (2026-12-16, S-005 yakuni)
+## Hozirgi holat (2026-12-16, S-006 yakuni)
 
-- **Versiya:** 0.3.2 — single-player harakat/fizika + qurollar + zarar modeli (hitbox zonalari, HP/zirh, nishon o'limi, kill feed).
-- **Faza:** Phase 2 (Weapons & combat). Bo'linish tasdiqlangan (2026-12-15): TASK 006 ✅ · 007 ✅ ·
-  008 scope/pichoq/qurol modeli · 009 granatalar.
+- **Versiya:** 0.4.0 — single-player harakat/fizika + qurollar (avtomat, snayper prizma bilan, to'pponcha, pichoq) + zarar modeli +
+  birinchi shaxs qurol modellari.
+- **Faza:** Phase 2 (Weapons & combat). Bo'linish tasdiqlangan (2026-12-15): TASK 006 ✅ · 007 ✅ · 008 ✅ · 009 granatalar.
 - **Ochiq bug'lar:** faqat Low — BR-026 (0.43–0.47 m to'siqda tebranish, xarita qoidasi bilan) va uchinchi tomon BR-004/006/018.
   TASK 005 va TASK 007 review'i to'liq yopildi (0.3.2). Tafsilot: `bug-report.md` → "Ochiq".
-- **Keyingi:** TASK 008 (`next-session.md`).
+- **Keyingi:** TASK 009 — granatalar (`next-session.md`).
 - **Repo:** `~/Desktop/counter 1.6`, git `main`, remote yo'q.
 
 ### Nima ishlaydi (dalil: `qlindi.md` Q-003…Q-007)
@@ -26,18 +26,21 @@
 - **Qurollar (D-028):** Lochin AR-7 (avtomat, slot 1) va Qalqon P-9 (to'pponcha, slot 2); chap tugma — otish, R — reload, 1–5 — slot,
   Q — oldingi qurol; spread (harakat/havo/cho'kish), recoil pattern + tiklanish, deploy vaqti, qurol bilan sekinroq yurish.
 - 3 ta mashq nishoni (hitbox + player clip, tekkanda chaqnaydi), devor/yerdagi o'q izlari.
+- **TASK 008 (D-030):** Burgut SR-1 snayper (o'ng tugma — prizma 40°/15°, overlay, zoom sezgirligi, bolt'dan keyin prizma qaytadi),
+  Tig' pichog'i (3; chap — tez zarba, o'ng — sanchish), pauza menyusida asosiy qurol tanlovi (AR-7 / SR-1), birinchi shaxs qurol
+  modellari (deploy, reload, turtki, tebranish, chaqnash; devorga kirmaydi).
 - **Zarar modeli (D-029):** zonalar bosh ×4 / ko'krak ×1 / qorin ×1.25 / oyoq ×0.75; HP 100; tana zirhi + dubulg'a, qurol
   `armorPenetration`. Nishonlar: yaqin — zirhsiz, o'rta — zirh + dubulg'a, uzoq — zirh; o'lsa orqaga yiqiladi, o'q o'tib ketadi,
   3 s dan keyin turadi. HUD: zona, nishon HP/zirh, kill feed (5 ta, 5 s), hit marker turlari.
 - Physics API: `castBullet` (hitscan, `ignoreTargetId`), `createHitbox` (zona, `setEnabled`), `createPlayerClip`, `createProjectile` (granata, CCD), `createSensorBox` (bombsite/buy zone).
 
 ### Nima YO'Q (hali qilinmagan)
-O'yinchining HP/o'limi va spectator kamera (zarar manbai yo'q — Phase 5), harakatlanuvchi hitbox'lar (o'yinchi/bot), scope, pichoq,
-first-person qurol modeli, granatalar, bomba, raundlar, iqtisod, jamoalar, bot AI, multiplayer (game-server), DB/Prisma,
+O'yinchining HP/o'limi va spectator kamera (zarar manbai yo'q — Phase 5), harakatlanuvchi hitbox'lar (o'yinchi/bot), granatalar, bomba, raundlar, iqtisod, jamoalar, bot AI, multiplayer (game-server), DB/Prisma,
 akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebinding UI, crouch-jump.
 
 ### Tekshiruv (oxirgi ishga tushirish: 2026-12-16)
-`check:boundaries` ✅ (98 fayl) · `typecheck` ✅ · `test` ✅ 180/180 · `lint` ✅ · `build` ✅ · `test:e2e` ✅ 53/53 · `test:e2e:dev` ✅ 53/53.
+`check:boundaries` ✅ (104 fayl) · `typecheck` ✅ · `test` ✅ 218/218 · `check:node` ✅ · `lint` ✅ · `build` ✅ · `test:e2e` ✅ 64/64 ·
+`test:e2e:dev` ✅ 64/64.
 
 ## Loyiha qisqacha
 - Brauzerda ishlaydigan 3D tactical FPS, 5v5, bomba qo'yish/zararsizlantirish, pul iqtisodi, 15 raund, bot AI,

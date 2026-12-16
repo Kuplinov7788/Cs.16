@@ -233,6 +233,31 @@
 - **Keyingi:** o'yinchi/bot uchun harakatlanuvchi hitbox'lar (har tick poza, cho'kish) va o'yinchi o'limi + spectator kamera — Phase 5
   (bot'lar, o'yinchiga zarar manbai paydo bo'lganda).
 
+## D-030 — Snayper prizmasi, pichoq, birinchi shaxs qurol modeli
+- **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (TASK 008, 0.4.0)
+- **Qaror:**
+  - Qurol — `FirearmDefinition | MeleeDefinition` union (`kind`); umumiy maydonlar (slot, deploy, tezlik, `armorPenetration`, narx).
+    Original nomlar (D-009): **Burgut SR-1** (snayper, slot 1, bolt, 115 zarar, pen 0.97), **Tig'** (pichoq, slot 3).
+  - Prizma (`scope`): o'ng tugma darajalarni aylantiradi (FOV 40° → 15° → o'chiq). Prizmasiz otish `unscopedSpreadDeg` (4°) jarimasi,
+    prizmada tezlik ×0.6. Reload va qurol almashtirish prizmani o'chiradi; deploy/reload paytida yoqilmaydi. Bolt: prizmali o'qdan keyin
+    prizma tushadi va keyingi o'q tayyor bo'lganda (`fireIntervalSeconds`) o'sha darajaga qaytadi; bolt paytida o'ng tugma qaytishni
+    bekor qiladi; oxirgi o'q qaytarmaydi. Sichqoncha sezgirligi zoom bilan `tan(fov/2) / tan(base/2)` ga ko'paytiriladi.
+  - Pichoq: chap tugma — yengil (40, 1.6 m, 0.45 s, tutib turilsa takrorlanadi), o'ng — og'ir (70, 1.3 m, 1.1 s); ikkalasi bosilsa
+    yengil. Zarba — ko'z pozitsiyasidan qarash yo'nalishida qisqa nur (`castBullet`, spread/recoil yo'q), qat'iy zarar: masofa va zona
+    multiplikatorisiz, zirh zona bo'yicha amal qiladi (pen 0.85). O'q izi qoldirmaydi.
+  - Mashq: asosiy qurol tanlanadi (AR-7 / SR-1) — `UserSettings.trainingPrimary` (Zod, localStorage), pauza menyusida; darhol kuchga
+    kiradi (yangi o'qlar). Loadout: asosiy + to'pponcha + pichoq.
+  - Render: asosiy FOV `RenderConfig.baseFovDeg` (75°), zoom eksponensial (`zoomSharpness`). Prizma overlay — HUD (DOM), prizma
+    holati o'zgargan tick'da HUD darhol yuboriladi (10 Hz kutilmaydi). Qurol modeli (viewmodel) — o'z sahnasi va kamerasi (FOV 60°),
+    dunyodan keyin `clearDepth` bilan chiziladi (`useFrame` priority 1): devorga kirmaydi, zoom uni cho'zmaydi; prizmada yashiriladi.
+    Animatsiya sof funksiya (`viewmodelPose`): deploy, reload, otish turtkisi + recoil, yurish tebranishi, pichoq silkinishi/sanchish,
+    o'q chaqnashi. Har model bitta mesh (vertex colors), soya tashlamaydi (D-027 statik shadow map buzilmaydi). Qismlar kameradan
+    ≥ 0.1 m oldinda (test).
+- **Rad etilgan:** pichoq uchun hajmli shape query (hozir nur yetarli; bot'lar bilan qayta ko'riladi), drei `Hud` (o'z render
+  zanjirimiz soddaroq va dunyoni ham shu yerda chizadi), prizma overlay'ni WebGL'da chizish (DOM arzon va HUD bilan bir joyda).
+- **Himoya:** `game-logic` unit testlari (zoom sikli, bolt qaytishi, bekor qilish, pichoq zarbalari), runtime integratsiya testlari
+  (FOV, sezgirlik, HUD darhol, snayper headshot, pichoq masofasi), `viewmodelModel.test.ts`, e2e (pichoq, qurol tanlash, prizma).
+
 ## D-031 — Packages oddiy Node'da: native type stripping, build qadamisiz (BR-008)
 - **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (foydalanuvchi: "ochiq qolgan tasklarni bajarishni boshlaver")
 - **Qaror:**

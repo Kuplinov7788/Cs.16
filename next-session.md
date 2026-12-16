@@ -1,20 +1,17 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-16, S-005 yakuni (ochiq bug'lar yopildi, 0.3.2). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-16, S-006 yakuni (TASK 008, 0.4.0). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
-**Phase 2 — TASK 008: sniper scope (zoom, sensitivity multiplier, overlay), pichoq (melee), first-person qurol modeli/animatsiyasi.**
-Bo'linish tasdiqlangan (2026-12-15): 006 ✅ · 007 ✅ · 008 · 009 granatalar. 008.1–008.5 rejasi `task.md` da (S-005);
-qurol modellari ma'lumoti `apps/web/src/game/render/viewmodelModel.ts` da tayyor (git'da hali yo'q, 008.4 da ulanadi va test qilinadi).
-Viewmodel uchun drei `Hud` (alohida sahna, `clearDepth`) — qurol devorga kirmaydi; R3F `useFrame` priority'si render'ni o'z qo'liga oladi.
+**Phase 2 — TASK 009: granatalar (HE — radius zarari, flash — ko'rish chizig'i, smoke — hajm va ko'rinishni to'sish), otish fizikasi.**
+Avval `task.md` ga 009.1–009.n rejasini yoz (TASK 008 namunasi: shared → game-logic → runtime → render/UI → e2e).
 
-TASK 008 uchun tayyor asos:
-- Qurol — faqat ma'lumot (`shared/config/weapons.ts`, validator); snayper miltig'i va pichoq yangi `category` / maydonlar bilan
-  qo'shiladi (scope darajalari, melee masofasi/zarari). Slot 3 — pichoq (konvensiya, `WeaponSlot`).
-- Zarar: `resolveShot` → `applyDamage` (D-029). Pichoq zarbasi — qisqa nur (`castBullet`, kichik `rangeMeters`); hajmli zarba kerak
-  bo'lsa `PhysicsWorld` ga shape query qo'shiladi (hozir yo'q, faqat `CharacterBody.canStand` ichida). Zona va zirh qoidasi bir xil.
-- Scope: `applyLookDelta` sensitivity — zoom'da multiplier; FOV `GameCanvas` kamerasida (render config'ga qo'y); spread scope'da kamayadi.
-- First-person qurol modeli: original low-poly (D-009), soya tashlamasin (statik shadow map, D-027) yoki `needsUpdate` namunasi.
+TASK 009 uchun tayyor asos:
+- Qurol union'i (D-030): granata uchun uchinchi `kind` (`grenade`) qo'shiladi; slot 4. `stepWeapons` har `kind` uchun alohida
+  qadam (`stepMelee` namunasi), natijada `shots` / `strikes` kabi yangi ro'yxat (masalan `throws`).
+- Fizika: `PhysicsWorld.createProjectile` (CCD) tayyor; portlash radiusi uchun ko'rish chizig'i — `castBullet`/ray.
+- Render: viewmodel (`VIEWMODELS` + `VIEWMODEL_FOR_CATEGORY`) — granata modeli shu yerga qo'shiladi; `viewmodelPose` ga otish harakati.
+- Flash/smoke effektlari: soya tashlamasin (D-027), smoke — shaffof hajm; HUD oq ekran — DOM overlay (prizma overlay namunasi).
 
 TASK 007 dan qolgan (Phase 5 bilan): o'yinchi HP/o'limi + spectator kamera, harakatlanuvchi hitbox'lar (har tick poza, cho'kish).
 
@@ -22,7 +19,7 @@ TASK 005 qoldig'i — yopildi (0.3.2): BR-003, BR-008 (D-031), BR-015 (D-032), B
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 189/189 test, `check:node`, e2e 55/55 ikkala rejimda).
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 218/218 test, `check:node`, e2e 64/64 ikkala rejimda).
 3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play`; avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
@@ -35,6 +32,11 @@ TASK 005 qoldig'i — yopildi (0.3.2): BR-003, BR-008 (D-031), BR-015 (D-032), B
   hitscan — `castBullet` (`HitscanWorld`); yangi hitbox/clip'dan keyin `refreshQueries()`; granata: `createProjectile` (CCD).
 - Qurol tezlik koeffitsiyenti harakatga ta'sir qiladi: tezlik testlari `speedScale` ni hisobga olsin (e2e snapshot'da bor).
 - Nishon maketi `game/render/targetModel.ts` da, hitbox ichida turishi test bilan tekshiriladi; har nishon bitta mesh (draw call).
+- Viewmodel (D-030): `Viewmodel.tsx` render'ni o'zi bajaradi (priority 1) — boshqa `useFrame(…, >0)` qo'shma, aks holda render
+  ikki marta yoki tartibsiz bo'ladi. Yangi model qismi kameradan ≥ 0.1 m oldinda bo'lsin (test), aks holda ekranni to'sadi.
+- React Compiler lint'i `useMemo` obyektini `useFrame` ichida o'zgartirishni taqiqlaydi: three resurslarini `useEffect` + `useRef`
+  da yarat (`Viewmodel.tsx` namunasi).
+- `UserSettings` ga maydon qo'shilsa: `settingsStore` dagi `selectUserSettings` / `partialize` va `parseUserSettings` testlari ham.
 - CSP nonce bilan `apps/web/src/security/csp.ts` + `src/proxy.ts` da (D-032): yangi tashqi resurs (font, CDN, WebSocket) qo'shilsa —
   shu yerda yangila; root layout'dagi `await connection()` ni olib tashlama (statik sahifada skriptlar bloklanadi, o'yin yuklanmaydi).
 - E2E'da pointer lock'dan keyingi UI'ni darhol o'qima — `becomesVisible` / `waitForFunction` (BR-019).

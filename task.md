@@ -113,25 +113,25 @@
       BR-025 qabul qilindi (sabab `bug-report.md` da)
 
 ### TASK 008 — Snayper prizmasi, pichoq, birinchi shaxsdagi qurol modeli
-> Qaror: D-030 (008.1 da yoziladi). Nomlar original (D-009): **Burgut SR-1** (snayper, slot 1), **Tig'** (pichoq, slot 3).
-- [ ] 008.1 `shared`: qurol turi o'q otuvchi / sovuq qurol (union), prizma config (FOV darajalari, prizmasiz aniqlik jarimasi,
+> ✅ 0.4.0 (2026-12-16). Qaror: D-030. Nomlar original (D-009): **Burgut SR-1** (snayper, slot 1), **Tig'** (pichoq, slot 3).
+- [x] 008.1 `shared`: qurol turi o'q otuvchi / sovuq qurol (union), prizma config (FOV darajalari, prizmasiz aniqlik jarimasi,
       prizmada yurish tezligi), pichoq zarbalari (yengil/og'ir: zarar, masofa, oraliq), 2 ta yangi qurol, `attack2` (o'ng tugma),
       render config: asosiy FOV; validatorlar va testlar
-- [ ] 008.2 `game-logic`: `stepWeapons` — o'ng tugma prizma darajalarini aylantiradi (reload/almashtirish/otish bekor qiladi,
+- [x] 008.2 `game-logic`: `stepWeapons` — o'ng tugma prizma darajalarini aylantiradi (reload/almashtirish/otish bekor qiladi,
       bolt'dan keyin qaytadi), pichoq zarbalari (o'q emas, qisqa nur, zona multiplikatorisiz), prizma FOV va sezgirlik; unit testlar
-- [ ] 008.3 Input + runtime: o'ng tugma (kontekst menyusiz), prizmada sezgirlik va FOV kamera pozasida, pichoqda o'q izi yo'q,
+- [x] 008.3 Input + runtime: o'ng tugma (kontekst menyusiz), prizmada sezgirlik va FOV kamera pozasida, pichoqda o'q izi yo'q,
       mashq uchun asosiy qurol tanlash (AR-7 / SR-1), viewmodel holati API; integratsiya testlari
-- [ ] 008.4 Render + UI: FOV (silliq zoom), prizma overlay, birinchi shaxs qurol modeli (alohida sahna, devorga kirmaydi):
+- [x] 008.4 Render + UI: FOV (silliq zoom), prizma overlay, birinchi shaxs qurol modeli (alohida sahna, devorga kirmaydi):
       deploy, reload, recoil, yurishda tebranish, pichoq silkinishi, o'q chaqnashi; pauza menyusida asosiy qurol; boshqaruv ro'yxati
-- [ ] 008.5 E2E (prizma, snayper zarbasi, pichoq, qurol tanlash, skrinshotlar), hujjatlar, 0.4.0
+- [x] 008.5 E2E (prizma, snayper zarbasi, pichoq, qurol tanlash, skrinshotlar), hujjatlar, 0.4.0 — 218 test, e2e 64/64 ikkala rejimda
 
 ### Phase 2 — funksiyalar ro'yxati
 - [x] Qurol config tizimi (damage, fire rate, spread, recoil, magazine, price, speed modifier) — TASK 006
 - [x] Hitscan otish (`PhysicsWorld.castBullet`, `WORLD | HITBOX`) — TASK 006
 - [x] Recoil pattern + spread (harakat/crouch/havo ta'siri) — TASK 006
 - [x] Reload, ammo, qurol almashtirish (slot 1–5, Q — oldingi qurol) — TASK 006
-- [ ] Pichoq (melee)
-- [ ] Sniper scope (zoom darajalari, sensitivity multiplier, scope overlay)
+- [x] Pichoq (melee) — TASK 008
+- [x] Sniper scope (zoom darajalari, sensitivity multiplier, scope overlay) — TASK 008; first-person qurol modeli — TASK 008
 - [x] Hitbox'lar (bosh/ko'krak/qorin/oyoq) va zarar multiplikatorlari — TASK 007
 - [x] HP (100) va armor (kevlar, dubulg'a) zarar modeli — TASK 007
 - [~] O'lim, spectator kamera — nishonlar o'ladi va qayta turadi (TASK 007); o'yinchi o'limi + spectator kamera — bot'lar bilan (Phase 5)
