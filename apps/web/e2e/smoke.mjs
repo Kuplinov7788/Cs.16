@@ -27,6 +27,14 @@ const MODE = process.env.E2E_MODE === 'dev' ? 'dev' : 'start';
 const SOUTH_WALL_INNER_Z = 24;
 const TARGET_AHEAD = 'target-mid'; // armor 100 + helmet (D-029)
 const TARGET_AHEAD_NAME = "O'rta nishon";
+/**
+ * Walking route from the spawn to bombsite A (TASK 011): round the west side of the crates and the cover wall,
+ * then straight north to the site (its centre comes from the debug config).
+ */
+const BOMBSITE_ROUTE = [
+  { x: -2.5, z: 4 },
+  { x: -7, z: -3 },
+];
 
 /**
  * Third-party warnings we cannot fix in our code. Every entry must reference bug-report.md.
@@ -684,6 +692,117 @@ const run = async () => {
       return match?.round === 1 && match.score[0] === 0 && match.phase === 'freeze';
     });
     check('"Qaytadan boshlash" starts the match again at 0 : 0', restarted, JSON.stringify((await matchOf())?.score));
+
+    // ---- The bomb (TASK 011, D-035): walk to site A, drop and pick it up, plant it, let it go off ----------
+    const bombCfg = roundsCfg.bomb;
+    const site = roundsCfg.bombsites[0];
+    check('rounds come with the bomb and bombsite A', bombCfg !== null && roundsCfg.bombsites.length === 1 && site?.id === 'A', JSON.stringify(roundsCfg.bombsites));
+    if (!bombCfg || !site) throw new Error('No bomb in rounds mode.');
+    s = await snap();
+    check(
+      'the player starts the round with the bomb (HUD: "Bomba sizda")',
+      s.bomb?.status === 'carried' && (await becomesVisible(page.getByTestId('bomb-status'))) && String(await text('bomb-status')).includes('Bomba sizda'),
+      `${s.bomb?.status} · ${await text('bomb-status')}`,
+    );
+    await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'live', undefined, rules.freezeSeconds * 1000 + 2_000);
+    const onSiteNow = (v) => Math.abs(v.position.x - site.center.x) < site.size.x / 2 - 0.8 && Math.abs(v.position.z - site.center.z) < site.size.z / 2 - 0.8;
+    /** Holds W and keeps turning towards `wp` (closed loop on the position) until `reached`. */
+    const walkTo = async (wp, reached, timeoutMs = 20_000) => {
+      const deadline = Date.now() + timeoutMs;
+      await page.keyboard.down('KeyW');
+      try {
+        while (Date.now() < deadline) {
+          const v = await snap();
+          if (reached(v)) return true;
+          await aimAtPoint({ x: wp.x, y: v.position.y + v.eyeHeight, z: wp.z });
+          await sleep(80);
+        }
+        return false;
+      } finally {
+        await page.keyboard.up('KeyW');
+      }
+    };
+    let walked = true;
+    for (const wp of BOMBSITE_ROUTE) walked &&= await walkTo(wp, (v) => Math.hypot(v.position.x - wp.x, v.position.z - wp.z) < 0.8);
+    s = await snap();
+    await aimAtPoint({ x: site.center.x, y: s.position.y + s.eyeHeight - 0.8, z: site.center.z });
+    await sleep(200);
+    await page.screenshot({ path: join(artifactsDir, '15-bombsite-ahead.png') });
+    walked &&= await walkTo(site.center, onSiteNow);
+    await sleep(400); // come to a stop
+    s = await snap();
+    check('walked from the spawn onto site A with W and the mouse', walked && onSiteNow(s), `x ${fmt(s.position.x)} z ${fmt(s.position.z)}`);
+    check('HUD tells the player how to plant on the site', String(await text('bomb-status')).includes('A saytidasiz'), String(await text('bomb-status')));
+    // G drops it (looking straight down it lands at the feet); after the pickup delay the player takes it again.
+    const drawBomb = async () => {
+      await page.keyboard.press('Digit5');
+      return waitSnap((id) => {
+        const w = window.__TACTICAL_DEBUG__.snapshot().weapon;
+        return w?.id === id && !w.deploying;
+      }, bombCfg.id, 3_000);
+    };
+    check('5 draws the bomb', await drawBomb(), String((await snap()).weapon?.id));
+    s = await snap();
+    await aimAtPoint({ x: s.position.x, y: s.position.y - 5, z: s.position.z - 0.3 });
+    await page.keyboard.press('KeyG');
+    const bombDropped = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().bomb?.status === 'dropped', undefined, 1_000);
+    check('G drops the bomb (the rifle comes back to the hands)', bombDropped && (await snap()).weapon?.id !== bombCfg.id, (await snap()).bomb?.status);
+    const pickedUp = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().bomb?.status === 'carried', undefined, bombCfg.pickupDelaySeconds * 1000 + 2_000);
+    check('standing on it picks it up again after the delay', pickedUp, (await snap()).bomb?.status);
+    // Plant: draw it, hold the left button for plantSeconds.
+    await drawBomb();
+    await aimAtPoint({ x: site.center.x, y: 0, z: site.center.z - 2.5 });
+    await page.mouse.down();
+    await sleep((bombCfg.plantSeconds * 1000) / 2);
+    s = await snap();
+    const barShown = await becomesVisible(page.getByTestId('bomb-plant-bar'), 1_000);
+    check('holding the button plants: progress bar half way', barShown && s.bomb.plantProgress > 0.25 && s.bomb.plantProgress < 0.75, `progress ${fmt(s.bomb?.plantProgress)}`);
+    await page.screenshot({ path: join(artifactsDir, '16-bomb-planting.png') });
+    await sleep((bombCfg.plantSeconds * 1000) / 2 + 500);
+    await page.mouse.up();
+    s = await snap();
+    check(
+      'the bomb is planted on site A; the fuse replaces the round clock',
+      s.bomb?.status === 'planted' && s.bomb.siteId === 'A' && s.match?.phase === 'planted' && s.weapon?.id !== bombCfg.id,
+      `${s.bomb?.status} ${s.match?.phase} ${fmt(s.match?.secondsLeft)}`,
+    );
+    const plantedTitle = await text('round-banner-title');
+    check(
+      'HUD: "Bomba qo\'yildi" banner and the bomb clock',
+      String(plantedTitle).includes("Bomba qo'yildi") && (await becomesVisible(page.getByTestId('round-bomb-label'))) && /^\d:\d\d$/.test(String(await text('round-clock'))),
+      `${plantedTitle} · ${await text('round-clock')}`,
+    );
+    await aimAtPoint(s.bomb.position);
+    await sleep(300);
+    await page.screenshot({ path: join(artifactsDir, '17-bomb-planted.png') });
+    // Step back and watch it go off: the blast downs every target and wins the round.
+    await aimAtPoint({ x: site.center.x, y: 1.6, z: site.center.z + 10 });
+    await page.keyboard.down('KeyW');
+    await sleep(1_200);
+    await page.keyboard.up('KeyW');
+    s = await snap();
+    await aimAtPoint({ x: s.bomb.position.x, y: s.bomb.position.y + 1, z: s.bomb.position.z });
+    const bombExploded = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().bomb?.status === 'exploded', undefined, rules.bombSeconds * 1000 + 3_000);
+    await sleep(250);
+    await page.screenshot({ path: join(artifactsDir, '18-bomb-exploded.png') });
+    s = await snap();
+    const blastTitle = await text('round-banner-title');
+    const blastDetail = await text('round-banner-detail');
+    check(
+      'the fuse runs out: the blast downs the targets and the round goes to the attackers',
+      bombExploded && s.match?.lastResult?.reason === 'detonation' && s.match.score[0] === 1 && Object.values(s.targets).every((t) => !t.alive),
+      `${JSON.stringify(s.match?.lastResult)} · ${blastTitle} · ${blastDetail}`,
+    );
+    check('banner: round won, "bomba portladi"', String(blastTitle).includes('sizniki') && String(blastDetail).includes('bomba portladi'), `${blastTitle} · ${blastDetail}`);
+    const bombBack = await waitSnap(
+      () => {
+        const v = window.__TACTICAL_DEBUG__.snapshot();
+        return v.match?.round === 2 && v.bomb?.status === 'carried';
+      },
+      undefined,
+      rules.roundEndSeconds * 1000 + 2_000,
+    );
+    check('round 2 gives the bomb back to the player', bombBack, JSON.stringify((await snap()).bomb));
     await page.keyboard.press('Escape');
 
     // ---- WebGL unavailable: the game's own error overlay, not Next's generic error page (BR-012) ----

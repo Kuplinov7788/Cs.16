@@ -1,6 +1,7 @@
 'use client';
 
-import type { Team } from '@tactical/shared';
+import { DEFAULT_RENDER_CONFIG, type Team } from '@tactical/shared';
+import type { RoundEndReason } from '@tactical/game-logic';
 import { uz } from '@/i18n/uz';
 import { useHudStore } from '@/stores/hudStore';
 
@@ -8,6 +9,13 @@ const teamName = (team: Team): string => (team === 'attack' ? uz.rounds.attack :
 const otherTeamName = (team: Team): string => teamName(team === 'attack' ? 'defense' : 'attack');
 
 const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+const reasonText = (reason: RoundEndReason | null, won: boolean): string => {
+  if (reason === 'time') return uz.rounds.reasons.time;
+  if (reason === 'detonation') return uz.rounds.reasons.detonation;
+  if (reason === 'defuse') return uz.rounds.reasons.defuse;
+  return won ? uz.rounds.reasons.eliminationWon : uz.rounds.reasons.eliminationLost;
+};
 
 /** Score, round and clock at the top of the screen (rounds mode, D-034). */
 function Scoreboard() {
@@ -18,7 +26,9 @@ function Scoreboard() {
   const playerTeam = useHudStore((s) => s.hud.round?.playerTeam ?? 'attack');
   const playerScore = useHudStore((s) => s.hud.round?.playerScore ?? 0);
   const enemyScore = useHudStore((s) => s.hud.round?.enemyScore ?? 0);
-  const showClock = phase === 'freeze' || phase === 'live';
+  const planted = phase === 'planted';
+  const showClock = phase === 'freeze' || phase === 'live' || planted;
+  const urgent = (phase === 'live' && secondsLeft <= 10) || planted;
   return (
     <div className="absolute left-1/2 top-3 -translate-x-1/2 rounded-sm bg-black/45 px-4 py-2 text-center" data-testid="round-panel">
       <div className="flex items-center gap-3 text-sm">
@@ -36,8 +46,13 @@ function Scoreboard() {
         <span data-testid="round-number">
           {uz.rounds.round} {round}/{maxRounds}
         </span>
+        {planted && (
+          <span className="ml-3 uppercase tracking-widest text-red-400" data-testid="round-bomb-label">
+            {uz.rounds.bomb.label}
+          </span>
+        )}
         {showClock && (
-          <span className={`ml-3 tabular-nums ${phase === 'live' && secondsLeft <= 10 ? 'text-red-400' : ''}`} data-testid="round-clock">
+          <span className={`ml-2 tabular-nums ${urgent ? 'text-red-400' : ''}`} data-testid="round-clock">
             {clock(secondsLeft)}
           </span>
         )}
@@ -56,6 +71,8 @@ function Banner() {
   const matchResult = useHudStore((s) => s.hud.round?.matchResult ?? null);
   const playerScore = useHudStore((s) => s.hud.round?.playerScore ?? 0);
   const enemyScore = useHudStore((s) => s.hud.round?.enemyScore ?? 0);
+  const siteId = useHudStore((s) => s.hud.round?.bomb?.siteId ?? null);
+  const fuseSeconds = useHudStore((s) => s.hud.round?.bomb?.fuseSeconds ?? 0);
 
   let title: string | null = null;
   let detail: string | null = null;
@@ -63,11 +80,14 @@ function Banner() {
   if (phase === 'freeze') {
     title = `${uz.rounds.round} ${round} — ${uz.rounds.getReady}`;
     detail = String(secondsLeft);
+  } else if (phase === 'planted' && secondsLeft > fuseSeconds - DEFAULT_RENDER_CONFIG.bombPlantedBannerSeconds) {
+    title = uz.rounds.bomb.planted;
+    tone = 'text-red-300';
+    detail = siteId ? `${siteId} ${uz.rounds.bomb.site}` : null;
   } else if (phase === 'roundEnd' && won !== null) {
     title = won ? uz.rounds.roundWon : uz.rounds.roundLost;
     tone = won ? 'text-emerald-300' : 'text-red-300';
-    detail =
-      reason === 'time' ? uz.rounds.reasons.time : won ? uz.rounds.reasons.eliminationWon : uz.rounds.reasons.eliminationLost;
+    detail = reasonText(reason, won);
   } else if (phase === 'matchEnd') {
     title = matchResult === 'win' ? uz.rounds.matchWin : matchResult === 'loss' ? uz.rounds.matchLoss : uz.rounds.matchDraw;
     tone = matchResult === 'win' ? 'text-emerald-300' : matchResult === 'loss' ? 'text-red-300' : 'text-hud';

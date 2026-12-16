@@ -158,6 +158,8 @@ export interface ViewmodelAnimationInput {
   readonly walkDistance: number;
   readonly speedRatio: number;
   readonly grounded: boolean;
+  /** Bomb plant progress 0 → 1, or null / omitted while not planting. */
+  readonly plant?: number | null;
 }
 
 export interface ViewmodelAnimationConfig {
@@ -229,6 +231,15 @@ export const viewmodelPose = (
     } else if (s.attackAge < 2 * GRENADE_THROW_SECONDS) {
       const raised = easeOut((s.attackAge - GRENADE_THROW_SECONDS) / GRENADE_THROW_SECONDS);
       out.y -= 0.25 * (1 - raised); // the next grenade comes up from below
+    }
+  } else if (kind === 'bomb') {
+    if (s.plant !== null && s.plant !== undefined) {
+      // Lowered and tilted towards the ground over the first third, then the keypad is tapped (small nods).
+      const down = easeOut(clamp01(s.plant * 3));
+      out.y -= 0.12 * down;
+      out.z -= 0.06 * down;
+      out.pitch -= 0.55 * down;
+      out.y -= 0.006 * down * Math.abs(Math.sin(s.plant * 30));
     }
   } else if (kind === 'knife') {
     const duration = s.heavyAttack ? KNIFE_STAB_SECONDS : KNIFE_SLASH_SECONDS;

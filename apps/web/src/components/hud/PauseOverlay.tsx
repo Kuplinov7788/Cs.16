@@ -45,10 +45,12 @@ export function PauseOverlay({ status, error, lockFailed, started, onPlay, onRes
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.15 }}
-      className="absolute inset-0 z-10 flex items-center justify-center overflow-y-auto bg-black/55 p-4 backdrop-blur-[2px]"
+      // Centred with auto margins, not items-center: a panel taller than the window must start at the top and
+      // scroll, otherwise its top (the play button) overflows upwards out of reach (BR-027).
+      className="absolute inset-0 z-10 flex overflow-y-auto bg-black/55 p-4 backdrop-blur-[2px]"
       data-testid="pause-overlay"
     >
-      <div className="w-full max-w-md rounded-sm border border-stone-700/70 bg-black/75 p-6 font-mono text-stone-200 shadow-2xl">
+      <div className="m-auto w-full max-w-md rounded-sm border border-stone-700/70 bg-black/75 p-6 font-mono text-stone-200 shadow-2xl">
         <h1 className="text-xs uppercase tracking-[0.3em] text-stone-500">{uz.overlay.menuTitle}</h1>
 
         {status === 'loading' && <p className="mt-4 text-hud">{uz.overlay.loading}</p>}

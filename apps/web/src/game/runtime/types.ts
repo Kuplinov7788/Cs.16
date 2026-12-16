@@ -33,6 +33,18 @@ export interface BombHud {
   readonly onSite: string | null;
   /** Plant progress 0 … 1 while the button is held on a site, otherwise null. */
   readonly plantProgress: number | null;
+  /** Full fuse, s (`secondsLeft` counts it down once planted). */
+  readonly fuseSeconds: number;
+}
+
+/** A bombsite as drawn on the ground: the box and the floor height inside it (found with a ray). */
+export interface BombsiteMarker {
+  readonly id: string;
+  readonly x: number;
+  readonly z: number;
+  readonly floorY: number;
+  readonly sizeX: number;
+  readonly sizeZ: number;
 }
 
 export interface RoundHud {
@@ -68,17 +80,29 @@ export interface DetonationEvent {
 export interface BombPose {
   /** On the ground (dropped or planted); false while carried or after it went off. */
   visible: boolean;
+  /** Bottom centre of the bomb. */
   x: number;
   y: number;
   z: number;
-  /** Planted (the light blinks) or defused. */
+  /** Planted (the light blinks while the fuse runs) or defused. */
   planted: boolean;
+  /** Defused: the light shows green. */
+  defused: boolean;
   /** Fuse left and its full length, s, while it ticks; null otherwise. */
   fuseLeft: number | null;
   fuseSeconds: number;
 }
 
-export const createBombPose = (): BombPose => ({ visible: false, x: 0, y: 0, z: 0, planted: false, fuseLeft: null, fuseSeconds: 1 });
+export const createBombPose = (): BombPose => ({
+  visible: false,
+  x: 0,
+  y: 0,
+  z: 0,
+  planted: false,
+  defused: false,
+  fuseLeft: null,
+  fuseSeconds: 1,
+});
 
 /** Anything that can feed player input into the runtime (keyboard/mouse, scripted tests, network replay). */
 export interface InputSource {

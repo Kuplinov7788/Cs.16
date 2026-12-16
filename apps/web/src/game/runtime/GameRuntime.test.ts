@@ -916,6 +916,8 @@ describe('GameRuntime: the bomb (TASK 011, D-035)', () => {
 
   it('in rounds the player carries the bomb in slot 5; free practice has none', async () => {
     const { rt } = await setup(undefined, { mode: 'rounds' });
+    // Site A is painted on the sand: its floor is found with a ray.
+    expect(rt.bombsiteMarkers).toEqual([{ id: 'A', x: L.bombsiteA.x, z: L.bombsiteA.z, floorY: expect.closeTo(0, 3), sizeX: 6, sizeZ: 6 }]);
     expect(rt.getDebugSnapshot().bomb).toMatchObject({ status: 'carried', holderId: LOCAL_PLAYER_ID, position: null, plantProgress: 0 });
     expect(rt.getDebugConfig()).toMatchObject({ bombsites: [{ id: 'A' }], bomb: { id: ROUNDS_BOMB, slot: 5, plantSeconds: BOMB.plantSeconds, fuseSeconds: TARGET_ROUNDS_RULES.bombSeconds } });
     rt.dispose();
@@ -948,7 +950,10 @@ describe('GameRuntime: the bomb (TASK 011, D-035)', () => {
     expect(s.match!.secondsLeft).toBeGreaterThan(29.9);
     expect(s.weapon?.id).toBe('lochin_ar7'); // the bomb left the hands: the previous weapon is drawn
     expect(huds.at(-1)?.round).toMatchObject({ phase: 'planted', bomb: { status: 'planted', carried: false, siteId: 'A' } });
-    expect(rt.getBombPose(createBombPose())).toMatchObject({ visible: true, planted: true });
+    const pose = rt.getBombPose(createBombPose());
+    expect(pose).toMatchObject({ visible: true, planted: true, defused: false, fuseSeconds: 30 });
+    expect(pose.fuseLeft).toBeGreaterThan(29.9);
+    expect(pose.y).toBeCloseTo(s.bomb!.position!.y, 5);
     input.weaponHold = {};
     s = run(0.5);
     expect(s.position.z).toBeLessThan(start.z - 1); // free to move again
@@ -1037,7 +1042,10 @@ describe('GameRuntime: the bomb (TASK 011, D-035)', () => {
     const lying = s.bomb!.position!;
     expect(lying.y).toBeLessThan(0.3);
     expect(lying.z).toBeLessThan(s.position.z - 0.3);
-    expect(rt.getBombPose(createBombPose())).toMatchObject({ visible: true, planted: false });
+    const dropPose = rt.getBombPose(createBombPose());
+    expect(dropPose).toMatchObject({ visible: true, planted: false, fuseLeft: null });
+    expect(dropPose.y).toBeCloseTo(lying.y - WEAPONS[ROUNDS_BOMB].projectileRadius, 2); // bottom of the bomb
+    expect(dropPose.y).toBeGreaterThan(-0.05);
     // Walk onto it.
     rt.teleport({ x: lying.x, y: 0, z: lying.z + 0.3 });
     s = run(TICK * 2);

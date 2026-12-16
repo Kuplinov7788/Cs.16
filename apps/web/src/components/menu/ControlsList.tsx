@@ -9,8 +9,10 @@ const ROWS: ReadonlyArray<readonly [string, string]> = [
   [uz.controls.fireKey, uz.controls.fire],
   [uz.controls.scopeKey, uz.controls.scope],
   ['R', uz.controls.reload],
-  ['1 / 2 / 3 / 4', uz.controls.weaponSelect],
+  ['1 / 2 / 3 / 4 / 5', uz.controls.weaponSelect],
   [uz.controls.grenadeKey, uz.controls.grenade],
+  [`5 · ${uz.controls.fireKey}`, uz.controls.plant],
+  ['G', uz.controls.drop],
   ['Q', uz.controls.lastWeapon],
   ['Esc', uz.controls.menu],
 ];

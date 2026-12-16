@@ -126,6 +126,19 @@ describe('viewmodelPose', () => {
     expect(pose('grenade', { attackAge: GRENADE_THROW_SECONDS * 2 })).toEqual(pose('grenade', {}));
   });
 
+  it('planting lowers the bomb and tilts it to the ground; without a plant it rests (D-035)', () => {
+    const rest = pose('bomb', {});
+    expect(pose('bomb', { plant: null })).toEqual(rest);
+    const early = pose('bomb', { plant: 0.1 });
+    const held = pose('bomb', { plant: 0.6 });
+    expect(early.y).toBeLessThan(rest.y);
+    expect(held.y).toBeLessThan(early.y);
+    expect(held.pitch).toBeLessThan(-0.5);
+    expect(held.flash).toBe(false);
+    // Other models ignore the plant progress.
+    expect(pose('rifle', { plant: 0.6 })).toEqual(pose('rifle', {}));
+  });
+
   it('the view recoil tilts the model up', () => {
     expect(pose('sniper', { recoilPitch: 0.03 }).pitch).toBeCloseTo(0.018);
   });

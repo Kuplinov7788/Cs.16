@@ -4,6 +4,7 @@ import { uz } from '@/i18n/uz';
 import { useHudStore } from '@/stores/hudStore';
 import { Crosshair } from './Crosshair';
 import { KillFeed } from './KillFeed';
+import { BombPanel } from './BombPanel';
 import { RoundPanel } from './RoundPanel';
 
 // Each field subscribes to a single primitive, so a 10 Hz HUD update re-renders only what changed.
@@ -122,6 +123,7 @@ export function Hud() {
       <Fps />
       <KillFeed />
       <RoundPanel />
+      <BombPanel />
       <div className="absolute left-4 top-3 text-xs text-hud-dim">{uz.hud.pauseHint}</div>
     </div>
   );

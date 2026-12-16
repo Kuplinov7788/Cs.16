@@ -105,6 +105,7 @@ import {
   LOCAL_PLAYER_ID,
   type BombHud,
   type BombPose,
+  type BombsiteMarker,
   type CameraPose,
   type DebugConfig,
   type DebugSnapshot,
@@ -221,6 +222,8 @@ const FPS_WINDOW_SECONDS = 0.5;
  */
 export class GameRuntime {
   readonly map: MapDefinition;
+  /** Bombsites with the floor height inside each (static; drawn on the ground). */
+  readonly bombsiteMarkers: readonly BombsiteMarker[];
   private readonly character: CharacterBody;
   private readonly stepper: FixedTimestep;
   private readonly ctx: MovementContext;
@@ -299,6 +302,7 @@ export class GameRuntime {
     this.combat = options.combat ?? DEFAULT_COMBAT_CONFIG;
     this.targetConfig = options.targetConfig ?? DEFAULT_TARGET_CONFIG;
     physics.loadMap(this.map);
+    this.bombsiteMarkers = this.findBombsiteFloors();
     this.createTargets();
     this.character = physics.createCharacter(spawn.position);
     this.state = createMovementState(spawn.position);
@@ -324,6 +328,18 @@ export class GameRuntime {
 
   private get bombsites(): readonly Bombsite[] {
     return this.map.bombsites ?? [];
+  }
+
+  /** The floor under each site's centre (a ray down from the top of its box; the bottom if nothing is hit). */
+  private findBombsiteFloors(): BombsiteMarker[] {
+    return this.bombsites.map((site) => {
+      const top = site.center.y + site.size.y / 2;
+      const hit = this.physics.raycast({ x: site.center.x, y: top, z: site.center.z }, { x: 0, y: -1, z: 0 }, site.size.y, {
+        groups: CollisionGroups.worldQuery,
+      });
+      const floorY = hit ? top - hit.distance : site.center.y - site.size.y / 2;
+      return { id: site.id, x: site.center.x, z: site.center.z, floorY, sizeX: site.size.x, sizeZ: site.size.z };
+    });
   }
 
   get mode(): GameMode {
@@ -647,13 +663,14 @@ export class GameRuntime {
     const bomb = this.bomb;
     out.visible = false;
     out.planted = false;
+    out.defused = bomb?.status === 'defused';
     out.fuseLeft = null;
     out.fuseSeconds = this.rules.bombSeconds;
     if (!bomb) return out;
     if (bomb.status === 'dropped' && this.droppedBomb) {
       const { prev, cur } = this.droppedBomb;
       out.x = lerp(prev.x, cur.x, this.alpha);
-      out.y = lerp(prev.y, cur.y, this.alpha);
+      out.y = lerp(prev.y, cur.y, this.alpha) - (this.bombDef?.projectileRadius ?? 0); // the ball's centre → its bottom
       out.z = lerp(prev.z, cur.z, this.alpha);
       out.visible = true;
     } else if ((bomb.status === 'planted' || bomb.status === 'defused') && bomb.position) {
@@ -768,6 +785,7 @@ export class GameRuntime {
       siteId: bomb.siteId,
       onSite: carried ? (bombsiteAt(this.bombsites, this.state.position)?.id ?? null) : null,
       plantProgress: bomb.plantTicks > 0 ? bomb.plantTicks / plantTicksFor(def, this.physics.fixedDelta) : null,
+      fuseSeconds: this.rules.bombSeconds,
     };
   }
 

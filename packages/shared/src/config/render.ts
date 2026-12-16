@@ -16,6 +16,10 @@ export interface RenderConfig {
   /** Explosion effects kept for rendering (ring buffer) and how long each fireball lasts, s. */
   readonly maxExplosionEffects: number;
   readonly explosionSeconds: number;
+  /** The bomb's fireball lasts longer (D-035), s. */
+  readonly bombExplosionSeconds: number;
+  /** "Bomb planted" stays in the middle of the screen this long after the plant, s. */
+  readonly bombPlantedBannerSeconds: number;
   /** Puffs per smoke cloud, clouds drawn at once, grenades in the air drawn at once. */
   readonly smokePuffs: number;
   readonly maxSmokeClouds: number;
@@ -48,6 +52,8 @@ export const DEFAULT_RENDER_CONFIG: RenderConfig = Object.freeze({
   flashFadeSeconds: 1.2,
   maxExplosionEffects: 8,
   explosionSeconds: 0.5,
+  bombExplosionSeconds: 1.2,
+  bombPlantedBannerSeconds: 3,
   smokePuffs: 18,
   maxSmokeClouds: 6,
   maxFlyingGrenades: 8,

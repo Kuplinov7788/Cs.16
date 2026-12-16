@@ -5,6 +5,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Sky } from '@react-three/drei';
 import { DEFAULT_RENDER_CONFIG } from '@tactical/shared';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
+import { BombView } from './BombView';
 import { FirstPersonCamera } from './FirstPersonCamera';
 import { GrenadeEffects } from './GrenadeEffects';
 import { ImpactMarks } from './ImpactMarks';
@@ -80,6 +81,7 @@ export const GameCanvas = memo(function GameCanvas({ runtime, paused }: { runtim
         <TargetsView runtime={runtime} />
         <ImpactMarks runtime={runtime} />
         <GrenadeEffects runtime={runtime} />
+        <BombView runtime={runtime} />
         <FirstPersonCamera runtime={runtime} />
         <Viewmodel runtime={runtime} />
         <StaticShadowMap />
