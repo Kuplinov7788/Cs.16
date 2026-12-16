@@ -343,3 +343,29 @@
   mashinaga ulanadi; raund vaqtini float'da sanash (mashinalar orasida tick farqi); menyuda soatni to'xtatish (multiplayer'da bo'lmaydi).
 - **Himoya:** `match.test.ts` (9), `config.test.ts` (qoidalar validatori), runtime integratsiya testlari (5: muzlatish, g'alaba va
   2-raund — nishonga o'q yana tegadi, vaqt va match oxiri + qaytadan boshlash, granatalar), e2e (8 tekshiruv). Mutatsiyalar 9/9 qizil.
+
+## D-035 — Bomba: sof holat, raund taymerini almashtiradigan fuse, nishonlarga qarshi qo'yish
+- **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (TASK 011, 0.7.0)
+- **Qaror:**
+  - Bomba — qurol katalogidagi buyum (`kind: 'bomb'`, slot 5, Zilzila Z-1, original nom D-009): tanlash, tortish vaqti, HUD va kill
+    feed qurol tizimidan keladi; `stepWeapons` uni faqat ushlab turadi. Qo'yish, tashlash, olish, defuse — raund qoidasi
+    (`game-logic/rules/bomb.ts`, sof, tick bilan): `stepPlant`, `stepDefuse`, `dropBomb` / `canPickUpBomb` / `pickUpBomb`.
+  - Qo'yish: bomba qo'lda, tortib bo'lingan, chap tugma bosib turilgan, oyoq saytda, yerda va raund `live` — `plantSeconds` (3 s)
+    davomida; biri buzilsa progress noldan. Qo'yayotganda o'yinchi joyida turadi (yurish/sakrash bloklanadi, qarash bor). Bomba
+    oyoq ostiga qo'yiladi, qo'ldan chiqadi (oldingi qurol tortiladi).
+  - Fuse raund taymerini almashtiradi (`MatchRulesConfig.bombSeconds`, 40 s): `stepMatch` `planted` fazasi. Unda: defuse —
+    himoyachilar (avval tekshiriladi), himoyachilar yiqilsa — hujumchilar, fuse tugasa — hujumchilar (`detonation`); hujumchilar
+    yiqilishi endi ahamiyatsiz. Oxirgi tick'da tugagan qo'yish hisoblanadi; o'sha tick'da himoya yiqilsa — eliminatsiya g'alabasi.
+  - Portlash: `explosion` (500, 18 m, chiziqli), devor to'smaydi (granatadan farqli — bomba katta, sayt atrofini butunlay qamraydi);
+    zirh `armorPenetration` 0.5 bilan (D-029 qoidasi: zirh hamma narsadan qisman saqlaydi). Natija allaqachon hal bo'lgan.
+  - Bombsite — xaritada o'q bo'yicha tekislangan quti (`MapDefinition.bombsites`), tekshiruv sof `bombsiteAt` (fizika sensori emas:
+    server va testlar fizikasiz hisoblaydi, natija bir xil). Yerdagi belgi uchun pol balandligi nur bilan topiladi.
+  - Tashlash (G, faqat qo'ldagi bomba): ko'rish yo'nalishida `dropSpeed` bilan fizik snaryad; tashlagan o'yinchi `pickupDelaySeconds`
+    (1 s) olib bo'lmaydi, keyin oyog'i `pickupRadius` (1 m) ichida bo'lsa o'zi oladi (qo'lga emas, slotga).
+  - Nishonlarga qarshi: o'yinchi doim hujumchi va bombachi; defuse runtime'ga ulanmagan (himoyachilar — bot'lar, Phase 5); defuse
+    kit — TASK 012 (xarid).
+- **Rad etilgan:** bombani `stepWeapons` ichida qo'yish (sayt — dunyo holati, qurol tizimi uni bilmasligi kerak); sensor collider
+  (fizikasiz sof tekshiruv yetadi); portlashni devor bilan to'sish (bomba sayt atrofini to'liq qamrashi kerak); qo'yishni harakat
+  bilan uzish (janrda qo'yayotgan o'yinchi to'xtaydi — tasodifiy siljish progressni o'chirmaydi).
+- **Himoya:** `bomb.test.ts` (11), `match.test.ts` (+6), qurol testlari (+3), xarita validatori, runtime integratsiya testlari (8),
+  e2e (13 tekshiruv: yurish, tashlash/olish, qo'yish, portlash, 2-raund). Mutatsiyalar 15/15 qizil.

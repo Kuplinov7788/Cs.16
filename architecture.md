@@ -32,7 +32,7 @@ brauzerda (prediction) va serverda (authority) ishlaydi.
 | Modul | Holat | Mas'uliyat | Mas'uliyati EMAS |
 |---|---|---|---|
 | `packages/shared` | ✅ | Tiplar, `Vec3` math, **barcha config** (movement, physics, controls, mouse, render, weapons, combat, targets), Zod schema'lar (settings, kelajakda protokol), map tiplari, `HitZone`, `CharacterCollider` / `HitscanWorld` interfeyslari | Runtime logika, Rapier, React |
-| `packages/game-logic` | ✅ | Deterministik o'yin qoidalari: harakat (`stepMovement`), qarash (`applyLookDelta`), qurollar (`stepWeapons`, `resolveShot`), zarar modeli (`applyDamage`, HP/zirh — D-029), raundlar (`stepMatch` — D-034), xaritalar (data). Kelajakda: iqtisod, bomba, bot qarorlari | Rendering, DOM, Rapier'ga to'g'ridan bog'lanish |
+| `packages/game-logic` | ✅ | Deterministik o'yin qoidalari: harakat (`stepMovement`), qarash (`applyLookDelta`), qurollar (`stepWeapons`, `resolveShot`), zarar modeli (`applyDamage`, HP/zirh — D-029), raundlar (`stepMatch` — D-034), bomba (`rules/bomb.ts` — D-035), xaritalar (data, bombsite'lar). Kelajakda: iqtisod, bot qarorlari | Rendering, DOM, Rapier'ga to'g'ridan bog'lanish |
 | `packages/game-physics` | ✅ | Rapier world, xaritadan collider qurish, `CharacterBody` (KCC), fixed timestep, collision groups, raycast / shape query / projectile / sensor API | O'yin qoidalari, React, three.js |
 | `apps/web` | ✅ | Next.js UI, R3F rendering, `GameRuntime` (modullarni bog'laydi), input, HUD, sozlamalar | Avtoritativ qarorlar (multiplayer'da) |
 | `apps/game-server` | 📋 | Colyseus room'lar, avtoritativ simulyatsiya, input validatsiya, lag compensation, matchmaking, private room | UI |
@@ -114,7 +114,7 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   │   ├── movement/                 # stepMovement, wishDirection, movementState
 │   │   ├── look/                     # applyLookDelta
 │   │   ├── weapons/                  # stepWeapons, resolveShot, aim (spread), random (deterministik hash)
-│   │   ├── rules/                    # stepMatch: raund fazalari, g'alaba, hisob, tomon almashishi (D-034)
+│   │   ├── rules/                    # stepMatch: raund fazalari, g'alaba, hisob, tomon almashishi (D-034); bomb (D-035)
 │   │   └── maps/                     # MapDefinition'lar (training: nishonlar bilan)
 │   └── game-physics/src/
 │       ├── rapier.ts                 # initPhysics (idempotent WASM init)
@@ -152,6 +152,9 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
    Raundlar (D-034, `mode: 'rounds'`): tick boshida muzlatish bo'lsa input `holdStill` / `holdFire` dan o'tadi; tick oxirida
    `stepRound()` → `stepMatch({ alive })` (o'yinchi tomoni 1, nishonlar tomoni — tirik nishonlar soni); `roundStart` →
    `resetRound()` (spawn, qurollar, nishonlar, granatalar); faza o'zgarsa HUD darhol. `RoundPanel` (hisob, taymer, banner).
+   Bomba (D-035): qo'yish mumkin bo'lsa harakat `holdStill`; qurollardan keyin `stepBomb()` (G — tashlash, `stepPlant`, yerdagi
+   bomba fizikasi va olish), so'ng `stepMatch({ alive, bomb })`; `detonation` → `detonateBomb()` (zarar, katta portlash).
+   Render: `BombView` (sayt belgisi — `bombsiteMarkers`, yerdagi bomba — `getBombPose`), HUD: `BombPanel`.
 4. HUD: runtime har ~100 ms snapshot'ni Zustand `hudStore` ga yozadi; hit va kill hodisalari store'ga darhol (kill feed: 5 ta, 5 s).
    Nishon animatsiyasi: `targetDeathAge` / `targetRespawnAge` (interpolatsiyalangan) → `TargetsView` yiqilish burchagi; nishon
    harakatlanayotgan kadrlarda soya xaritasi qayta chiziladi (D-027, D-029).

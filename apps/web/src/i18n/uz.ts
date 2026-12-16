@@ -8,9 +8,9 @@ export const uz = {
       "Nishonlarni avtomat, snayper, to'pponcha, pichoq yoki granata bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
     playRounds: 'Raundlar',
     playRoundsHint:
-      "Siz — Hujumchilar: har raundda 3 ta nishonni vaqt tugaguncha yiqiting. 15 raund, 8 ta g'alaba o'yinni yutadi",
-    version: 'Prototip v0.6 · single-player',
-    notYet: "Multiplayer, bot'lar, bomba va pul tizimi keyingi bosqichlarda qo'shiladi.",
+      "Siz — Hujumchilar: 3 ta nishonni yiqiting yoki bombani A saytiga qo'yib, portlashini kuting. 15 raund, 8 ta g'alaba o'yinni yutadi",
+    version: 'Prototip v0.7 · single-player',
+    notYet: "Multiplayer, bot'lar va pul tizimi keyingi bosqichlarda qo'shiladi.",
   },
   rounds: {
     attack: 'Hujumchilar',

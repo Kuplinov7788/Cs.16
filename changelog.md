@@ -3,7 +3,20 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0.x` — prototip davri).
 
 ## [Unreleased]
-- Phase 3 davomi: TASK 011 (bomba).
+- Phase 3 davomi: TASK 012 (pul iqtisodi, xarid, scoreboard).
+
+## [0.7.0] — 2026-12-16 — TASK 011: bomba (D-035)
+### Added
+- **Bomba** "Raundlar" rejimida: raund boshida u sizda (5). Training Yard'dagi **A saytiga** (yerda sariq chiziq va harf) boring,
+  bombani oling va chap tugmani 3 s bosib turing — qo'yiladi. Keyin 40 s: portlasa — raund sizniki (nishonlar ham yiqiladi).
+- G — bombani tashlash; ustidan yurib qayta olasiz.
+- HUD: "Bomba sizda", saytda — qanday qo'yish, qo'yish chizig'i, tabloda qizil "BOMBA 0:39", "Bomba qo'yildi — A sayti",
+  "bomba portladi". Yerdagi bomba modeli miltillaydi (oxiriga yaqin tezroq), katta portlash.
+- Zararsizlantirish qoidasi (10 s, kit bilan 5 s) tayyor — o'yinda bot'lar bilan keladi.
+- Testlar 257 → 289, e2e 79 → 92.
+### Fixed
+- Menyu (Esc) baland bo'lsa "O'ynash" tugmasi ekrandan yuqoriga chiqib, bosib bo'lmasdi (720p) — endi panel yuqoridan
+  boshlanadi va aylantiriladi (BR-027).
 
 ## [0.6.0] — 2026-12-16 — TASK 010: raundlar (D-034)
 ### Added

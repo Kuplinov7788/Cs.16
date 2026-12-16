@@ -172,9 +172,20 @@
 - [x] 010.5 E2E (muzlatish, sichqoncha bilan uchta boshga o'q, raund g'alabasi, 2-raund, qaytadan boshlash), hujjatlar, 0.6.0 —
       257 test, e2e 79/79 ikkala rejimda
 
-### TASK 011 — Bomba (reja)
-- [ ] Xaritaga bombsite zonalari (sensor), bomba tashish/tushirish/olish, faqat bombsite'da qo'yish, plant vaqti, taymer, portlash;
-      defuse (vaqt, to'xtatilsa qaytadan); raund holatlari `bombPlanted`, g'alaba sabablari — portlash / zararsizlantirish
+### TASK 011 — Bomba
+> ✅ 0.7.0 (2026-12-16). Qaror: D-035. "Raundlar" rejimida o'yinchi bombani A saytiga qo'yadi.
+- [x] 011.1 `shared`: bomba buyumi Zilzila Z-1 (slot 5; qo'yish 3 s, defuse 10 / kit bilan 5 s, portlash 500 / 18 m, olish radiusi
+      va kechikish), `Bombsite` xarita turi, `MatchRulesConfig.bombSeconds` (40 s), "tashlash" tugmasi (G); validatorlar va testlar
+- [x] 011.2 `game-logic`: sof bomba holati (tashish, qo'yish — saytda, yerda, tugma bosib turilsa; tashlash, olish — kechikish bilan;
+      defuse — to'xtatilsa qaytadan, kit), `stepMatch` da `planted` faza, `detonation` / `defuse` sabablari; `removeWeapon` /
+      `giveWeapon`; Training Yard'da A sayti; testlar
+- [x] 011.3 Runtime: o'yinchi (hujumchi) raund boshida bombani oladi; qo'yayotganda joyida turadi; G bilan tashlash, ustidan yurib
+      olish; portlash nishonlarni yiqitadi va raund hujumchilarga; yangi raundda bomba qaytadi; HUD/debug/viewmodel; integratsiya testlari
+- [x] 011.4 Ko'rinish: yerda sayt chizig'i va harf, yerdagi bomba modeli (miltillovchi chiroq), katta portlash (ichidan ham ko'rinadi),
+      tabloda bomba soati, "Bomba qo'yildi", qo'yish chizig'i, sayt maslahati, qo'ldagi qo'yish animatsiyasi; boshqaruv ro'yxati
+- [x] 011.5 E2E (spawn'dan A saytiga yurish, tashlash va olish, qo'yish, portlash, 2-raundda bomba qaytadi), BR-027, hujjatlar,
+      0.7.0 — 289 test, e2e 92/92 ikkala rejimda
+- Defuse runtime'ga ulanmagan: nishonlarga qarshi o'yinchi faqat hujumchi; himoyachilar (bot'lar) — Phase 5, defuse kit — TASK 012.
 
 ### TASK 012 — Pul iqtisodi, xarid, scoreboard (reja)
 - [ ] Boshlang'ich pul, mukofotlar (kill, raund g'alaba/mag'lubiyat, ketma-ket mag'lubiyat, plant), maksimum; buy zone + buy time +
@@ -183,12 +194,11 @@
 ### Phase 3 — funksiyalar ro'yxati
 - [x] Jamoalar: Hujumchilar (`attack`) / Himoyachilar (`defense`) (D-009) — TASK 010
 - [ ] 5v5 slotlar, bot bilan to'ldirish
-- [~] Raund state machine: freeze time → buy time → live → bomb planted → round end — TASK 010: freeze → live → round end → match end;
-      buy time — TASK 012, bomb planted — TASK 011
-- [ ] Bomba: tashish, tushirish, olish, faqat bombsite'da qo'yish (sensor), plant vaqti
-- [ ] Defuse: vaqt, defuse kit bilan tezroq, to'xtatilsa qaytadan
-- [~] G'alaba shartlari (eliminatsiya, portlash, zararsizlantirish, vaqt tugashi) — eliminatsiya va vaqt: TASK 010; portlash va
-      zararsizlantirish: TASK 011
+- [~] Raund state machine: freeze time → buy time → live → bomb planted → round end — freeze → live → planted → round end → match end
+      (TASK 010, 011); buy time — TASK 012
+- [x] Bomba: tashish, tushirish, olish, faqat bombsite'da qo'yish, plant vaqti — TASK 011 (sayt — sof AABB, sensor emas, D-035)
+- [~] Defuse: vaqt, defuse kit bilan tezroq, to'xtatilsa qaytadan — TASK 011: mantiq va testlar; o'yinda — bot'lar bilan (Phase 5)
+- [x] G'alaba shartlari (eliminatsiya, portlash, zararsizlantirish, vaqt tugashi) — TASK 010, 011 (zararsizlantirish — mantiqda)
 - [~] Match formati: 15 raund (D-017 tasdiqlash), tomon almashishi — TASK 010: config (default), mantiq va testlar; nishonlarga qarshi
       tomon almashmaydi (D-034). D-017 tasdig'i ochiq
 - [ ] Pul iqtisodi: boshlang'ich pul, kill mukofoti, raund g'alaba/mag'lubiyat bonusi, ketma-ket mag'lubiyat bonusi, plant bonusi, maksimum

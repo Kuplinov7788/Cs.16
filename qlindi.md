@@ -332,3 +332,31 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
   game-physics 46; `check:node`, build), lint 0, `test:e2e` 79/79, `test:e2e:dev` 79/79 (dev server vaqtincha to'xtatilib, qayta
   ishga tushirildi).
 - Avtomatik tekshirilmagan: raund vaqti va muzlatish uzunligi o'yin hissi bo'yicha (5 s / 1:55) — qo'lda o'ynab ko'rish kerak.
+
+## S-006 (davomi, 3) · 2026-12-16 · TASK 011 — bomba (0.7.0)
+
+### Q-032 — Boshlash asosi
+- Foydalanuvchi: **"menga run qlib ber va ishni davom etir"** — dev server ishlayotgan edi, brauzer ochildi (`open`, 200);
+  keyingi ish — `next-session.md` dagi TASK 011.
+- Texnik tanlovlar o'zimniki (D-035): bomba — katalogdagi buyum (slot 5), sayt — sof AABB, fuse 40 s, qo'yish 3 s, portlash 18 m.
+
+### Q-033 — Natija
+- Commit'lar: `f29fc1c` (shared, game-logic), `2cb96e4` (runtime), `bd199c0` (ko'rinish, e2e), release.
+- **Test topgan xato (meniki):** bomba `armorPenetration: 1` — D-029 testi ("zirh hamma narsadan qisman saqlaydi") qizil → 0.5.
+- **E2E topgan xato — BR-027:** boshqaruv ro'yxatiga 2 qator qo'shilgach Esc paneli 720 px'dan oshdi; `items-center` +
+  `overflow-y-auto` panel boshini (O'ynash tugmasi) yuqoriga, yetib bo'lmaydigan joyga chiqardi ("element is outside of the
+  viewport"). Skrinshot bilan tasdiqlandi → bolaga `m-auto`. Avvaldan bor yashirin xato, mening o'zgarishim ochdi.
+- **Skrinshot topgan xato:** portlash ko'rinmadi — 250 ms da shar radiusi 5 m, o'yinchi ~5 m da, ya'ni shar ichida; material faqat
+  old yuzani chizardi. Bomba uchun alohida ikki tomonlama shar → ekran to'q sariq bo'ladi (skrinshot 18).
+- **O'zim topgan:** "zararsizlantirilgan" yashil chiroq `fuseLeft === null` dan aniqlanardi (raund eliminatsiya bilan tugasa ham
+  yashil yonardi) → pose'da alohida `defused`.
+- **Mutatsiyalar (15/15 qizil):** match — defuse/eliminatsiya tartibi, qo'yilgandan keyin hujumchi o'limi, qo'yish tick'ida
+  eliminatsiya; bomba — qo'yib yuborganda progress qolishi, defuser almashganda davom etishi, tashlagan kechikishsiz olishi;
+  `removeWeapon` oldingi qurolni e'tiborsiz qoldirishi; runtime — qo'yayotganda yurish, bomba qo'lda qolishi, HUD qo'yish
+  boshlanganda yuborilmasligi, yangi raundda bomba berilmasligi, portlash zarar bermasligi, match'ga bomba berilmasligi, olish
+  kechikishsiz, respawn'da bomba yo'qolishi.
+- Skrinshotlar ko'rildi: `02-play-overlay` (tuzalgan menyu), `15-bombsite-ahead`, `16-bomb-planting` (chiziq, harf, pastga
+  tushgan bomba), `17-bomb-planted` (yerdagi model, banner, "BOMBA 0:39"), `18-bomb-exploded` (portlash, 3 kill, "bomba portladi").
+- **Yakuniy:** `npm run verify` ✅ (boundaries 119 fayl, 289 test: web 92, shared 34, game-logic 117, game-physics 46;
+  `check:node`, build), lint 0, `test:e2e` 92/92, `test:e2e:dev` 92/92 (dev server to'xtatilib, qayta ishga tushirildi).
+- Avtomatik tekshirilmagan: qo'yish (3 s) va fuse (40 s) uzunligi o'yin hissi bo'yicha; portlash ranglarining yorqinligi.

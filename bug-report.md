@@ -171,6 +171,14 @@ test (mutatsiya bilan tekshirildi).
   0.3.1 da ham bor (HEAD bilan solishtirildi), BR-003 tuzatishi keltirib chiqarmagan.
 - **Yechim:** xarita qoidasi — pog'ona ≤ 0.4 m, sakrab o'tiladigan to'siq ≥ 0.5 m (`architecture.md` §6); kerak bo'lsa xarita validatori.
 
+#### BR-027 — Esc paneli ekrandan baland bo'lsa "O'ynash" tugmasiga yetib bo'lmaydi · tasdiqlangan · Tuzatildi (0.7.0)
+- **Qayta hosil qilish:** 1280×720, boshqaruv ro'yxatiga 2 qator (5, G) qo'shilgach `/play` — e2e: `locator.click: … element is
+  outside of the viewport`; skrinshot `02-play-overlay`: sarlavha va tugma ekran ustida, panel aylantirilmaydi.
+- **Sabab:** tashqi konteyner `flex items-center justify-center overflow-y-auto` — kontent balandroq bo'lsa ikki tomonga teng
+  toshadi, yuqoriga toshgan qismga scroll yetmaydi. Avvaldan bor edi; panel 720 px'ga zo'rg'a sig'ib turgani uchun ko'rinmagan.
+- **Tuzatildi:** markazlash bolaning `m-auto` cheklari bilan (joy bo'lsa markazda, bo'lmasa yuqoridan va aylantiriladi).
+  Himoya: e2e (720p) tugmani bosadi; skrinshot ko'rildi.
+
 ### Ochiq (TASK 005 qoldig'i)
 | ID | Severity | Nima qoladi |
 |---|---|---|
