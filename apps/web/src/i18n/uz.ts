@@ -6,8 +6,32 @@ export const uz = {
     play: "Mashg'ulot maydoni",
     playHint:
       "Nishonlarni avtomat, snayper, to'pponcha, pichoq yoki granata bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
+    playRounds: 'Raundlar',
+    playRoundsHint:
+      "Siz — Hujumchilar: har raundda 3 ta nishonni vaqt tugaguncha yiqiting. 15 raund, 8 ta g'alaba o'yinni yutadi",
     version: 'Prototip v0.5 · single-player',
-    notYet: "Multiplayer, bot'lar, bomba va raundlar keyingi bosqichlarda qo'shiladi.",
+    notYet: "Multiplayer, bot'lar, bomba va pul tizimi keyingi bosqichlarda qo'shiladi.",
+  },
+  rounds: {
+    attack: 'Hujumchilar',
+    defense: 'Himoyachilar',
+    you: 'Siz',
+    enemy: 'Raqib',
+    round: 'Raund',
+    getReady: 'tayyorlaning',
+    roundWon: 'Raund sizniki',
+    roundLost: 'Raund boy berildi',
+    reasons: {
+      eliminationWon: 'barcha raqiblar yiqildi',
+      eliminationLost: 'jamoangiz yiqildi',
+      time: 'vaqt tugadi',
+    },
+    matchWin: "G'alaba!",
+    matchLoss: "Mag'lubiyat",
+    matchDraw: 'Durang',
+    matchEndHint: "Esc — menyu, u yerda «Qaytadan boshlash»",
+    restart: 'Qaytadan boshlash',
+    restartHint: "Hisob 0 : 0, birinchi raunddan",
   },
   controls: {
     title: 'Boshqaruv',

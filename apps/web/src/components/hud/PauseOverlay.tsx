@@ -17,10 +17,12 @@ interface PauseOverlayProps {
   readonly lockFailed: boolean;
   readonly started: boolean;
   readonly onPlay: () => void;
+  /** Rounds mode: start the match again (null in free practice). */
+  readonly onRestart: (() => void) | null;
   readonly fullscreenTarget: RefObject<HTMLDivElement | null>;
 }
 
-export function PauseOverlay({ status, error, lockFailed, started, onPlay, fullscreenTarget }: PauseOverlayProps) {
+export function PauseOverlay({ status, error, lockFailed, started, onPlay, onRestart, fullscreenTarget }: PauseOverlayProps) {
   const sensitivity = useSettingsStore((s) => s.mouseSensitivity);
   const invertY = useSettingsStore((s) => s.invertY);
   const setSensitivity = useSettingsStore((s) => s.setMouseSensitivity);
@@ -64,6 +66,17 @@ export function PauseOverlay({ status, error, lockFailed, started, onPlay, fulls
             className="mt-4 w-full rounded-sm border border-hud/60 bg-hud/10 px-4 py-3 text-lg uppercase tracking-widest text-hud transition-colors hover:bg-hud/20"
           >
             {started ? uz.overlay.resume : uz.overlay.play}
+          </button>
+        )}
+        {status === 'ready' && started && onRestart && (
+          <button
+            type="button"
+            onClick={onRestart}
+            data-testid="restart-button"
+            className="mt-2 w-full rounded-sm border border-stone-600 px-4 py-2 text-sm uppercase tracking-widest text-stone-200 transition-colors hover:bg-stone-800"
+          >
+            {uz.rounds.restart}
+            <span className="block text-[10px] normal-case tracking-normal text-stone-500">{uz.rounds.restartHint}</span>
           </button>
         )}
         {lockFailed && (

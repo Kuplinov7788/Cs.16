@@ -6,6 +6,7 @@ import {
   DEFAULT_RENDER_CONFIG,
   DEFAULT_TARGET_CONFIG,
   GRENADE_OCCLUSION_LIFT_METERS,
+  TARGET_ROUNDS_RULES,
   GRENADE_RELEASE_AHEAD_METERS,
   WEAPONS,
   cloneVec3,
@@ -25,8 +26,10 @@ import {
   type GrenadeSmokeConfig,
   type HitZone,
   type MapDefinition,
+  type MatchRulesConfig,
   type MouseConfig,
   type MovementConfig,
+  type MovementInput,
   type PhysicsConfig,
   type PlayerMovementState,
   type SpawnPoint,
@@ -36,12 +39,14 @@ import {
   type Vec3,
   type WeaponDefinition,
   type WeaponId,
+  type WeaponInput,
 } from '@tactical/shared';
 import {
   activeWeaponId,
   applyDamage,
   applyLookDelta,
   createHealthState,
+  createMatchState,
   createMovementState,
   createWeaponsState,
   explosionDamageAt,
@@ -55,13 +60,16 @@ import {
   resolveStrike,
   scopeFovDeg,
   smokeRadiusAt,
+  stepMatch,
   stepMovement,
   stepWeapons,
+  teamOfSquad,
   viewDirection,
   weaponSpeedScale,
   type HealthState,
   type LookAngles,
   type MapId,
+  type MatchState,
   type MovementContext,
   type GrenadeThrow,
   type WeaponContext,
@@ -81,10 +89,12 @@ import {
   type DebugConfig,
   type DebugSnapshot,
   type DetonationEvent,
+  type GameMode,
   type HudSnapshot,
   type ImpactMark,
   type InputSource,
   type KillEvent,
+  type RoundHud,
   type TargetHitEvent,
   type ViewmodelState,
 } from './types';
@@ -111,9 +121,27 @@ export interface GameRuntimeOptions {
   readonly onKill?: (event: KillEvent) => void;
   readonly combat?: CombatConfig;
   readonly targetConfig?: TargetConfig;
-  /** Training: a thrown grenade comes back once it has gone off (default true). */
+  /** A thrown grenade comes back once it has gone off (default: in free practice only). */
   readonly refillGrenades?: boolean;
+  /** Free practice (default) or rounds against the targets (D-034). */
+  readonly mode?: GameMode;
+  /** Rounds mode: match rules (default `TARGET_ROUNDS_RULES`). */
+  readonly rules?: MatchRulesConfig;
 }
+
+/** The player is squad 0 of the match; in single player the targets are squad 1. */
+const PLAYER_SQUAD = 0;
+const ENEMY_SQUAD = 1;
+
+/** Freeze time: the player can look around, turn and crouch, but not walk, jump or attack. */
+const holdStill = (input: MovementInput): MovementInput => ({ ...input, forward: 0, right: 0, jump: false, jumpPressed: false });
+const holdFire = (input: WeaponInput): WeaponInput => ({
+  ...input,
+  attack: false,
+  attackPressed: false,
+  attack2: false,
+  attack2Pressed: false,
+});
 
 const DEFAULT_SPREAD_SEED = 1;
 
@@ -123,6 +151,8 @@ interface TargetRuntime {
   readonly hitboxes: readonly HitboxHandle[];
   /** World centre of the chest hitbox: where explosions aim (D-033). */
   readonly chest: Vec3;
+  /** World centre of the head hitbox (debug hook: e2e aims at it). */
+  readonly head: Vec3;
   health: HealthState;
   hits: number;
   lastHitTick: number | null;
@@ -195,6 +225,9 @@ export class GameRuntime {
   private readonly combat: CombatConfig;
   private readonly targetConfig: TargetConfig;
   private readonly targets = new Map<string, TargetRuntime>();
+  private readonly rules: MatchRulesConfig;
+  /** Rounds mode only (null in free practice). */
+  private match: MatchState | null = null;
   private readonly impactMarks: ImpactMark[] = [];
   private impactCount = 0;
   private shotsFired = 0;
@@ -247,6 +280,23 @@ export class GameRuntime {
       seed: options.seed ?? DEFAULT_SPREAD_SEED,
     };
     this.weapons = createWeaponsState(this.loadout, this.weaponCtx.weapons);
+    this.rules = options.rules ?? TARGET_ROUNDS_RULES;
+    if (this.mode === 'rounds') {
+      if (this.targets.size === 0) throw new Error(`Map "${this.map.id}" has no targets to play rounds against`);
+      this.match = createMatchState(this.rules, physics.fixedDelta);
+    }
+  }
+
+  get mode(): GameMode {
+    return this.options.mode ?? 'training';
+  }
+
+  /** Rounds mode: starts the match again from round 1 (score 0 : 0), everyone back on their spawns. */
+  restartMatch(): void {
+    if (this.disposed || !this.match) return;
+    this.match = createMatchState(this.rules, this.physics.fixedDelta);
+    this.resetRound();
+    this.options.onHudUpdate?.(this.getHudSnapshot());
   }
 
   /** Call once per rendered frame with the frame time in seconds. */
@@ -268,8 +318,12 @@ export class GameRuntime {
   /** Advances exactly one fixed simulation tick. Public for deterministic tests. */
   tick(dt: number = this.physics.fixedDelta): void {
     if (this.disposed) return;
-    const input = this.options.input.sampleMovement(this.look.yaw);
-    const weaponInput = this.options.input.sampleWeapon();
+    // Sampled every tick even when frozen, so presses made during the freeze time do not fire later.
+    const frozen = this.match?.phase === 'freeze';
+    const sampledMove = this.options.input.sampleMovement(this.look.yaw);
+    const sampledWeapon = this.options.input.sampleWeapon();
+    const input = frozen ? holdStill(sampledMove) : sampledMove;
+    const weaponInput = frozen ? holdFire(sampledWeapon) : sampledWeapon;
     this.previousPosition = this.state.position;
     this.previousCrouch = this.state.crouchAmount;
     const speedScale = weaponSpeedScale(this.weapons, this.weaponCtx.weapons);
@@ -314,7 +368,9 @@ export class GameRuntime {
       const { hit, damage } = resolveStrike(strike, this.physics, query); // a knife leaves no bullet hole
       if (hit) this.damageTarget(hit, damage, strike.armorPenetration, strike.weaponId);
     }
-    if (zoomChanged) this.options.onHudUpdate?.(this.getHudSnapshot()); // scope overlay without the 10 Hz delay
+    const roundChanged = this.stepRound(dt);
+    // Scope overlay and round banners without the 10 Hz delay.
+    if (zoomChanged || roundChanged) this.options.onHudUpdate?.(this.getHudSnapshot());
 
     this.tickCount++;
     if (this.state.position.y < this.map.killY) this.respawn();
@@ -323,6 +379,11 @@ export class GameRuntime {
   /** Puts the player back on the spawn point (also the safety net below `killY`). */
   respawn(): void {
     if (this.disposed) return;
+    this.placeAtSpawn();
+    this.respawnCount++;
+  }
+
+  private placeAtSpawn(): void {
     this.character.teleport(this.spawn.position);
     this.character.setStance('standing');
     this.state = createMovementState(this.spawn.position);
@@ -333,7 +394,36 @@ export class GameRuntime {
     this.lastAttackTick = null;
     this.blindStartTick = null;
     this.stepper.reset();
-    this.respawnCount++;
+  }
+
+  /**
+   * Rounds mode: advances the match one tick (the player's side always has one living player: the player has no
+   * health until bots can hurt it, Phase 5). Returns true when the phase or the round changed.
+   */
+  private stepRound(dt: number): boolean {
+    const match = this.match;
+    if (!match) return false;
+    let targetsAlive = 0;
+    for (const t of this.targets.values()) if (isAlive(t.health)) targetsAlive++;
+    const playerTeam = teamOfSquad(PLAYER_SQUAD, match);
+    const alive = playerTeam === 'attack' ? { attack: 1, defense: targetsAlive } : { attack: targetsAlive, defense: 1 };
+    const { state, events } = stepMatch(match, { alive }, this.rules, dt);
+    this.match = state;
+    if (events.some((e) => e.type === 'roundStart')) this.resetRound();
+    return state.phase !== match.phase || state.round !== match.round;
+  }
+
+  /** A new round: the player back on the spawn with fresh weapons, every target up, no grenades or smoke left. */
+  private resetRound(): void {
+    this.placeAtSpawn();
+    for (const target of this.targets.values()) {
+      target.health = createHealthState(this.combat, target.spawn.armor ?? 0, target.spawn.helmet ?? false);
+      target.diedTick = null;
+      for (const hitbox of target.hitboxes) hitbox.setEnabled(true);
+    }
+    for (const g of this.thrown) g.handle.dispose();
+    this.thrown.length = 0;
+    this.smokes.length = 0;
   }
 
   /**
@@ -445,7 +535,7 @@ export class GameRuntime {
    */
   targetRespawnIn(targetId: string): number | null {
     const tick = this.targets.get(targetId)?.diedTick ?? null;
-    if (tick === null) return null;
+    if (tick === null || this.match) return null; // in rounds the dead stay down until the next round
     return Math.max(0, tick + this.targetRespawnTicks - this.tickCount - this.alpha) * this.physics.fixedDelta;
   }
 
@@ -458,6 +548,27 @@ export class GameRuntime {
       fps: this.fps,
       ...this.weaponHud(),
       ...this.lastHitHud(),
+      round: this.roundHud(),
+    };
+  }
+
+  private roundHud(): RoundHud | null {
+    const m = this.match;
+    if (!m) return null;
+    const playerTeam = teamOfSquad(PLAYER_SQUAD, m);
+    const last = m.lastResult;
+    return {
+      phase: m.phase,
+      round: m.round,
+      maxRounds: this.rules.maxRounds,
+      secondsLeft: Math.max(0, Math.ceil(m.ticksLeft * this.physics.fixedDelta - 1e-9)), // never -0
+      playerTeam,
+      playerScore: m.score[PLAYER_SQUAD],
+      enemyScore: m.score[ENEMY_SQUAD],
+      lastWinner: last?.winner ?? null,
+      lastReason: last?.reason ?? null,
+      lastRoundWon: last ? last.winnerSquad === PLAYER_SQUAD : null,
+      matchResult: m.phase !== 'matchEnd' ? null : m.winner === null ? 'draw' : m.winner === PLAYER_SQUAD ? 'win' : 'loss',
     };
   }
 
@@ -510,8 +621,12 @@ export class GameRuntime {
       standingEyeHeight: physics.standingEyeHeight,
       crouchingEyeHeight: physics.crouchingEyeHeight,
       pitchLimitDeg: this.mouse.pitchLimitDeg,
+      lookRadiansPerPixel: this.mouse.baseRadiansPerPixel * this.settings.mouseSensitivity,
       targetRespawnSeconds: this.targetConfig.respawnSeconds,
       baseFovDeg: DEFAULT_RENDER_CONFIG.baseFovDeg,
+      mode: this.mode,
+      rules: this.match ? this.rules : null,
+      targetHeads: Object.fromEntries([...this.targets].map(([id, t]) => [id, cloneVec3(t.head)])),
     };
   }
 
@@ -549,6 +664,19 @@ export class GameRuntime {
       detonations: { ...this.detonationsByEffect },
       smokes: this.smokes.length,
       flashAmount: this.getFlashAmount(),
+      match: this.match
+        ? {
+            phase: this.match.phase,
+            round: this.match.round,
+            ticksLeft: this.match.ticksLeft,
+            secondsLeft: this.match.ticksLeft * this.physics.fixedDelta,
+            score: [this.match.score[0], this.match.score[1]],
+            swapped: this.match.swapped,
+            playerTeam: teamOfSquad(PLAYER_SQUAD, this.match),
+            lastResult: this.match.lastResult,
+            winner: this.match.winner,
+          }
+        : null,
     };
   }
 
@@ -584,9 +712,11 @@ export class GameRuntime {
         const r = rotateVec3ByQuat(local, rotation);
         return { x: spawn.position.x + r.x, y: spawn.position.y + r.y, z: spawn.position.z + r.z };
       };
-      const chestBox = this.targetConfig.hitboxes
-        .filter((b) => b.zone === 'chest')
-        .reduce((a, b) => (b.halfExtents.x * b.halfExtents.y * b.halfExtents.z > a.halfExtents.x * a.halfExtents.y * a.halfExtents.z ? b : a));
+      // A zone may be several boxes (the head is neck + head): its main box is the largest one.
+      const mainBox = (zone: HitZone) =>
+        this.targetConfig.hitboxes
+          .filter((b) => b.zone === zone)
+          .reduce((a, b) => (b.halfExtents.x * b.halfExtents.y * b.halfExtents.z > a.halfExtents.x * a.halfExtents.y * a.halfExtents.z ? b : a));
       const hitboxes = this.targetConfig.hitboxes.map((zoneBox) =>
         this.physics.createHitbox({
           targetId: spawn.id,
@@ -604,7 +734,8 @@ export class GameRuntime {
       this.targets.set(spawn.id, {
         spawn,
         hitboxes,
-        chest: toWorld(chestBox.center),
+        chest: toWorld(mainBox('chest').center),
+        head: toWorld(mainBox('head').center),
         health: createHealthState(this.combat, spawn.armor ?? 0, spawn.helmet ?? false),
         hits: 0,
         lastHitTick: null,
@@ -621,6 +752,7 @@ export class GameRuntime {
 
   /** Stands killed targets up again after `respawnSeconds` with full health and their armor. */
   private respawnTargets(): void {
+    if (this.match) return; // rounds: everyone stands up at the start of the next round (resetRound)
     const delayTicks = this.targetRespawnTicks;
     for (const target of this.targets.values()) {
       if (target.diedTick === null || this.tickCount - target.diedTick < delayTicks) continue;
@@ -662,7 +794,7 @@ export class GameRuntime {
       g.handle.dispose();
       this.thrown.splice(i, 1);
       if (!lost) this.detonate(g);
-      if (this.options.refillGrenades ?? true) this.weapons = refillGrenade(this.weapons, g.weaponId, this.weaponCtx.weapons);
+      if (this.options.refillGrenades ?? this.mode === 'training') this.weapons = refillGrenade(this.weapons, g.weaponId, this.weaponCtx.weapons);
     }
     for (let i = this.smokes.length - 1; i >= 0; i--) {
       const cloud = this.smokes[i]!;

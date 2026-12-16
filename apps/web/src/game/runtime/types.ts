@@ -1,9 +1,12 @@
+import type { MatchPhase, RoundEndReason, RoundResult } from '@tactical/game-logic';
 import type {
   HitZone,
+  MatchRulesConfig,
   MovementInput,
   Stance,
   SurfaceMaterial,
   GrenadeEffect,
+  Team,
   Vec3,
   WeaponDefinition,
   WeaponId,
@@ -12,6 +15,28 @@ import type {
 } from '@tactical/shared';
 
 export type WeaponCategory = WeaponDefinition['category'];
+
+/** Free practice (targets stand up again) or rounds against the targets (D-034). */
+export type GameMode = 'training' | 'rounds';
+export const GAME_MODES: readonly GameMode[] = ['training', 'rounds'];
+
+/** Round panel of the HUD, from the player's point of view (rounds mode only). */
+export interface RoundHud {
+  readonly phase: MatchPhase;
+  readonly round: number;
+  readonly maxRounds: number;
+  /** Whole seconds left in the phase, rounded up (changes once a second: few React renders). */
+  readonly secondsLeft: number;
+  readonly playerTeam: Team;
+  readonly playerScore: number;
+  readonly enemyScore: number;
+  /** The last finished round: who won it, why, and whether that was the player's side. Null before the first. */
+  readonly lastWinner: Team | null;
+  readonly lastReason: RoundEndReason | null;
+  readonly lastRoundWon: boolean | null;
+  /** Once the match is over. */
+  readonly matchResult: 'win' | 'loss' | 'draw' | null;
+}
 
 /** A grenade going off, kept for the explosion effect (ring buffer, see `GameRuntime.getDetonations`). */
 export interface DetonationEvent {
@@ -146,6 +171,8 @@ export interface HudSnapshot {
   readonly lastTargetId: string | null;
   readonly lastTargetHealth: number | null;
   readonly lastTargetArmor: number | null;
+  /** Round panel, or null in free practice. */
+  readonly round: RoundHud | null;
 }
 
 /** Weapon values the e2e test needs (read from the running game, never copied: BR-024). */
@@ -179,8 +206,15 @@ export interface DebugConfig {
   readonly standingEyeHeight: number;
   readonly crouchingEyeHeight: number;
   readonly pitchLimitDeg: number;
+  /** View turn per mouse pixel with the current sensitivity, radians (unscoped). */
+  readonly lookRadiansPerPixel: number;
   readonly targetRespawnSeconds: number;
   readonly baseFovDeg: number;
+  readonly mode: GameMode;
+  /** Match rules in rounds mode, null in free practice. */
+  readonly rules: MatchRulesConfig | null;
+  /** World centre of each target's head hitbox (e2e aims at it). */
+  readonly targetHeads: Readonly<Record<string, Vec3>>;
 }
 
 /** Read-only state exposed to the `?debug=1` hook and e2e tests. */
@@ -219,6 +253,18 @@ export interface DebugSnapshot {
   readonly smokes: number;
   /** Flash blindness now, 0 … 1 (white screen opacity). */
   readonly flashAmount: number;
+  /** Rounds mode: the match as the rules see it (score by squad, the player is squad 0); null in free practice. */
+  readonly match: {
+    readonly phase: MatchPhase;
+    readonly round: number;
+    readonly ticksLeft: number;
+    readonly secondsLeft: number;
+    readonly score: readonly [number, number];
+    readonly swapped: boolean;
+    readonly playerTeam: Team;
+    readonly lastResult: RoundResult | null;
+    readonly winner: 0 | 1 | null;
+  } | null;
   readonly recoilPitch: number;
   readonly shotsFired: number;
   /** Hits per target id. */

@@ -28,6 +28,16 @@ export function MainMenu() {
         </motion.div>
         <p className="mt-2 text-center text-sm text-stone-400">{uz.menu.playHint}</p>
 
+        <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} className="mt-6">
+          <Link
+            href="/play?mode=rounds"
+            className="block rounded-sm border border-hud/60 bg-hud/10 px-5 py-4 text-center font-mono text-lg uppercase tracking-widest text-hud transition-colors hover:bg-hud/20"
+          >
+            {uz.menu.playRounds}
+          </Link>
+        </motion.div>
+        <p className="mt-2 text-center text-sm text-stone-400">{uz.menu.playRoundsHint}</p>
+
         <div className="mt-8 border-t border-stone-800 pt-6">
           <h2 className="mb-3 font-mono text-xs uppercase tracking-widest text-stone-500">{uz.controls.title}</h2>
           <ControlsList />

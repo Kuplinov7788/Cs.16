@@ -8,6 +8,7 @@ import {
   DEFAULT_RENDER_CONFIG,
   DEFAULT_USER_SETTINGS,
   EMPTY_MOVEMENT_INPUT,
+  TARGET_ROUNDS_RULES,
   EMPTY_WEAPON_INPUT,
   WEAPONS,
   degToRad,
@@ -777,5 +778,124 @@ describe('GameRuntime: grenades (TASK 009, real Rapier physics)', () => {
     const s = run((HE.detonation.kind === 'timer' ? HE.detonation.seconds : 0) + 0.2);
     expect(s.grenades.guldurak_he).toBe(0);
     expect(s.weapon?.id).toBe('chaqin_fb'); // the next type was drawn
+  });
+});
+
+describe('GameRuntime: rounds against the targets (TASK 010, D-034)', () => {
+  const rules = (r: Partial<typeof TARGET_ROUNDS_RULES>) => ({ ...TARGET_ROUNDS_RULES, ...r });
+  /** Past the cover wall, in front of the targets: every head in clear view. */
+  const RANGE = { x: 0, y: 0, z: -8 };
+  /** Shoots every target in the head (one aimed shot at a time, recoil settled) until all are down. */
+  const killAll = (rt: GameRuntime, input: ScriptedInput, run: (s: number) => ReturnType<GameRuntime['getDebugSnapshot']>) => {
+    for (const [id, head] of Object.entries(rt.getDebugConfig().targetHeads)) {
+      for (let i = 0; i < 4 && rt.getDebugSnapshot().targets[id]?.alive; i++) {
+        aimAt(rt, input, head);
+        input.tap({ attackPressed: true });
+        run(0.6);
+      }
+    }
+    return rt.getDebugSnapshot();
+  };
+
+  it('free practice has no match: no round panel, targets stand up again', async () => {
+    let hud: HudSnapshot | null = null;
+    const { rt } = await setup((h) => (hud = h));
+    rt.update(0.2);
+    expect(rt.mode).toBe('training');
+    expect(rt.getDebugSnapshot().match).toBeNull();
+    expect(rt.getDebugConfig()).toMatchObject({ mode: 'training', rules: null });
+    expect(hud!.round).toBeNull();
+  });
+
+  it('the freeze time holds the player still and holds fire (looking still works), then the round goes live', async () => {
+    const huds: HudSnapshot[] = [];
+    const r = rules({ freezeSeconds: 1 });
+    const { rt, input, run } = await setup((h) => huds.push(h), { mode: 'rounds', rules: r });
+    expect(rt.getDebugSnapshot().match).toMatchObject({ phase: 'freeze', round: 1, score: [0, 0], playerTeam: 'attack' });
+    const start = rt.getDebugSnapshot();
+    input.hold = { forward: 1 };
+    input.pressJump();
+    input.tap({ attackPressed: true });
+    aimAt(rt, input, { x: 5, y: 1.6, z: 0 });
+    let s = run(0.4);
+    expect(horizontalLength({ x: s.position.x - start.position.x, y: 0, z: s.position.z - start.position.z })).toBeLessThan(0.01);
+    expect(s.position.y).toBeLessThan(0.02);
+    expect(s.shotsFired).toBe(0);
+    expect(s.yaw).not.toBeCloseTo(start.yaw, 2);
+    expect(huds.at(-1)?.round ?? null).toBeNull(); // the 10 Hz HUD only runs through update(); phase changes push at once
+    s = run(r.freezeSeconds - 0.3 + TICK);
+    expect(s.match).toMatchObject({ phase: 'live', round: 1 });
+    expect(huds.at(-1)?.round).toMatchObject({ phase: 'live', secondsLeft: r.roundSeconds, playerScore: 0, enemyScore: 0 });
+    const moved = run(0.5);
+    expect(moved.position.z).toBeLessThan(start.position.z - 1); // walking again
+  });
+
+  it('downing every target wins the round; the dead stay down; the next round puts everyone back', async () => {
+    const huds: HudSnapshot[] = [];
+    const r = rules({ freezeSeconds: 0.2, roundSeconds: 60, roundEndSeconds: 4 });
+    const { rt, input, run } = await setup((h) => huds.push(h), { mode: 'rounds', rules: r });
+    run(r.freezeSeconds);
+    rt.teleport(RANGE);
+    run(0.3);
+    let s = killAll(rt, input, run);
+    expect(Object.values(s.targets).every((t) => !t.alive)).toBe(true);
+    expect(s.match).toMatchObject({ phase: 'roundEnd', score: [1, 0], lastResult: { round: 1, winner: 'attack', winnerSquad: 0, reason: 'elimination' } });
+    expect(huds.at(-1)?.round).toMatchObject({ phase: 'roundEnd', playerScore: 1, lastRoundWon: true, lastWinner: 'attack', lastReason: 'elimination' });
+    // Longer than the practice respawn time: still down, no stand-up scheduled.
+    const respawn = rt.getDebugConfig().targetRespawnSeconds;
+    const roundEndLeft = s.match!.secondsLeft;
+    expect(roundEndLeft).toBeGreaterThan(respawn + 0.1);
+    s = run(respawn + 0.1);
+    expect(s.match?.phase).toBe('roundEnd');
+    expect(Object.values(s.targets).every((t) => !t.alive)).toBe(true);
+    expect(rt.targetRespawnIn('target-mid')).toBeNull();
+    // Round 2: freeze, player on the spawn with a full magazine, every target up with full health and its armor.
+    s = run(roundEndLeft - respawn - 0.1 + TICK);
+    expect(s.match).toMatchObject({ phase: 'freeze', round: 2, score: [1, 0] });
+    expect(s.position.z).toBeCloseTo(L.spawn.z, 1);
+    expect(s.weapon).toMatchObject({ id: 'lochin_ar7', magazine: 30, reserve: 90 });
+    expect(s.targets['target-mid']).toEqual({ health: 100, armor: 100, alive: true });
+    expect(Object.values(s.targets).every((t) => t.alive)).toBe(true);
+    expect(huds.at(-1)?.round).toMatchObject({ phase: 'freeze', round: 2 });
+    expect(rt.targetDeathAge('target-mid')).toBeNull(); // drawn standing, not lying
+    // …and really back: their hitboxes take bullets again (the spawn looks straight at the middle target).
+    run(s.match!.secondsLeft + 0.3);
+    const hitsBefore = rt.getDebugSnapshot().targetHits['target-mid'] ?? 0;
+    input.tap({ attackPressed: true });
+    expect(run(TICK).targetHits['target-mid']).toBe(hitsBefore + 1);
+  });
+
+  it('when the time runs out the targets take the round; two of three lose the match; restart starts again', async () => {
+    const huds: HudSnapshot[] = [];
+    const r = rules({ freezeSeconds: 0.2, roundSeconds: 0.5, roundEndSeconds: 0.2, maxRounds: 3, halftimeAfterRound: 1 });
+    const { rt, run } = await setup((h) => huds.push(h), { mode: 'rounds', rules: r });
+    let s = run(r.freezeSeconds + r.roundSeconds - 0.3 + TICK); // setup already ran 0.3 s of freeze
+    expect(s.match).toMatchObject({ phase: 'roundEnd', score: [0, 1], lastResult: { winner: 'defense', reason: 'time' } });
+    expect(huds.at(-1)?.round).toMatchObject({ lastRoundWon: false, lastReason: 'time', enemyScore: 1 });
+    s = run(r.roundEndSeconds + r.freezeSeconds + r.roundSeconds + r.roundEndSeconds);
+    expect(s.match).toMatchObject({ phase: 'matchEnd', round: 2, score: [0, 2], winner: 1, playerTeam: 'attack' });
+    expect(huds.at(-1)?.round).toMatchObject({ phase: 'matchEnd', matchResult: 'loss', secondsLeft: 0 });
+    s = run(5);
+    expect(s.match?.phase).toBe('matchEnd'); // nothing more happens
+    rt.restartMatch();
+    s = rt.getDebugSnapshot();
+    expect(s.match).toMatchObject({ phase: 'freeze', round: 1, score: [0, 0], winner: null, lastResult: null });
+    expect(huds.at(-1)?.round).toMatchObject({ phase: 'freeze', round: 1, playerScore: 0, enemyScore: 0, matchResult: null });
+  });
+
+  it('grenades are not given back during a round; the next round brings a full set', async () => {
+    const r = rules({ freezeSeconds: 0.2, roundSeconds: 4, roundEndSeconds: 0.2 });
+    const { input, run } = await setup(undefined, { mode: 'rounds', rules: r });
+    run(r.freezeSeconds);
+    input.tap({ selectSlot: 4 });
+    run(WEAPONS.guldurak_he.deploySeconds + 0.1);
+    input.tap({ attack2Pressed: true });
+    let s = run((WEAPONS.guldurak_he.detonation.kind === 'timer' ? WEAPONS.guldurak_he.detonation.seconds : 0) + 0.1);
+    expect(s.detonations.explosive).toBe(1);
+    expect(s.grenades.guldurak_he).toBe(0);
+    s = run(r.roundSeconds + r.roundEndSeconds);
+    expect(s.match?.round).toBe(2);
+    expect(s.grenades.guldurak_he).toBe(1);
+    expect(s.grenadesInFlight).toBe(0);
   });
 });

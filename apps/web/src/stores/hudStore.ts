@@ -15,6 +15,7 @@ export const INITIAL_HUD: HudSnapshot = {
   reloading: false,
   usesAmmo: false,
   grenadeCount: null,
+  round: null,
   scoped: false,
   lastHitDamage: null,
   lastHitDistance: null,

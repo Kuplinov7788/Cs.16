@@ -592,6 +592,100 @@ const run = async () => {
     check('tampered settings fall back to defaults', sanitized === '1.00', String(sanitized));
     await page.screenshot({ path: join(artifactsDir, '04-menu-overlay.png') });
 
+    // ---- Rounds against the targets (TASK 010, D-034) -------------------------------------------
+    await page.goto(`${BASE}/play?mode=rounds&debug=1`);
+    await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });
+    await page.waitForFunction(() => Boolean(window.__TACTICAL_DEBUG__), null, { timeout: 10_000 });
+    const roundsCfg = await page.evaluate(() => window.__TACTICAL_DEBUG__.config());
+    const rules = roundsCfg.rules;
+    check('/play?mode=rounds runs the rounds mode', roundsCfg.mode === 'rounds' && rules !== null, JSON.stringify(rules));
+    if (!rules) throw new Error('Rounds mode did not start.');
+    check('no restart button before the game has started', (await page.getByTestId('restart-button').count()) === 0);
+    // A player reads the menu first: longer than the freeze time. The match must not have started without them.
+    await sleep(rules.freezeSeconds * 1000 + 500);
+    await page.getByTestId('play-button').click();
+    await page.waitForFunction(() => window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 5_000 }).catch(() => {});
+    const matchOf = () => page.evaluate(() => window.__TACTICAL_DEBUG__.snapshot().match);
+    let m = await matchOf();
+    check(
+      'entering the game starts round 1 with the freeze time',
+      m?.phase === 'freeze' && m.round === 1 && m.secondsLeft > rules.freezeSeconds - 1.5,
+      `${m?.phase} ${fmt(m?.secondsLeft)}`,
+    );
+    check('round panel and "get ready" banner shown', await becomesVisible(page.getByTestId('round-panel')) && (await becomesVisible(page.getByTestId('round-banner'))));
+    const bannerText = await text('round-banner-title');
+    check('banner names the round', String(bannerText).includes('Raund 1'), String(bannerText));
+    await page.screenshot({ path: join(artifactsDir, '13-round-freeze.png') });
+    const frozenAt = await snap();
+    await page.keyboard.down('KeyW');
+    await page.mouse.down();
+    await page.mouse.up();
+    await sleep(400);
+    await page.keyboard.up('KeyW');
+    s = await snap();
+    const drift = Math.hypot(s.position.x - frozenAt.position.x, s.position.z - frozenAt.position.z);
+    check('freeze time: W does not move, a click does not shoot', drift < 0.01 && s.shotsFired === frozenAt.shotsFired, `drift ${fmt(drift)} m, shots ${s.shotsFired}`);
+    const live = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'live', undefined, rules.freezeSeconds * 1000 + 2_000);
+    const clockText = await text('round-clock');
+    check('the round goes live with the round clock', live && /^\d:\d\d$/.test(String(clockText)), String(clockText));
+
+    // Aim with the mouse like a player (closed loop on the debug view angles) and shoot every head.
+    let mouseX = 640;
+    let mouseY = 360;
+    const aimAtPoint = async (p) => {
+      for (let i = 0; i < 3; i++) {
+        const v = await snap();
+        const eye = { x: v.position.x, y: v.position.y + v.eyeHeight, z: v.position.z };
+        const yaw = Math.atan2(-(p.x - eye.x), -(p.z - eye.z));
+        const pitch = Math.atan2(p.y - eye.y, Math.hypot(p.x - eye.x, p.z - eye.z));
+        const k = roundsCfg.lookRadiansPerPixel;
+        const dx = Math.round(-(yaw - v.yaw) / k);
+        const dy = Math.round(-(pitch - v.pitch) / k);
+        if (dx === 0 && dy === 0) return;
+        mouseX += dx;
+        mouseY += dy;
+        await page.mouse.move(mouseX, mouseY, { steps: 4 });
+        await sleep(120);
+      }
+    };
+    for (const [id, head] of Object.entries(roundsCfg.targetHeads)) {
+      for (let shot = 0; shot < 4 && (await snap()).targets[id]?.alive; shot++) {
+        await aimAtPoint(head);
+        await page.mouse.down();
+        await page.mouse.up();
+        await sleep(600);
+      }
+    }
+    const roundWon = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'roundEnd');
+    m = await matchOf();
+    const wonTitle = await text('round-banner-title');
+    check(
+      'downing all three targets wins the round (score 1 : 0)',
+      roundWon && m?.score[0] === 1 && m.lastResult?.reason === 'elimination' && String(wonTitle).includes('sizniki') && (await text('round-score')) === '1 : 0',
+      `${JSON.stringify(m?.lastResult)} · ${wonTitle}`,
+    );
+    await page.screenshot({ path: join(artifactsDir, '14-round-won.png') });
+    const nextRound = await waitSnap(
+      () => window.__TACTICAL_DEBUG__.snapshot().match?.round === 2,
+      undefined,
+      rules.roundEndSeconds * 1000 + 2_000,
+    );
+    s = await snap();
+    check(
+      'round 2: back on the spawn, every target up again',
+      nextRound && s.match.phase === 'freeze' && Object.values(s.targets).every((t) => t.alive) && Math.abs(s.position.z - frozenAt.position.z) < 0.05,
+      `z ${fmt(s.position.z)}`,
+    );
+    await page.keyboard.press('Escape');
+    await becomesVisible(page.getByTestId('restart-button'));
+    await page.getByTestId('restart-button').click();
+    const restarted = await waitSnap(() => {
+      const match = window.__TACTICAL_DEBUG__.snapshot().match;
+      return match?.round === 1 && match.score[0] === 0 && match.phase === 'freeze';
+    });
+    check('"Qaytadan boshlash" starts the match again at 0 : 0', restarted, JSON.stringify((await matchOf())?.score));
+    await page.keyboard.press('Escape');
+
     // ---- WebGL unavailable: the game's own error overlay, not Next's generic error page (BR-012) ----
     const noGl = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     await noGl.addInitScript(() => {

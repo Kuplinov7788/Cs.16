@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_RENDER_CONFIG } from '@tactical/shared';
 import { GameRuntime } from '@/game/runtime/GameRuntime';
+import type { GameMode } from '@/game/runtime/types';
 import { InputManager } from '@/game/input/InputManager';
 import { selectUserSettings, useSettingsStore } from '@/stores/settingsStore';
 import { useHudStore } from '@/stores/hudStore';
@@ -11,6 +12,10 @@ import { Hud } from '@/components/hud/Hud';
 import { PauseOverlay, type GameStatus } from '@/components/hud/PauseOverlay';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
 import { GameCanvas } from './GameCanvas';
+
+/** `/play?mode=rounds` plays rounds against the targets (D-034); anything else is free practice. */
+const modeFromUrl = (): GameMode =>
+  new URLSearchParams(window.location.search).get('mode') === 'rounds' ? 'rounds' : 'training';
 
 /**
  * Owns the lifetime of the React-independent game core (InputManager + GameRuntime) and
@@ -24,6 +29,7 @@ export function GameShell() {
   const [locked, setLocked] = useState(false);
   const [started, setStarted] = useState(false);
   const [lockFailed, setLockFailed] = useState(false);
+  const [mode] = useState(modeFromUrl); // client only (no SSR): window exists
 
   useEffect(() => {
     const container = containerRef.current;
@@ -48,6 +54,7 @@ export function GameShell() {
 
     GameRuntime.create({
       mapId: 'training',
+      mode,
       input,
       settings: selectUserSettings(useSettingsStore.getState()),
       onHudUpdate: (snapshot) => hud.setHud(snapshot),
@@ -75,7 +82,13 @@ export function GameShell() {
       inputRef.current = null;
       created?.dispose();
     };
-  }, []);
+  }, [mode]);
+
+  // Rounds: the match starts when the player first enters the game, not while the menu is still open
+  // (the simulation keeps running under the menu, D-027).
+  useEffect(() => {
+    if (started && mode === 'rounds') runtime?.restartMatch();
+  }, [started, mode, runtime]);
 
   // Read-only debug hook for e2e tests, only with ?debug=1.
   useEffect(() => {
@@ -113,6 +126,11 @@ export function GameShell() {
     if (!ok) setLockFailed(true);
   }, []);
 
+  const handleRestart = useCallback(() => {
+    runtime?.restartMatch();
+    void inputRef.current?.requestPointerLock();
+  }, [runtime]);
+
   const status: GameStatus = error ? 'error' : runtime ? 'ready' : 'loading';
 
   return (
@@ -131,6 +149,7 @@ export function GameShell() {
           lockFailed={lockFailed}
           started={started}
           onPlay={() => void handlePlay()}
+          onRestart={mode === 'rounds' && runtime ? handleRestart : null}
           fullscreenTarget={containerRef}
         />
       )}
