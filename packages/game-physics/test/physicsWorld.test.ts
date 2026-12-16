@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_PHYSICS_CONFIG } from '@tactical/shared';
-import { CollisionGroups, initPhysics, PhysicsWorld } from '../src';
-import { arena, box, drive } from './helpers';
+import { CollisionGroups, initPhysics, PhysicsWorld } from '../src/index.ts';
+import { arena, box, drive } from './helpers.ts';
 
 let physics: PhysicsWorld | null = null;
 const create = async (solids: Parameters<typeof arena>[0] = []) => {

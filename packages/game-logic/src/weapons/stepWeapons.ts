@@ -7,8 +7,8 @@ import {
   type WeaponInput,
   type WeaponSlot,
 } from '@tactical/shared';
-import { deviatedDirection, inaccuracyFor, type AimState } from './aim';
-import { hashUnit } from './random';
+import { deviatedDirection, inaccuracyFor, type AimState } from './aim.ts';
+import { hashUnit } from './random.ts';
 
 export interface WeaponAmmo {
   readonly magazine: number;

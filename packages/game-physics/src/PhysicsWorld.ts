@@ -12,8 +12,8 @@ import {
   type SurfaceMaterial,
   type Vec3,
 } from '@tactical/shared';
-import { CharacterBody } from './CharacterBody';
-import { CollisionGroups } from './collisionGroups';
+import { CharacterBody } from './CharacterBody.ts';
+import { CollisionGroups } from './collisionGroups.ts';
 import type {
   BoxColliderOptions,
   HitboxHandle,
@@ -25,8 +25,8 @@ import type {
   RaycastOptions,
   SensorBoxOptions,
   SensorZone,
-} from './queries';
-import { initPhysics, type RapierModule } from './rapier';
+} from './queries.ts';
+import { initPhysics, type RapierModule } from './rapier.ts';
 
 const DEFAULT_PROJECTILE_DENSITY = 800; // kg/m³ — a 5 cm grenade weighs ≈ 0.4 kg
 const DEFAULT_PROJECTILE_LINEAR_DAMPING = 0.05;
@@ -47,6 +47,8 @@ interface HitboxEntry {
  * Tick contract: move characters (CharacterBody.move), then call `step()` once per fixed tick.
  */
 export class PhysicsWorld implements HitscanWorld {
+  readonly rapier: RapierModule;
+  readonly config: PhysicsConfig;
   readonly world: World;
   private readonly surfaceByCollider = new Map<number, SurfaceMaterial>();
   private readonly hitboxByCollider = new Map<number, HitboxEntry>();
@@ -54,10 +56,9 @@ export class PhysicsWorld implements HitscanWorld {
   private staticColliderHandles: number[] = [];
   private disposed = false;
 
-  private constructor(
-    readonly rapier: RapierModule,
-    readonly config: PhysicsConfig,
-  ) {
+  private constructor(rapier: RapierModule, config: PhysicsConfig) {
+    this.rapier = rapier;
+    this.config = config;
     this.world = new rapier.World({ x: 0, y: -config.gravity, z: 0 });
     this.world.timestep = 1 / config.tickRate;
   }

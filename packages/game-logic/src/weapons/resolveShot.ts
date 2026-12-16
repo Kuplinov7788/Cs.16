@@ -1,5 +1,5 @@
 import { DEFAULT_COMBAT_CONFIG, type BulletHit, type CombatConfig, type HitscanWorld } from '@tactical/shared';
-import type { ShotRequest } from './stepWeapons';
+import type { ShotRequest } from './stepWeapons.ts';
 
 export interface ShotResult {
   readonly shot: ShotRequest;

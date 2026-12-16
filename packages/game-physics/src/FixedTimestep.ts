@@ -12,18 +12,20 @@ export interface FixedTimestepResult {
  * Pure TypeScript; no Rapier or DOM dependency.
  */
 export class FixedTimestep {
+  readonly stepSeconds: number;
+  readonly maxSubSteps: number;
+  readonly maxFrameTime: number;
   private accumulator = 0;
   /** Set by `reset()`; lets `advance()` notice a reset made from inside its own step callback. */
   private resetRequested = false;
 
-  constructor(
-    readonly stepSeconds: number,
-    readonly maxSubSteps: number,
-    readonly maxFrameTime: number,
-  ) {
+  constructor(stepSeconds: number, maxSubSteps: number, maxFrameTime: number) {
     if (!(stepSeconds > 0) || !(maxSubSteps >= 1) || !(maxFrameTime > 0)) {
       throw new RangeError('FixedTimestep: stepSeconds, maxSubSteps and maxFrameTime must be positive');
     }
+    this.stepSeconds = stepSeconds;
+    this.maxSubSteps = maxSubSteps;
+    this.maxFrameTime = maxFrameTime;
   }
 
   advance(frameSeconds: number, step: (dt: number) => void): FixedTimestepResult {

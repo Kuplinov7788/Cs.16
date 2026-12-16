@@ -25,7 +25,7 @@ import {
   type AimState,
   type ShotRequest,
   type WeaponsState,
-} from '../src';
+} from '../src/index.ts';
 
 const DT = 1 / DEFAULT_PHYSICS_CONFIG.tickRate;
 const ctx = { weapons: WEAPONS, movement: DEFAULT_MOVEMENT_CONFIG, seed: 12345 };

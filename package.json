@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "workspaces": [
     "apps/web",
@@ -16,16 +16,21 @@
     "dev": "npm run dev -w @tactical/web",
     "build": "npm run build -w @tactical/web",
     "start": "npm run start -w @tactical/web",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.scripts.json",
     "test": "npm run test --workspaces --if-present",
-    "lint": "npm run lint -w @tactical/web",
+    "lint": "npm run lint -w @tactical/web && eslint packages scripts apps/web/e2e",
     "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:node": "node scripts/check-node-import.mjs",
     "test:e2e": "npm run test:e2e -w @tactical/web",
-    "verify": "npm run check:boundaries && npm run typecheck && npm run test && npm run build",
+    "verify": "npm run check:boundaries && npm run typecheck && npm run test && npm run check:node && npm run build",
     "test:e2e:dev": "npm run test:e2e:dev -w @tactical/web"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9",
+    "globals": "^16.4.0",
     "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2"
   }
 }

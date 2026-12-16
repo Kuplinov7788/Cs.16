@@ -1,4 +1,4 @@
-import type { FireMode, WeaponSlot } from '../types/weapon';
+import type { FireMode, WeaponSlot } from '../types/weapon.ts';
 
 /** Inaccuracy cone (degrees, radius of the cone at the muzzle). */
 export interface WeaponSpreadConfig {

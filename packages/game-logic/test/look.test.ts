@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MOUSE_CONFIG, degToRad } from '@tactical/shared';
-import { applyLookDelta } from '../src';
+import { applyLookDelta } from '../src/index.ts';
 
 const opts = { sensitivity: 1, invertY: false, mouse: DEFAULT_MOUSE_CONFIG };
 

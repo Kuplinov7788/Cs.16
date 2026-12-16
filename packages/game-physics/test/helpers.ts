@@ -1,6 +1,6 @@
 import type { CharacterMoveResult, MapBox, MapDefinition, Vec3 } from '@tactical/shared';
 import { DEFAULT_PHYSICS_CONFIG } from '@tactical/shared';
-import type { CharacterBody, PhysicsWorld } from '../src';
+import type { CharacterBody, PhysicsWorld } from '../src/index.ts';
 
 export const DT = 1 / DEFAULT_PHYSICS_CONFIG.tickRate;
 const G = DEFAULT_PHYSICS_CONFIG.gravity;

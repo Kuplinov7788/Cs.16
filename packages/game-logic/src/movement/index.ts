@@ -1,3 +1,3 @@
-export * from './movementState';
-export * from './stepMovement';
-export * from './wishDirection';
+export * from './movementState.ts';
+export * from './stepMovement.ts';
+export * from './wishDirection.ts';

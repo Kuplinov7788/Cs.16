@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CollisionGroups, CollisionLayer, groupsInteract, interactionGroups, layerMask } from '../src';
+import { CollisionGroups, CollisionLayer, groupsInteract, interactionGroups, layerMask } from '../src/index.ts';
 
 describe('collision groups', () => {
   it('packs memberships in the high and filter in the low 16 bits', () => {

@@ -1,4 +1,4 @@
-import type { SurfaceMaterial } from '../types/map';
+import type { SurfaceMaterial } from '../types/map.ts';
 
 /** Character capsule and Rapier kinematic character controller (KCC) parameters. */
 export interface CharacterPhysicsConfig {

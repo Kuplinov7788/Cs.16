@@ -1,5 +1,5 @@
-import { isFiniteVec3, type Vec3 } from '../math/vec3';
-import type { HitZone } from '../types/combat';
+import { isFiniteVec3, type Vec3 } from '../math/vec3.ts';
+import type { HitZone } from '../types/combat.ts';
 
 /** One damage hitbox of a body, in local space: feet at the origin, front towards -Z (D-008). */
 export interface ZoneBox {

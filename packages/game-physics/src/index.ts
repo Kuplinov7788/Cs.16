@@ -1,6 +1,6 @@
-export { CharacterBody } from './CharacterBody';
-export * from './collisionGroups';
-export * from './FixedTimestep';
-export { PhysicsWorld } from './PhysicsWorld';
-export type * from './queries';
-export { initPhysics, type RapierModule } from './rapier';
+export { CharacterBody } from './CharacterBody.ts';
+export * from './collisionGroups.ts';
+export * from './FixedTimestep.ts';
+export { PhysicsWorld } from './PhysicsWorld.ts';
+export type * from './queries.ts';
+export { initPhysics, type RapierModule } from './rapier.ts';

@@ -1,4 +1,4 @@
-import { HIT_ZONES, type HitZone } from '../types/combat';
+import { HIT_ZONES, type HitZone } from '../types/combat.ts';
 
 /** What protects a body zone: body armor (kevlar vest), the helmet, or nothing. */
 export type ArmorCoverage = 'body' | 'helmet' | 'none';

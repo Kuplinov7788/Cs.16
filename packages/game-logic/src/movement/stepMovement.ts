@@ -9,7 +9,7 @@ import {
   type PlayerMovementState,
   type Stance,
 } from '@tactical/shared';
-import { computeWishDirection } from './wishDirection';
+import { computeWishDirection } from './wishDirection.ts';
 
 export interface MovementContext {
   readonly movement: MovementConfig;

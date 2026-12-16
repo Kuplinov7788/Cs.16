@@ -1,1 +1,1 @@
-export * from './applyLookDelta';
+export * from './applyLookDelta.ts';

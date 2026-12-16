@@ -157,12 +157,12 @@ const run = async () => {
     );
     // R3F sizes the canvas after its first ResizeObserver callback (default canvas size is 300x150).
     await page
-      .waitForFunction(() => (document.querySelector('[data-testid="game-canvas"] canvas')?.width ?? 0) > 300, null, {
+      .waitForFunction(() => (document.querySelector('[data-testid="game-canvas"]')?.querySelector('canvas')?.width ?? 0) > 300, null, {
         timeout: 5_000,
       })
       .catch(() => {});
     const webgl = await page.evaluate(() => {
-      const canvas = document.querySelector('[data-testid="game-canvas"] canvas');
+      const canvas = document.querySelector('[data-testid="game-canvas"]')?.querySelector('canvas');
       const gl = canvas?.getContext('webgl2');
       return canvas ? { w: canvas.width, h: canvas.height, webgl2: Boolean(gl) } : null;
     });

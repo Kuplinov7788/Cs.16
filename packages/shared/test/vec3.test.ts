@@ -6,7 +6,7 @@ import {
   quatFromEulerXYZ,
   rotateVec3ByQuat,
   wrapAngle,
-} from '../src';
+} from '../src/index.ts';
 
 describe('vec3 math', () => {
   it('moveTowards never overshoots', () => {

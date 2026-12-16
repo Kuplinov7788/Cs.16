@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAPS, getMapDefinition, isMapId, validateMapDefinition } from '../src';
+import { MAPS, getMapDefinition, isMapId, validateMapDefinition } from '../src/index.ts';
 
 describe('maps', () => {
   it('every registered map is valid', () => {

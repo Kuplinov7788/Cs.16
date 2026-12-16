@@ -1,6 +1,6 @@
-import type { Vec3 } from '../math/vec3';
-import type { SurfaceMaterial } from './map';
-import type { Stance } from './player';
+import type { Vec3 } from '../math/vec3.ts';
+import type { SurfaceMaterial } from './map.ts';
+import type { Stance } from './player.ts';
 
 export interface CharacterMoveResult {
   /** Feet position after the move. */

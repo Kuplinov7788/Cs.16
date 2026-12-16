@@ -1,6 +1,6 @@
-import type { Vec3 } from '../math/vec3';
-import type { HitZone } from './combat';
-import type { SurfaceMaterial } from './map';
+import type { Vec3 } from '../math/vec3.ts';
+import type { HitZone } from './combat.ts';
+import type { SurfaceMaterial } from './map.ts';
 
 /** Result of one bullet ray. */
 export interface BulletHit {

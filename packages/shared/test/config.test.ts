@@ -8,7 +8,7 @@ import {
   DEFAULT_USER_SETTINGS,
   jumpVelocityFor,
   parseUserSettings,
-} from '../src';
+} from '../src/index.ts';
 
 describe('default configuration sanity', () => {
   it('movement speeds are ordered crouch < walk < run', () => {

@@ -8,12 +8,11 @@ import { DEFAULT_PHYSICS_CONFIG } from '@tactical/shared';
 export class FakeCollider implements CharacterCollider {
   private feet: Vec3;
   private stance: Stance = 'standing';
+  private readonly options: { ceilingY?: number; wallX?: number };
 
-  constructor(
-    feet: Vec3,
-    private readonly options: { ceilingY?: number; wallX?: number } = {},
-  ) {
+  constructor(feet: Vec3, options: { ceilingY?: number; wallX?: number } = {}) {
     this.feet = { ...feet };
+    this.options = options;
   }
 
   private height(stance: Stance): number {

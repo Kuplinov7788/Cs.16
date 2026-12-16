@@ -1,4 +1,4 @@
-import type { Vec3 } from '../math/vec3';
+import type { Vec3 } from '../math/vec3.ts';
 
 /** Physical surface type: used for footstep sounds, grenade bounce and surface detection. */
 export type SurfaceMaterial = 'sand' | 'concrete' | 'wood' | 'metal';

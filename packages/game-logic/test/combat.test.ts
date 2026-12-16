@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_COMBAT_CONFIG, HIT_ZONES, WEAPONS } from '@tactical/shared';
-import { applyDamage, createHealthState, damageAtDistance, isAlive, isZoneProtected, type HealthState } from '../src';
+import { applyDamage, createHealthState, damageAtDistance, isAlive, isZoneProtected, type HealthState } from '../src/index.ts';
 
 const C = DEFAULT_COMBAT_CONFIG;
 const bare = (): HealthState => createHealthState(C);

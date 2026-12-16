@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEFAULT_MOUSE_CONFIG } from './mouse';
+import { DEFAULT_MOUSE_CONFIG } from './mouse.ts';
 
 /** User-adjustable settings. Persisted on the client, so every value is validated (D-013). */
 export const userSettingsSchema = z.object({

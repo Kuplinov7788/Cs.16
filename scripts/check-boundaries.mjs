@@ -4,7 +4,7 @@
  * Scans import specifiers in each module and fails if a module imports something it must not.
  * Usage: node scripts/check-boundaries.mjs
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,40 +13,48 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 /**
  * Each rule: directories to scan, the allowed bare (non-relative) import prefixes, and `relativeRoots`:
  * relative imports ('./', '../') must resolve inside one of these directories (BR-009).
+ * `explicitTsImports`: relative imports must name an existing `.ts` file (no extensionless or directory
+ * imports), because the packages run unbundled in plain Node (BR-008, D-031).
  */
 const RULES = [
   {
     name: '@tactical/shared',
+    explicitTsImports: true,
     dirs: ['packages/shared/src'],
     allow: ['zod'],
     relativeRoots: ['packages/shared'],
   },
   {
     name: '@tactical/shared (tests)',
+    explicitTsImports: true,
     dirs: ['packages/shared/test'],
     allow: ['vitest', '@tactical/shared'],
     relativeRoots: ['packages/shared'],
   },
   {
     name: '@tactical/game-logic',
+    explicitTsImports: true,
     dirs: ['packages/game-logic/src'],
     allow: ['@tactical/shared'],
     relativeRoots: ['packages/game-logic'],
   },
   {
     name: '@tactical/game-logic (tests)',
+    explicitTsImports: true,
     dirs: ['packages/game-logic/test'],
     allow: ['vitest', '@tactical/shared'],
     relativeRoots: ['packages/game-logic'],
   },
   {
     name: '@tactical/game-physics',
+    explicitTsImports: true,
     dirs: ['packages/game-physics/src'],
     allow: ['@tactical/shared', '@dimforge/rapier3d-compat'],
     relativeRoots: ['packages/game-physics'],
   },
   {
     name: '@tactical/game-physics (tests)',
+    explicitTsImports: true,
     dirs: ['packages/game-physics/test'],
     allow: ['vitest', '@tactical/shared'],
     relativeRoots: ['packages/game-physics'],
@@ -63,7 +71,9 @@ const RULES = [
   {
     name: 'apps/web',
     dirs: ['apps/web/src'],
-    deny: ['@tactical/game-server', 'apps/game-server', 'node:', 'fs', 'child_process'],
+    // Browser code: Node types come in through Next's own global.d.ts anyway, so Node modules are
+    // blocked here instead (BR-016).
+    deny: ['@tactical/game-server', 'apps/game-server', 'node:', 'fs', 'child_process', 'path', 'os', 'crypto', 'worker_threads'],
     relativeRoots: ['apps/web/src'],
   },
 ];
@@ -106,6 +116,9 @@ for (const rule of RULES) {
             return target === rootDir || target.startsWith(rootDir + sep);
           });
           if (!inside) violations.push(`${relative(root, file)}: "${spec}" leaves ${rule.relativeRoots?.join(', ') ?? 'its module'} (${rule.name})`);
+          if (rule.explicitTsImports && !(spec.endsWith('.ts') && existsSync(target) && statSync(target).isFile())) {
+            violations.push(`${relative(root, file)}: "${spec}" must name an existing .ts file (plain Node, D-031)`);
+          }
           continue;
         }
         if (spec.startsWith('@/')) {

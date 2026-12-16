@@ -1,4 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Packages run unbundled in plain Node (native type stripping, D-031): only erasable TS syntax.
+    "erasableSyntaxOnly": true
+  },
   "include": ["src", "test"]
 }

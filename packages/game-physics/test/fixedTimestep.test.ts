@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FixedTimestep } from '../src';
+import { FixedTimestep } from '../src/index.ts';
 
 describe('FixedTimestep', () => {
   const dt = 1 / 64;

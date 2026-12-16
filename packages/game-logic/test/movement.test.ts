@@ -7,8 +7,8 @@ import {
   type MovementInput,
   type PlayerMovementState,
 } from '@tactical/shared';
-import { computeWishDirection, createMovementState, eyeHeightFor, stepMovement } from '../src';
-import { FakeCollider } from './fakeCollider';
+import { computeWishDirection, createMovementState, eyeHeightFor, stepMovement } from '../src/index.ts';
+import { FakeCollider } from './fakeCollider.ts';
 
 const ctx = { movement: DEFAULT_MOVEMENT_CONFIG, physics: DEFAULT_PHYSICS_CONFIG };
 const DT = 1 / DEFAULT_PHYSICS_CONFIG.tickRate;

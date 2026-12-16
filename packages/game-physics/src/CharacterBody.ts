@@ -9,8 +9,8 @@ import {
   type SurfaceMaterial,
   type Vec3,
 } from '@tactical/shared';
-import { CollisionGroups } from './collisionGroups';
-import type { PhysicsWorld } from './PhysicsWorld';
+import { CollisionGroups } from './collisionGroups.ts';
+import type { PhysicsWorld } from './PhysicsWorld.ts';
 
 /** Contact normals pointing further down than this (Y of the obstacle's outward normal) are ceilings. */
 const CEILING_NORMAL_Y = -0.7;
@@ -24,6 +24,8 @@ const SYNC_EPSILON = 1e-6;
  * Position is tracked as the capsule centre internally and exposed as the feet position.
  */
 export class CharacterBody implements CharacterCollider {
+  private readonly physics: PhysicsWorld;
+  private readonly config: CharacterPhysicsConfig;
   private readonly body: RigidBody;
   private readonly collider: Collider;
   private readonly controller: KinematicCharacterController;
@@ -33,11 +35,9 @@ export class CharacterBody implements CharacterCollider {
   private center: Vec3;
   private disposed = false;
 
-  constructor(
-    private readonly physics: PhysicsWorld,
-    feet: Vec3,
-    private readonly config: CharacterPhysicsConfig,
-  ) {
+  constructor(physics: PhysicsWorld, feet: Vec3, config: CharacterPhysicsConfig) {
+    this.physics = physics;
+    this.config = config;
     const { rapier, world } = physics;
     this.blockingNormalY = Math.cos(degToRad(config.maxSlopeClimbAngleDeg));
     this.center = this.centerFromFeet(feet, 'standing');

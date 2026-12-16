@@ -1,8 +1,8 @@
 import type { MapDefinition } from '@tactical/shared';
-import { TRAINING_GROUND } from './trainingGround';
+import { TRAINING_GROUND } from './trainingGround.ts';
 
-export * from './trainingGround';
-export * from './validateMap';
+export * from './trainingGround.ts';
+export * from './validateMap.ts';
 
 export const MAPS = {
   training: TRAINING_GROUND,

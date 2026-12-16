@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // Node scripts and the e2e smoke test are plain .mjs: type-checked through JSDoc inference (BR-016).
+    // Not strict: the goal is catching wrong names, wrong arguments and wrong shapes, not annotating every
+    // DOM lookup in the browser test.
+    "strict": false,
+    "noUncheckedIndexedAccess": false,
+    "allowJs": true,
+    "checkJs": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "paths": { "@/*": ["./apps/web/src/*"] }
+  },
+  "include": ["scripts/*.mjs", "apps/web/e2e/*.mjs", "apps/web/src/types/debug.d.ts"]
+}

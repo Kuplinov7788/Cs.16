@@ -1,5 +1,5 @@
-import type { Vec3 } from '../math/vec3';
-import type { SurfaceMaterial } from './map';
+import type { Vec3 } from '../math/vec3.ts';
+import type { SurfaceMaterial } from './map.ts';
 
 export type Stance = 'standing' | 'crouching';
 
