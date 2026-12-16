@@ -226,6 +226,29 @@
 - **E2E cheklovi:** respawn va kill feed muddati brauzerda faqat "bo'ladi / erta emas" darajasida (tekshiruv kech ishga tushadi);
   aniq vaqt (±1 tick) runtime testida.
 
+## S-006 (davomi) · 2026-12-16 · CLAUDE.md qonuni, TASK 009 — granatalar (0.5.0)
+
+### Q-028 — CLAUDE.md qonuni
+- Foydalanuvchi: **"claude.md ga qonun qo'shib qo'y: har sessiya boshlanganda claude.md ni o'qib chiqishing shart, keyin masterprompt,
+  qlindi.md, task.md va qolgan md'larni"** → `CLAUDE.md` "QONUN" bo'limi (`7a8bf25`); `AGENTS.md` `verify` tavsifi tuzatildi.
+- Sinov (D115): Claude — alohida agent qonunni to'g'ri talqin qildi (tartib, to'liq o'qish, birinchi javobdagi qator, siqilishdan
+  keyin ham). Codex — sinalmadi: config'dagi model ChatGPT akkauntida mavjud emas (400 `model_not_found`); config o'zgartirilmadi.
+- Foydalanuvchi: "o'zing run qilib ber" → `npm run dev` fonda, `/play` 200, brauzerda ochildi.
+
+### Q-029 — TASK 009 natija
+- Foydalanuvchi: **"ishni davom et"**, **"tasklarni qilishni davom et"** → reja `task.md` 009.1–009.5, D-033.
+- Commit'lar: `93643d1` (shared, game-logic, game-physics), `e490a1a` (runtime, render, UI, e2e), release.
+- **Mutatsiyalar:** devor orqasida HE zarari; qaytarish o'chsa; flash burchagi e'tiborsiz; tugma bosilganda otish; tutun
+  dumalayotganda portlasa — qizil. **Flash uchun devor tekshiruvi olib tashlansa — avval yashil edi** (test bo'shlig'i): test qo'shildi
+  (o'yinchi portlashdan oldin devor orqasiga o'tadi) → mutatsiya qizil.
+- Skrinshot orqali: birinchi e2e'da portlash ko'rinmadi (chap tugma granatani kadrdan uzoqqa otgan) va tutun to'q kulrang edi
+  (quyoshga teskari tomon) → e2e'da yumshoq otish, tutunga emissive; qayta ko'rildi (`10-explosion`, `11-flash`, `12-smoke`).
+- `test:e2e:dev` foydalanuvchi uchun ochilgan dev server bilan to'qnashdi ("Another next dev server is already running") — o'zim
+  ochgan server vaqtincha to'xtatildi, test o'tgach qayta ishga tushirildi (`/play` 200).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 109 fayl, typecheck + scripts, 240 test: web 78, shared 30, game-logic 86,
+  game-physics 46; `check:node`, build), lint 0, `test:e2e` 69/69, `test:e2e:dev` 69/69.
+- Avtomatik tekshirilmagan: granata otish "hissi" (kuch, yoy) va tutun zichligi real o'yinda — qo'lda ko'rish kerak.
+
 ## S-006 · 2026-12-16 · TASK 008 — snayper prizmasi, pichoq, qurol modeli (0.4.0)
 
 ### Q-027 — Boshlash asosi va natija

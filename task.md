@@ -126,18 +126,18 @@
 - [x] 008.5 E2E (prizma, snayper zarbasi, pichoq, qurol tanlash, skrinshotlar), hujjatlar, 0.4.0 — 218 test, e2e 64/64 ikkala rejimda
 
 ### TASK 009 — Granatalar: portlovchi, ko'r qiluvchi, tutun
-> Qaror: D-033. Nomlar original (D-009): **Guldurak HE** (portlovchi), **Chaqin FB** (ko'r qiluvchi), **Tuman SG** (tutun) — slot 4.
-- [ ] 009.1 `shared`: qurol union'iga `grenade` turi (effekt, otish/yumshoq otish tezligi, fitil, radius, zarar, ko'r qilish,
+> ✅ 0.5.0 (2026-12-16). Qaror: D-033. Nomlar original (D-009): **Guldurak HE** (portlovchi), **Chaqin FB** (ko'r qiluvchi), **Tuman SG** (tutun) — slot 4.
+- [x] 009.1 `shared`: qurol union'iga `grenade` turi (effekt, otish/yumshoq otish tezligi, fitil, radius, zarar, ko'r qilish,
       tutun hajmi/davomiyligi, ko'tarish soni), mashq loadout'iga granatalar; validator va testlar
-- [ ] 009.2 `game-logic`: `stepWeapons` — chekani tortish (tugma bosilganda), qo'yib yuborganda otish (chap — kuchli, o'ng — yumshoq,
+- [x] 009.2 `game-logic`: `stepWeapons` — chekani tortish (tugma bosilganda), qo'yib yuborganda otish (chap — kuchli, o'ng — yumshoq,
       ikkalasi — o'rta), granata soni, 4 qayta bosilsa turini almashtirish, tugasa oldingi qurolga o'tish; sof funksiyalar: portlash
       zarari (masofa), ko'r qilish (masofa + qarash burchagi); unit testlar
-- [ ] 009.3 `game-physics` + runtime: `lineOfSight`; granata snaryadi (CCD, ko'zdan biroz oldinda, o'yinchi tezligi qo'shiladi), fitil
+- [x] 009.3 `game-physics` + runtime: `lineOfSight`; granata snaryadi (CCD, ko'zdan biroz oldinda, o'yinchi tezligi qo'shiladi), fitil
       / to'xtaganda portlash, HE — devor to'smagan nishonlarga zarar (zirh bilan), flash — o'yinchini ko'r qiladi, smoke — hajm;
       mashqda portlagan granata qaytariladi; integratsiya testlari
-- [ ] 009.4 Render + UI: uchayotgan granata, portlash effekti, tutun bulutlari, oq ekran (flash), qo'ldagi granata modeli va otish
+- [x] 009.4 Render + UI: uchayotgan granata, portlash effekti, tutun bulutlari, oq ekran (flash), qo'ldagi granata modeli va otish
       animatsiyasi, HUD'da granata soni, boshqaruv ro'yxati
-- [ ] 009.5 E2E (otish, portlash, ko'r bo'lish, tutun, skrinshotlar), hujjatlar, 0.5.0
+- [x] 009.5 E2E (otish, portlash, ko'r bo'lish, tutun, skrinshotlar), hujjatlar, 0.5.0 — 240 test, e2e 69/69 ikkala rejimda
 
 ### Phase 2 — funksiyalar ro'yxati
 - [x] Qurol config tizimi (damage, fire rate, spread, recoil, magazine, price, speed modifier) — TASK 006
@@ -150,10 +150,10 @@
 - [x] HP (100) va armor (kevlar, dubulg'a) zarar modeli — TASK 007
 - [~] O'lim, spectator kamera — nishonlar o'ladi va qayta turadi (TASK 007); o'yinchi o'limi + spectator kamera — bot'lar bilan (Phase 5)
 - [ ] Harakatlanuvchi hitbox'lar (o'yinchi/bot: har tick poza, cho'kish) — Phase 5
-- [ ] Granatalar: HE (zarar radiusi), flash (ko'rish chizig'i), smoke (hajm, ko'rinishni to'sish)
-- [ ] Granata otish fizikasi (`createProjectile`, sakrash, to'xtash)
+- [x] Granatalar: HE (zarar radiusi), flash (ko'rish chizig'i), smoke (hajm, ko'rinishni to'sish) — TASK 009
+- [x] Granata otish fizikasi (`createProjectile`, sakrash, to'xtash) — TASK 009
 - [x] Kill feed (UI, hodisa navbati) — TASK 007
-- [ ] First-person qurol modeli/animatsiyasi (original low-poly)
+- [x] First-person qurol modeli/animatsiyasi (original low-poly) — TASK 008 (granata — TASK 009)
 
 ## Phase 3 — Round & game rules
 - [ ] Jamoalar: Hujumchilar (`attack`) / Himoyachilar (`defense`) (D-009)

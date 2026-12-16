@@ -3,7 +3,18 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0.x` — prototip davri).
 
 ## [Unreleased]
-- Phase 2 davomi: TASK 009 (granatalar: HE, flash, smoke).
+- Phase 3 (raund va o'yin qoidalari) — bo'linish tasdiqlanishi kerak (`next-session.md`).
+
+## [0.5.0] — 2026-12-16 — TASK 009: granatalar (D-033)
+### Added
+- Granatalar (4, qayta bosilsa — boshqa turi): **Guldurak HE** (portlash, 7 m gacha zarar, devor to'sadi), **Chaqin FB**
+  (ko'r qiladi — masofa va qarash burchagiga qarab, devor orqasida ta'sir qilmaydi), **Tuman SG** (15 s tutun buluti).
+- Otish: tugmani bosib turish — cheka tortiladi, qo'yib yuborish — otiladi; chap — uzoqqa, o'ng — yaqinga, ikkalasi — o'rtaga.
+- Uchayotgan granata, portlash olovi, tutun bulutlari, oq ekran, qo'ldagi granata modeli va otish animatsiyasi, HUD'da soni.
+- Mashqda portlagan granata qaytariladi.
+- Testlar 218 → 240, e2e 64 → 69.
+### Changed
+- `CLAUDE.md`: har sessiya boshida hujjatlarni to'liq o'qish qonuni; `AGENTS.md`: `check:node`.
 
 ## [0.4.0] — 2026-12-16 — TASK 008: snayper, pichoq, qurol modeli (D-030)
 ### Added

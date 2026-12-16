@@ -144,6 +144,10 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
    Qurol modeli: `Viewmodel` (`useFrame` priority 1) avval dunyoni, keyin `clearDepth` bilan o'z sahnasini chizadi;
    `getViewmodelState()` → `viewmodelPose()` (sof animatsiya, `game/render/viewmodelModel.ts`). Pichoq zarbalari `stepWeapons().strikes`
    → `resolveStrike()` (qisqa nur, qat'iy zarar) → o'qlar bilan umumiy `damageTarget()`.
+   Granatalar (D-033): `stepWeapons().throws` → `throwGrenade()` (`createProjectile`, CCD) → har tick `physics.step()` dan keyin
+   `updateGrenades()` → `grenadeDetonates()` → `detonate()`: HE — `lineOfSight` + `explosionDamageAt` → `damageTarget()`; flash —
+   `lineOfSight` + `flashAmount` → o'yinchi ko'rligi (`getFlashAmount`, `FlashOverlay`); smoke — bulut ro'yxati (`forEachSmoke`).
+   Render: `GrenadeEffects` (uchayotgan granata, olov shari, tutun `InstancedMesh`).
 4. HUD: runtime har ~100 ms snapshot'ni Zustand `hudStore` ga yozadi; hit va kill hodisalari store'ga darhol (kill feed: 5 ta, 5 s).
    Nishon animatsiyasi: `targetDeathAge` / `targetRespawnAge` (interpolatsiyalangan) → `TargetsView` yiqilish burchagi; nishon
    harakatlanayotgan kadrlarda soya xaritasi qayta chiziladi (D-027, D-029).

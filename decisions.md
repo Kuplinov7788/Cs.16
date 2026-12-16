@@ -258,6 +258,35 @@
 - **Himoya:** `game-logic` unit testlari (zoom sikli, bolt qaytishi, bekor qilish, pichoq zarbalari), runtime integratsiya testlari
   (FOV, sezgirlik, HUD darhol, snayper headshot, pichoq masofasi), `viewmodelModel.test.ts`, e2e (pichoq, qurol tanlash, prizma).
 
+## D-033 — Granatalar: portlovchi, ko'r qiluvchi, tutun
+- **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (TASK 009, 0.5.0)
+- **Qaror:**
+  - Qurol union'iga `grenade` turi (`effect`: `explosive` / `flash` / `smoke`). Original nomlar (D-009): **Guldurak HE** (×1),
+    **Chaqin FB** (×2), **Tuman SG** (×1). Hammasi slot 4 da: 4 — tanlangan tur (qolgani bor bo'lsa), 4 ni qayta bosish — keyingi tur.
+  - Otish: tugma bosilganda cheka tortiladi (`grip`), hamma tugma qo'yib yuborilganda otiladi; chap — kuchli (15 m/s), o'ng —
+    yumshoq (7 m/s), ikkalasi — o'rtacha. Yo'nalish — qarash + 6° yuqoriga, o'yinchi tezligi qo'shiladi. Granata ko'zdan 0.3 m
+    oldinda paydo bo'ladi (devor yaqin bo'lsa, undan oldinda). Tur tugasa — otish harakatidan keyin keyingi tur, hech narsa qolmasa
+    — oldingi qurol. Cheka tortilgan holda qurol almashtirilsa, granata qo'lda qoladi (sarflanmaydi).
+  - Snaryad — Rapier dinamik shar, CCD bilan, faqat dunyodan sakraydi (`createProjectile`). Portlash: HE/flash — fitil 1.6 s;
+    smoke — kamida 1 s dan keyin tezlik ≤ 0.4 m/s bo'lganda, eng kechi 6 s. `killY` dan pastga tushgan granata portlamaydi.
+  - HE: zarar markazda 98, radius 7 m da chiziqli 0 gacha; nishonning ko'krak markaziga ko'rish chizig'i (`lineOfSight`, faqat
+    statik dunyo) bo'lmasa zarar yo'q; zirh `chest` zonasi bo'yicha (pen 0.5). O'yinchiga o'z granatasidan zarar yo'q — o'yinchi
+    HP'si hali yo'q (Phase 5).
+  - Flash: ko'rlik = `maxBlindSeconds` (4 s) × masofa omili (22 m da 0) × burchak omili (qarash yo'nalishidan 55° ichida 1, orqada
+    0.15); ko'rish chizig'i bo'lmasa 0. Oq ekran oxirgi 1.2 s da so'nadi; yangi kuchsizroq flash uzoqroq ko'rlikni qisqartirmaydi.
+  - Smoke: radius 3.6 m, 15 s; 1.2 s da o'sadi va oxirida shuncha vaqtda yupqalashadi. Bulut shaffof emas (ko'rinishni to'sadi);
+    o'q tutundan o'tadi (janr odati), bot'lar ko'rishi Phase 5 da shu hajmni hisobga oladi.
+  - Mashq: portlagan granata egasiga qaytadi (`refillGrenades`, standart true).
+  - Render: uchayotgan granata (aylanadi), olov shari (HE to'q sariq, flash oq), tutun — bitta `InstancedMesh` dagi shaffof
+    bo'lmagan bo'laklar (`smokeModel.ts`, deterministik, o'rtasi yopiq — test). Soya tashlamaydi (D-027). Oq ekran — DOM overlay, har
+    kadr runtime'dan (`FlashOverlay`), HUD store'siz. Qo'ldagi granata modeli va otish/yumshoq otish animatsiyasi.
+- **Rad etilgan:** tugma bosilganda darhol otish (janrda cheka tortib, qo'yib yuborganda otiladi; aniq nishonlash uchun kerak);
+  tutunni sprite/partikl bilan chizish (shaffof, ko'rinishni ishonchli to'smaydi, tartiblash muammosi); portlash uchun point light
+  (yorug'lik soni o'zgarsa shader qayta kompilyatsiya, D-027).
+- **Himoya:** `game-logic` unit testlari (otish holati, turlar, zarar/ko'rlik/tutun formulalari, portlash sharti), `lineOfSight`
+  fizika testi, runtime integratsiya testlari (devor orqasida HE zarari va flash yo'q, qarash burchagi, tutun hayoti, qaytarish),
+  `smokeModel.test.ts`, e2e (portlash, oq ekran, tutun, skrinshotlar).
+
 ## D-031 — Packages oddiy Node'da: native type stripping, build qadamisiz (BR-008)
 - **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (foydalanuvchi: "ochiq qolgan tasklarni bajarishni boshlaver")
 - **Qaror:**
