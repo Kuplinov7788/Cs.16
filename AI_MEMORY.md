@@ -5,13 +5,13 @@
 
 ## Hozirgi holat (2026-12-16, S-006 yakuni)
 
-- **Versiya:** 0.5.0 — single-player harakat/fizika + qurollar (avtomat, snayper prizma bilan, to'pponcha, pichoq, 3 xil granata) +
-  zarar modeli + birinchi shaxs qurol modellari.
-- **Faza:** Phase 2 (Weapons & combat) ✅ — TASK 006 · 007 · 008 · 009. Qolgan 2 band (o'yinchi o'limi/spectator, harakatlanuvchi
-  hitbox'lar) bot'lar bilan Phase 5 da. Keyingisi Phase 3 — bo'linish hali tasdiqlanmagan.
+- **Versiya:** 0.6.0 — single-player harakat/fizika + qurollar (avtomat, snayper prizma bilan, to'pponcha, pichoq, 3 xil granata) +
+  zarar modeli + birinchi shaxs qurol modellari + raundlar (mashq nishonlariga qarshi).
+- **Faza:** Phase 2 ✅ (006–009; o'yinchi o'limi va harakatlanuvchi hitbox'lar — Phase 5). Phase 3 — bo'linish qabul qilingan
+  (010 raundlar ✅ · 011 bomba · 012 pul/xarid/scoreboard). D-017 (15 raund) — default, tasdiq ochiq.
 - **Ochiq bug'lar:** faqat Low — BR-026 (0.43–0.47 m to'siqda tebranish, xarita qoidasi bilan) va uchinchi tomon BR-004/006/018.
   TASK 005 va TASK 007 review'i to'liq yopildi (0.3.2). Tafsilot: `bug-report.md` → "Ochiq".
-- **Keyingi:** Phase 3 bo'linishini tasdiqlash, keyin TASK 010 (`next-session.md`).
+- **Keyingi:** TASK 011 — bomba (`next-session.md`).
 - **Qoida:** `CLAUDE.md` "QONUN" — har sessiya boshida CLAUDE.md, MASTER_PROMPT.md va barcha root `*.md` to'liq o'qiladi.
 - **Repo:** `~/Desktop/counter 1.6`, git `main`, remote yo'q.
 
@@ -33,18 +33,21 @@
   modellari (deploy, reload, turtki, tebranish, chaqnash; devorga kirmaydi).
 - **TASK 009 (D-033):** granatalar slot 4 da — Guldurak HE (7 m, devor to'sadi), Chaqin FB (ko'rlik masofa/burchakka qarab),
   Tuman SG (15 s bulut); bosib turish — cheka, qo'yib yuborish — otish (chap uzoq, o'ng yaqin); mashqda qaytariladi.
+- **TASK 010 (D-034):** "Raundlar" (`/play?mode=rounds`): o'yinchi — Hujumchilar, nishonlar — Himoyachilar; muzlatish 5 s, raund
+  1:55, eliminatsiya / vaqt, 15 raund (8 g'alaba), hisob/taymer/natija HUD'da, "Qaytadan boshlash".
 - **Zarar modeli (D-029):** zonalar bosh ×4 / ko'krak ×1 / qorin ×1.25 / oyoq ×0.75; HP 100; tana zirhi + dubulg'a, qurol
   `armorPenetration`. Nishonlar: yaqin — zirhsiz, o'rta — zirh + dubulg'a, uzoq — zirh; o'lsa orqaga yiqiladi, o'q o'tib ketadi,
   3 s dan keyin turadi. HUD: zona, nishon HP/zirh, kill feed (5 ta, 5 s), hit marker turlari.
 - Physics API: `castBullet` (hitscan, `ignoreTargetId`), `createHitbox` (zona, `setEnabled`), `createPlayerClip`, `createProjectile` (granata, CCD), `createSensorBox` (bombsite/buy zone).
 
 ### Nima YO'Q (hali qilinmagan)
-O'yinchining HP/o'limi va spectator kamera (zarar manbai yo'q — Phase 5), harakatlanuvchi hitbox'lar (o'yinchi/bot), bomba, raundlar, iqtisod, jamoalar, bot AI, multiplayer (game-server), DB/Prisma,
+O'yinchining HP/o'limi va spectator kamera (zarar manbai yo'q — Phase 5), harakatlanuvchi hitbox'lar (o'yinchi/bot), bomba, iqtisod,
+xarid menyusi, scoreboard, bot AI, multiplayer (game-server), DB/Prisma,
 akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebinding UI, crouch-jump.
 
 ### Tekshiruv (oxirgi ishga tushirish: 2026-12-16)
-`check:boundaries` ✅ (109 fayl) · `typecheck` ✅ · `test` ✅ 240/240 · `check:node` ✅ · `lint` ✅ · `build` ✅ · `test:e2e` ✅ 69/69 ·
-`test:e2e:dev` ✅ 69/69.
+`check:boundaries` ✅ (115 fayl) · `typecheck` ✅ · `test` ✅ 257/257 · `check:node` ✅ · `lint` ✅ · `build` ✅ · `test:e2e` ✅ 79/79 ·
+`test:e2e:dev` ✅ 79/79.
 
 ## Loyiha qisqacha
 - Brauzerda ishlaydigan 3D tactical FPS, 5v5, bomba qo'yish/zararsizlantirish, pul iqtisodi, 15 raund, bot AI,
@@ -60,6 +63,7 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 | `packages/game-logic/src/combat/health.ts` | `HealthState`, `applyDamage` (zona × zirh/dubulg'a, o'lim) — sof funksiya |
 | `packages/game-logic/src/movement/stepMovement.ts` | Harakat modeli (sof funksiya, client + kelajakda server) |
 | `packages/game-logic/src/weapons/` | `stepWeapons` (otish/ammo/reload/almashtirish/recoil), `resolveShot`, spread, deterministik hash |
+| `packages/game-logic/src/rules/match.ts` | Raund holat mashinasi `stepMatch` (sof, tick bilan, D-034); qoidalar `shared/config/rules.ts` |
 | `packages/game-logic/src/maps/trainingGround.ts` | Xarita ma'lumoti + `TRAINING_GROUND_LANDMARKS` (testlar uchun) |
 | `packages/game-physics/src/PhysicsWorld.ts` | Rapier world, map colliderlar, query/projectile/sensor API |
 | `packages/game-physics/src/CharacterBody.ts` | KCC capsule, stance, surface probe |
@@ -92,6 +96,9 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 - **Spawn'dan qaraganda** 1.2 m `cover-wall` uzoq nishonlarning qorni/oyog'ini to'sadi — testda zonani nishonga olishdan oldin yaqinlash.
 - Yangi harakatlanuvchi soya tashlovchi — `gl.shadowMap.needsUpdate = true` faqat harakat kadrlarida (`TargetsView` namunasi).
 - Kill feed/hit marker hodisalari store'ga darhol (10 Hz snapshot'ni kutmaydi); `GameShell` mount'da `hudStore.reset()`.
+- **Raundlar (D-034):** match runtime yaratilganda emas, o'yinchi birinchi kirganda boshlanadi (`GameShell` effekti → `restartMatch`).
+  Rounds rejimida nishon `respawnTargets` bilan turmaydi, faqat `resetRound` da; yangi o'lik holat qo'shsang — `resetRound` ga ham qo'sh.
+  Raund vaqti tick'da (`ticksFor`); HUD soniyasi `Math.max(0, ceil)` (`-0` tuzog'i).
 
 ## Muhim fayllar
 | Fayl | Nima uchun |
@@ -100,7 +107,7 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 | `task.md` | Barcha vazifalar (checkbox) |
 | `qlindi.md` | Bajarilgan ishlar jurnali (dalil bilan) |
 | `architecture.md` | Modullar, import yo'nalishlari, protokol, xavfsizlik, dependency jadvali |
-| `decisions.md` | Qarorlar D-001 … D-029 |
+| `decisions.md` | Qarorlar D-001 … D-034 |
 | `bug-report.md` | Audit natijalari va ochiq muammolar |
 | `next-session.md` | Keyingi qadam |
 
@@ -118,3 +125,5 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
   TASK 008 rejasi `task.md` da, qurol modellari ma'lumoti `viewmodelModel.ts` (hali ulanmagan).
   Keyin "ochiq qolgan tasklar": BR-024, BR-016, BR-008 (D-031, Node type stripping), BR-015 (D-032, nonce CSP), BR-003
   (`stepAhead`), BR-025 qabul; 189 test, e2e 55/55; 0.3.2.
+- **S-006 (2026-12-16):** "go go tezlashtir" → TASK 008 (D-030, 0.4.0); CLAUDE.md qonuni; TASK 009 granatalar (D-033, 0.5.0) —
+  Phase 2 yopildi; "davom et" → Phase 3 bo'linishi, TASK 010 raundlar (D-034, 0.6.0); 257 test, e2e 79/79.

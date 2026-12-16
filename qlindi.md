@@ -226,42 +226,6 @@
 - **E2E cheklovi:** respawn va kill feed muddati brauzerda faqat "bo'ladi / erta emas" darajasida (tekshiruv kech ishga tushadi);
   aniq vaqt (±1 tick) runtime testida.
 
-## S-006 (davomi) · 2026-12-16 · CLAUDE.md qonuni, TASK 009 — granatalar (0.5.0)
-
-### Q-028 — CLAUDE.md qonuni
-- Foydalanuvchi: **"claude.md ga qonun qo'shib qo'y: har sessiya boshlanganda claude.md ni o'qib chiqishing shart, keyin masterprompt,
-  qlindi.md, task.md va qolgan md'larni"** → `CLAUDE.md` "QONUN" bo'limi (`7a8bf25`); `AGENTS.md` `verify` tavsifi tuzatildi.
-- Sinov (D115): Claude — alohida agent qonunni to'g'ri talqin qildi (tartib, to'liq o'qish, birinchi javobdagi qator, siqilishdan
-  keyin ham). Codex — sinalmadi: config'dagi model ChatGPT akkauntida mavjud emas (400 `model_not_found`); config o'zgartirilmadi.
-- Foydalanuvchi: "o'zing run qilib ber" → `npm run dev` fonda, `/play` 200, brauzerda ochildi.
-
-### Q-029 — TASK 009 natija
-- Foydalanuvchi: **"ishni davom et"**, **"tasklarni qilishni davom et"** → reja `task.md` 009.1–009.5, D-033.
-- Commit'lar: `93643d1` (shared, game-logic, game-physics), `e490a1a` (runtime, render, UI, e2e), release.
-- **Mutatsiyalar:** devor orqasida HE zarari; qaytarish o'chsa; flash burchagi e'tiborsiz; tugma bosilganda otish; tutun
-  dumalayotganda portlasa — qizil. **Flash uchun devor tekshiruvi olib tashlansa — avval yashil edi** (test bo'shlig'i): test qo'shildi
-  (o'yinchi portlashdan oldin devor orqasiga o'tadi) → mutatsiya qizil.
-- Skrinshot orqali: birinchi e2e'da portlash ko'rinmadi (chap tugma granatani kadrdan uzoqqa otgan) va tutun to'q kulrang edi
-  (quyoshga teskari tomon) → e2e'da yumshoq otish, tutunga emissive; qayta ko'rildi (`10-explosion`, `11-flash`, `12-smoke`).
-- `test:e2e:dev` foydalanuvchi uchun ochilgan dev server bilan to'qnashdi ("Another next dev server is already running") — o'zim
-  ochgan server vaqtincha to'xtatildi, test o'tgach qayta ishga tushirildi (`/play` 200).
-- **Yakuniy:** `npm run verify` ✅ (boundaries 109 fayl, typecheck + scripts, 240 test: web 78, shared 30, game-logic 86,
-  game-physics 46; `check:node`, build), lint 0, `test:e2e` 69/69, `test:e2e:dev` 69/69.
-- Avtomatik tekshirilmagan: granata otish "hissi" (kuch, yoy) va tutun zichligi real o'yinda — qo'lda ko'rish kerak.
-
-## S-006 · 2026-12-16 · TASK 008 — snayper prizmasi, pichoq, qurol modeli (0.4.0)
-
-### Q-027 — Boshlash asosi va natija
-- Foydalanuvchi: **"go go tezlashtir"** (0.3.2 hisobotidan keyin) → TASK 008 rejasi (`task.md`) bo'yicha 008.1–008.5.
-- Commit'lar: `29190b8` (shared + game-logic), `54c3a21` (runtime, input, render, UI), `afa943f` (model joylashuvi + e2e), release.
-- **Mutatsiyalar (7/7 qizil):** bolt qaytishi o'chirilsa; pichoq masofasi 50 m bo'lsa; prizmasiz jarima o'chirilsa; `contextmenu`
-  bloklanmasa; zoom sezgirligi o'chirilsa; HUD darhol yuborilmasa; pichoq o'q izi qoldirsa.
-- **Skrinshot orqali topilgan xato:** birinchi e2e'da model juda katta va qora edi — qo'ndoq/yeng kameradan 0.04 m (pichoq yengi
-  kamera orqasida). Test noto'g'ri chegarani tekshirgan (`< 0.3`). Avval test qat'iylashtirildi (har qism ≥ 0.1 m, model pastki
-  o'ng chorakda) → qizil, keyin offset'lar → yashil, skrinshotlar qayta ko'rildi (`03-in-game`, `08-knife`, `09-scope`).
-- **Yakuniy:** `npm run verify` ✅ (boundaries 104 fayl, typecheck + scripts, 218 test: web 68, shared 29, game-logic 76,
-  game-physics 45; `check:node`, build), lint 0, `test:e2e` 64/64, `test:e2e:dev` 64/64.
-
 ## S-005 · 2026-12-16 · Loyiha tekshiruvi, TASK 007 review tuzatishlari (0.3.1)
 
 ### Q-022 — Boshlash asosi
@@ -309,3 +273,62 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
 - **Yangi topilma:** BR-026 (0.43–0.47 m to'siqda tebranish) — HEAD bilan solishtirildi, avvaldan bor; xarita qoidasi.
 - **Yakuniy:** `npm run verify` ✅ (boundaries 102 fayl, typecheck + scripts, 189 test, `check:node`, build), lint 0,
   `test:e2e` 55/55, `test:e2e:dev` 55/55 (CSP o'zgarishidan keyin).
+
+## S-006 · 2026-12-16 · TASK 008 — snayper prizmasi, pichoq, qurol modeli (0.4.0)
+
+### Q-027 — Boshlash asosi va natija
+- Foydalanuvchi: **"go go tezlashtir"** (0.3.2 hisobotidan keyin) → TASK 008 rejasi (`task.md`) bo'yicha 008.1–008.5.
+- Commit'lar: `29190b8` (shared + game-logic), `54c3a21` (runtime, input, render, UI), `afa943f` (model joylashuvi + e2e), release.
+- **Mutatsiyalar (7/7 qizil):** bolt qaytishi o'chirilsa; pichoq masofasi 50 m bo'lsa; prizmasiz jarima o'chirilsa; `contextmenu`
+  bloklanmasa; zoom sezgirligi o'chirilsa; HUD darhol yuborilmasa; pichoq o'q izi qoldirsa.
+- **Skrinshot orqali topilgan xato:** birinchi e2e'da model juda katta va qora edi — qo'ndoq/yeng kameradan 0.04 m (pichoq yengi
+  kamera orqasida). Test noto'g'ri chegarani tekshirgan (`< 0.3`). Avval test qat'iylashtirildi (har qism ≥ 0.1 m, model pastki
+  o'ng chorakda) → qizil, keyin offset'lar → yashil, skrinshotlar qayta ko'rildi (`03-in-game`, `08-knife`, `09-scope`).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 104 fayl, typecheck + scripts, 218 test: web 68, shared 29, game-logic 76,
+  game-physics 45; `check:node`, build), lint 0, `test:e2e` 64/64, `test:e2e:dev` 64/64.
+
+## S-006 (davomi) · 2026-12-16 · CLAUDE.md qonuni, TASK 009 — granatalar (0.5.0)
+
+### Q-028 — CLAUDE.md qonuni
+- Foydalanuvchi: **"claude.md ga qonun qo'shib qo'y: har sessiya boshlanganda claude.md ni o'qib chiqishing shart, keyin masterprompt,
+  qlindi.md, task.md va qolgan md'larni"** → `CLAUDE.md` "QONUN" bo'limi (`7a8bf25`); `AGENTS.md` `verify` tavsifi tuzatildi.
+- Sinov (D115): Claude — alohida agent qonunni to'g'ri talqin qildi (tartib, to'liq o'qish, birinchi javobdagi qator, siqilishdan
+  keyin ham). Codex — sinalmadi: config'dagi model ChatGPT akkauntida mavjud emas (400 `model_not_found`); config o'zgartirilmadi.
+- Foydalanuvchi: "o'zing run qilib ber" → `npm run dev` fonda, `/play` 200, brauzerda ochildi.
+
+### Q-029 — TASK 009 natija
+- Foydalanuvchi: **"ishni davom et"**, **"tasklarni qilishni davom et"** → reja `task.md` 009.1–009.5, D-033.
+- Commit'lar: `93643d1` (shared, game-logic, game-physics), `e490a1a` (runtime, render, UI, e2e), release.
+- **Mutatsiyalar:** devor orqasida HE zarari; qaytarish o'chsa; flash burchagi e'tiborsiz; tugma bosilganda otish; tutun
+  dumalayotganda portlasa — qizil. **Flash uchun devor tekshiruvi olib tashlansa — avval yashil edi** (test bo'shlig'i): test qo'shildi
+  (o'yinchi portlashdan oldin devor orqasiga o'tadi) → mutatsiya qizil.
+- Skrinshot orqali: birinchi e2e'da portlash ko'rinmadi (chap tugma granatani kadrdan uzoqqa otgan) va tutun to'q kulrang edi
+  (quyoshga teskari tomon) → e2e'da yumshoq otish, tutunga emissive; qayta ko'rildi (`10-explosion`, `11-flash`, `12-smoke`).
+- `test:e2e:dev` foydalanuvchi uchun ochilgan dev server bilan to'qnashdi ("Another next dev server is already running") — o'zim
+  ochgan server vaqtincha to'xtatildi, test o'tgach qayta ishga tushirildi (`/play` 200).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 109 fayl, typecheck + scripts, 240 test: web 78, shared 30, game-logic 86,
+  game-physics 46; `check:node`, build), lint 0, `test:e2e` 69/69, `test:e2e:dev` 69/69.
+- Avtomatik tekshirilmagan: granata otish "hissi" (kuch, yoy) va tutun zichligi real o'yinda — qo'lda ko'rish kerak.
+
+## S-006 (davomi, 2) · 2026-12-16 · TASK 010 — raundlar (0.6.0)
+
+### Q-030 — Boshlash asosi
+- Qonun bo'yicha 12 ta hujjat to'liq o'qildi (CLAUDE.md → … → AGY.md). Oldingi siqilishdan keyin o'qilmagani — o'z xatoim, AIOS
+  `XATOLAR.md` ga yozildi.
+- Foydalanuvchi: **"davom et"** — "Phase 3 ni 010/011/012 ga bo'lib, raqib o'rnida mashq nishonlari bilan boshlaymizmi?" savoliga
+  javob; taklif qabul qilindi deb talqin qilindi (S-002 dagidek). D-017 javobsiz — default config'da, tasdiq ochiq.
+
+### Q-031 — Natija
+- Commit'lar: `1231479` (shared, game-logic), `b2bd45f` (runtime, UI, e2e), release. Qaror D-034.
+- **Tuzatilgan (commit'dan oldin):** `Math.ceil(-1e-9)` → `-0` (match oxirida soniya `-0`, test ushladi) → `Math.max(0, …)`.
+- **UX muammosi topildi:** simulyatsiya menyu ostida ishlaydi (D-027) → 1-raund o'yinchi "O'ynash"ni bosguncha o'tib ketardi. Match
+  birinchi kirishda boshlanadi. E2E endi bosishdan oldin muzlatishdan uzoqroq kutadi; effekt olib tashlansa e2e qizil
+  ("live 114.063").
+- **Mutatsiyalar (9/9 qizil):** vaqt tugasa hujumchi yutsa; eliminatsiya tartibi; tomon almashish `>=`; muzlatishda otish; raundda
+  nishon qayta tursa; yangi raundda hitbox yoqilmasa (**avval yashil edi** — test faqat HP'ni ko'rardi; 2-raundda o'q tegishi va
+  `targetDeathAge` tekshiruvi qo'shildi → qizil, ikki variantda); granata qaytarilsa; e2e: match o'yinchisiz boshlansa.
+- Skrinshotlar ko'rildi: `13-round-freeze` (banner, 0 : 0, 0:05), `14-round-won` ("Raund sizniki", 1 : 0, kill feed 3 ta).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 115 fayl, typecheck + scripts, 257 test: web 83, shared 33, game-logic 95,
+  game-physics 46; `check:node`, build), lint 0, `test:e2e` 79/79, `test:e2e:dev` 79/79 (dev server vaqtincha to'xtatilib, qayta
+  ishga tushirildi).
+- Avtomatik tekshirilmagan: raund vaqti va muzlatish uzunligi o'yin hissi bo'yicha (5 s / 1:55) — qo'lda o'ynab ko'rish kerak.

@@ -156,13 +156,41 @@
 - [x] First-person qurol modeli/animatsiyasi (original low-poly) — TASK 008 (granata — TASK 009)
 
 ## Phase 3 — Round & game rules
-- [ ] Jamoalar: Hujumchilar (`attack`) / Himoyachilar (`defense`) (D-009)
+> 2026-12-16: Phase 3 bo'linishi — foydalanuvchi taklifga "davom et" dedi (S-006): TASK 010 raundlar (raqib — mashq nishonlari),
+> TASK 011 bomba, TASK 012 pul iqtisodi + xarid + scoreboard. D-017 (15 raund) — default, tasdiq hali yo'q.
+
+### TASK 010 — Jamoalar, raund holat mashinasi, g'alaba shartlari (nishonlarga qarshi)
+> ✅ 0.6.0 (2026-12-16). Qaror: D-034. `/play?mode=rounds`, bosh menyuda "Raundlar".
+- [x] 010.1 `shared`: `Team` (`attack` / `defense`), `MatchRulesConfig` (muzlatish, raund, raund oxiri vaqtlari, 15 raund, 8 g'alaba,
+      7-raunddan keyin tomon almashishi; nishonlarga qarshi — almashmaydi), validator va testlar
+- [x] 010.2 `game-logic`: `stepMatch` (sof, tick bilan): freeze → live → roundEnd → … → matchEnd; eliminatsiya, vaqt tugasa —
+      himoyachilar; hisob guruhda qoladi (tomon almashganda ham); durang; unit testlar
+- [x] 010.3 Runtime: `mode: 'rounds'` — muzlatishda harakat va otish yo'q (qarash bor), nishonlar raund oxirigacha yotadi, yangi raundda
+      hamma joyiga (o'yinchi spawn'da, qurol va granatalar yangi), granata qaytarilmaydi, `restartMatch`, HUD/debug; integratsiya testlari
+- [x] 010.4 UI: hisob, raund raqami, taymer, raund/match natijasi yozuvi; bosh menyuda "Raundlar"; pauza menyusida "Qaytadan
+      boshlash"; match o'yinchi birinchi marta kirganda boshlanadi
+- [x] 010.5 E2E (muzlatish, sichqoncha bilan uchta boshga o'q, raund g'alabasi, 2-raund, qaytadan boshlash), hujjatlar, 0.6.0 —
+      257 test, e2e 79/79 ikkala rejimda
+
+### TASK 011 — Bomba (reja)
+- [ ] Xaritaga bombsite zonalari (sensor), bomba tashish/tushirish/olish, faqat bombsite'da qo'yish, plant vaqti, taymer, portlash;
+      defuse (vaqt, to'xtatilsa qaytadan); raund holatlari `bombPlanted`, g'alaba sabablari — portlash / zararsizlantirish
+
+### TASK 012 — Pul iqtisodi, xarid, scoreboard (reja)
+- [ ] Boshlang'ich pul, mukofotlar (kill, raund g'alaba/mag'lubiyat, ketma-ket mag'lubiyat, plant), maksimum; buy zone + buy time +
+      buy menu (narxlar `price` da); qurol raunddan raundga saqlanadi; scoreboard
+
+### Phase 3 — funksiyalar ro'yxati
+- [x] Jamoalar: Hujumchilar (`attack`) / Himoyachilar (`defense`) (D-009) — TASK 010
 - [ ] 5v5 slotlar, bot bilan to'ldirish
-- [ ] Raund state machine: freeze time → buy time → live → bomb planted → round end
+- [~] Raund state machine: freeze time → buy time → live → bomb planted → round end — TASK 010: freeze → live → round end → match end;
+      buy time — TASK 012, bomb planted — TASK 011
 - [ ] Bomba: tashish, tushirish, olish, faqat bombsite'da qo'yish (sensor), plant vaqti
 - [ ] Defuse: vaqt, defuse kit bilan tezroq, to'xtatilsa qaytadan
-- [ ] G'alaba shartlari (eliminatsiya, portlash, zararsizlantirish, vaqt tugashi)
-- [ ] Match formati: 15 raund (D-017 tasdiqlash), tomon almashishi
+- [~] G'alaba shartlari (eliminatsiya, portlash, zararsizlantirish, vaqt tugashi) — eliminatsiya va vaqt: TASK 010; portlash va
+      zararsizlantirish: TASK 011
+- [~] Match formati: 15 raund (D-017 tasdiqlash), tomon almashishi — TASK 010: config (default), mantiq va testlar; nishonlarga qarshi
+      tomon almashmaydi (D-034). D-017 tasdig'i ochiq
 - [ ] Pul iqtisodi: boshlang'ich pul, kill mukofoti, raund g'alaba/mag'lubiyat bonusi, ketma-ket mag'lubiyat bonusi, plant bonusi, maksimum
 - [ ] Buy menu (UI), buy zone (sensor), buy time
 - [ ] Scoreboard

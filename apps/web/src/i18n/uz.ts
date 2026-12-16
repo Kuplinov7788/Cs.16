@@ -9,7 +9,7 @@ export const uz = {
     playRounds: 'Raundlar',
     playRoundsHint:
       "Siz — Hujumchilar: har raundda 3 ta nishonni vaqt tugaguncha yiqiting. 15 raund, 8 ta g'alaba o'yinni yutadi",
-    version: 'Prototip v0.5 · single-player',
+    version: 'Prototip v0.6 · single-player',
     notYet: "Multiplayer, bot'lar, bomba va pul tizimi keyingi bosqichlarda qo'shiladi.",
   },
   rounds: {

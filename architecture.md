@@ -32,7 +32,7 @@ brauzerda (prediction) va serverda (authority) ishlaydi.
 | Modul | Holat | Mas'uliyat | Mas'uliyati EMAS |
 |---|---|---|---|
 | `packages/shared` | ✅ | Tiplar, `Vec3` math, **barcha config** (movement, physics, controls, mouse, render, weapons, combat, targets), Zod schema'lar (settings, kelajakda protokol), map tiplari, `HitZone`, `CharacterCollider` / `HitscanWorld` interfeyslari | Runtime logika, Rapier, React |
-| `packages/game-logic` | ✅ | Deterministik o'yin qoidalari: harakat (`stepMovement`), qarash (`applyLookDelta`), qurollar (`stepWeapons`, `resolveShot`), zarar modeli (`applyDamage`, HP/zirh — D-029), xaritalar (data). Kelajakda: raund, iqtisod, bomba, bot qarorlari | Rendering, DOM, Rapier'ga to'g'ridan bog'lanish |
+| `packages/game-logic` | ✅ | Deterministik o'yin qoidalari: harakat (`stepMovement`), qarash (`applyLookDelta`), qurollar (`stepWeapons`, `resolveShot`), zarar modeli (`applyDamage`, HP/zirh — D-029), raundlar (`stepMatch` — D-034), xaritalar (data). Kelajakda: iqtisod, bomba, bot qarorlari | Rendering, DOM, Rapier'ga to'g'ridan bog'lanish |
 | `packages/game-physics` | ✅ | Rapier world, xaritadan collider qurish, `CharacterBody` (KCC), fixed timestep, collision groups, raycast / shape query / projectile / sensor API | O'yin qoidalari, React, three.js |
 | `apps/web` | ✅ | Next.js UI, R3F rendering, `GameRuntime` (modullarni bog'laydi), input, HUD, sozlamalar | Avtoritativ qarorlar (multiplayer'da) |
 | `apps/game-server` | 📋 | Colyseus room'lar, avtoritativ simulyatsiya, input validatsiya, lag compensation, matchmaking, private room | UI |
@@ -106,14 +106,15 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   └── game-server/                  # 📋 README (reja)
 ├── packages/
 │   ├── shared/src/
-│   │   ├── config/                   # movement, physics, controls, mouse, render, weapons, combat, targets, settings (Zod)
+│   │   ├── config/                   # movement, physics, controls, mouse, render, weapons, combat, targets, rules, settings (Zod)
 │   │   ├── math/vec3.ts
-│   │   └── types/                    # input, player, character, combat (HitZone), map, weapon, hitscan
+│   │   └── types/                    # input, player, character, combat (HitZone), map, match (Team), weapon, hitscan
 │   ├── game-logic/src/
 │   │   ├── combat/                   # HealthState, applyDamage (zona × zirh/dubulg'a, o'lim)
 │   │   ├── movement/                 # stepMovement, wishDirection, movementState
 │   │   ├── look/                     # applyLookDelta
 │   │   ├── weapons/                  # stepWeapons, resolveShot, aim (spread), random (deterministik hash)
+│   │   ├── rules/                    # stepMatch: raund fazalari, g'alaba, hisob, tomon almashishi (D-034)
 │   │   └── maps/                     # MapDefinition'lar (training: nishonlar bilan)
 │   └── game-physics/src/
 │       ├── rapier.ts                 # initPhysics (idempotent WASM init)
@@ -148,6 +149,9 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
    `updateGrenades()` → `grenadeDetonates()` → `detonate()`: HE — `lineOfSight` + `explosionDamageAt` → `damageTarget()`; flash —
    `lineOfSight` + `flashAmount` → o'yinchi ko'rligi (`getFlashAmount`, `FlashOverlay`); smoke — bulut ro'yxati (`forEachSmoke`).
    Render: `GrenadeEffects` (uchayotgan granata, olov shari, tutun `InstancedMesh`).
+   Raundlar (D-034, `mode: 'rounds'`): tick boshida muzlatish bo'lsa input `holdStill` / `holdFire` dan o'tadi; tick oxirida
+   `stepRound()` → `stepMatch({ alive })` (o'yinchi tomoni 1, nishonlar tomoni — tirik nishonlar soni); `roundStart` →
+   `resetRound()` (spawn, qurollar, nishonlar, granatalar); faza o'zgarsa HUD darhol. `RoundPanel` (hisob, taymer, banner).
 4. HUD: runtime har ~100 ms snapshot'ni Zustand `hudStore` ga yozadi; hit va kill hodisalari store'ga darhol (kill feed: 5 ta, 5 s).
    Nishon animatsiyasi: `targetDeathAge` / `targetRespawnAge` (interpolatsiyalangan) → `TargetsView` yiqilish burchagi; nishon
    harakatlanayotgan kadrlarda soya xaritasi qayta chiziladi (D-027, D-029).

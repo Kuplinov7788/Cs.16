@@ -1,17 +1,15 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-16, S-006 yakuni (TASK 009, 0.5.0). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-16, S-006 yakuni (TASK 010, 0.6.0). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
-**Phase 3 — Round & game rules.** Phase 2 yopildi (006–009). Avval bo'linishni foydalanuvchiga tasdiqlatish kerak
-(Phase 2 da ham shunday bo'lgan, 2026-12-15). Taklif (`task.md` Phase 3 ro'yxati asosida):
-- TASK 010 — jamoalar (`attack` / `defense`), raund holat mashinasi (freeze → buy → live → round end), g'alaba shartlari, raund
-  taymeri — avval mashq nishonlari bilan (bot'larsiz), HUD'da raund/vaqt.
-- TASK 011 — bomba: tashish, bombsite sensori, plant/defuse, portlash; xaritaga bombsite zonalari.
-- TASK 012 — pul iqtisodi, buy zone + buy menu (narxlar `price` maydonida tayyor), scoreboard.
-- Ochiq savol: **D-017** (match formati — 15 raund?) foydalanuvchi tasdig'ini kutadi.
-Raqib bo'lmasa raund ma'nosiz: TASK 010 da raqib vazifasini mashq nishonlari bajaradi yoki Phase 5 (bot'lar) oldinroq olinadi —
-bu ham bo'linish savoli bilan birga so'raladi.
+**Phase 3 — TASK 011: bomba** (bo'linish qabul qilingan, `task.md`). Rejani `task.md` da 011.x qadamlariga bo'lib boshlash:
+- xarita: bombsite zonalari (`createSensorBox` tayyor), Training Yard'ga 1 ta bombsite (original joy, D-009);
+- `game-logic`: bomba holati (tashish, tushirish, olish, plant vaqti — bombsite ichida va to'xtab, taymer, defuse — to'xtatilsa
+  qaytadan, defuse kit — TASK 012 bilan), `stepMatch` ga `bombPlanted` faza va g'alaba sabablari (portlash, zararsizlantirish);
+  plant qilingandan keyin hujumchilar yiqilsa ham raund davom etadi;
+- nishonlarga qarshi rejimda o'yinchi bombani qo'yadi, vaqt — portlashgacha; himoya tomoni (defuse) — bot'lar bilan (Phase 5).
+- Ochiq savol (so'ralmagan, javob kutmaydi): D-017 (15 raund yoki MR15) — default config'da.
 
 TASK 007 dan qolgan (Phase 5 bilan): o'yinchi HP/o'limi + spectator kamera, harakatlanuvchi hitbox'lar (har tick poza, cho'kish).
 
@@ -19,7 +17,7 @@ TASK 005 qoldig'i — yopildi (0.3.2): BR-003, BR-008 (D-031), BR-015 (D-032), B
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 240/240 test, `check:node`, e2e 69/69 ikkala rejimda).
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 257/257 test, `check:node`, e2e 79/79 ikkala rejimda).
 3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play`; avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
@@ -40,6 +38,9 @@ TASK 005 qoldig'i — yopildi (0.3.2): BR-003, BR-008 (D-031), BR-015 (D-032), B
   granata turi faqat `weapons.ts` ma'lumoti. Snaryadlar `updateGrenades()` da step'dan keyin o'qiladi.
 - `test:e2e:dev` ikkinchi `next dev` ni ishga tushiradi: 3000-portda dev server ochiq bo'lsa "Another next dev server is already
   running" bilan yiqiladi — avval uni to'xtat (o'zing ochgan bo'lsa), keyin qayta ishga tushir.
+- Raundlar (D-034): match o'yinchi birinchi kirganda boshlanadi (`GameShell` → `restartMatch`); rounds rejimida nishon faqat
+  `resetRound` da turadi. Yangi holat (bomba, pul) qo'shsang — raund boshida tiklanishini `resetRound` da yoz va testda tekshir.
+  Raund vaqti tick'larda (`ticksFor`), float emas.
 - `UserSettings` ga maydon qo'shilsa: `settingsStore` dagi `selectUserSettings` / `partialize` va `parseUserSettings` testlari ham.
 - CSP nonce bilan `apps/web/src/security/csp.ts` + `src/proxy.ts` da (D-032): yangi tashqi resurs (font, CDN, WebSocket) qo'shilsa —
   shu yerda yangila; root layout'dagi `await connection()` ni olib tashlama (statik sahifada skriptlar bloklanadi, o'yin yuklanmaydi).
@@ -58,6 +59,8 @@ TASK 005 qoldig'i — yopildi (0.3.2): BR-003, BR-008 (D-031), BR-015 (D-032), B
 Real sichqoncha hissi (DPI, flick — BR-001), fullscreen + Keyboard Lock (Ctrl+W), turli brauzerlar (Safari/Firefox), past FPS qurilmalar.
 
 ## Tarix
+- **S-006 (TASK 009 dan keyin) handoff:** "Phase 3 — bo'linishni tasdiqlatish, keyin TASK 010." → foydalanuvchi "davom et" dedi,
+  taklif qilingan bo'linish qabul qilindi, TASK 010 bajarildi (D-034), 0.6.0.
 - **S-006 (TASK 008 dan keyin) handoff:** "Phase 2 — TASK 009: granatalar." → shu sessiyada foydalanuvchi "ishni davom et" /
   "tasklarni qilishni davom et" dedi, TASK 009 bajarildi (D-033), 0.5.0.
 - **S-005 handoff:** "Phase 2 — TASK 008 (scope, pichoq, first-person qurol modeli; viewmodel drei `Hud` bilan)." → S-006 da

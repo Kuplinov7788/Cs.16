@@ -110,6 +110,8 @@
 - **Sana:** 2026-12-14 · **Holat:** Vaqtinchalik (default), Phase 3 da foydalanuvchi bilan tasdiqlanadi
 - **Default:** maksimum 15 raund; 8 g'alaba qozongan jamoa yutadi; 7-raunddan keyin tomonlar almashadi.
 - **Ochiq savol:** "15 raund" — jami 15 raundmi yoki har tomonga 15 tami (MR15)?
+- **TASK 010 (2026-12-16):** default amalga oshirildi — `DEFAULT_MATCH_RULES` (`maxRounds` 15, `halftimeAfterRound` 7). MR15 kerak
+  bo'lsa — config'da `maxRounds: 30`, `halftimeAfterRound: 15` (mantiq o'zgarmaydi; juft formatda durang mumkin). Tasdiq hali yo'q.
 
 ## D-018 — Harakat modeli
 - **Sana:** 2026-12-14 · **Holat:** Qabul qilindi
@@ -258,35 +260,6 @@
 - **Himoya:** `game-logic` unit testlari (zoom sikli, bolt qaytishi, bekor qilish, pichoq zarbalari), runtime integratsiya testlari
   (FOV, sezgirlik, HUD darhol, snayper headshot, pichoq masofasi), `viewmodelModel.test.ts`, e2e (pichoq, qurol tanlash, prizma).
 
-## D-033 — Granatalar: portlovchi, ko'r qiluvchi, tutun
-- **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (TASK 009, 0.5.0)
-- **Qaror:**
-  - Qurol union'iga `grenade` turi (`effect`: `explosive` / `flash` / `smoke`). Original nomlar (D-009): **Guldurak HE** (×1),
-    **Chaqin FB** (×2), **Tuman SG** (×1). Hammasi slot 4 da: 4 — tanlangan tur (qolgani bor bo'lsa), 4 ni qayta bosish — keyingi tur.
-  - Otish: tugma bosilganda cheka tortiladi (`grip`), hamma tugma qo'yib yuborilganda otiladi; chap — kuchli (15 m/s), o'ng —
-    yumshoq (7 m/s), ikkalasi — o'rtacha. Yo'nalish — qarash + 6° yuqoriga, o'yinchi tezligi qo'shiladi. Granata ko'zdan 0.3 m
-    oldinda paydo bo'ladi (devor yaqin bo'lsa, undan oldinda). Tur tugasa — otish harakatidan keyin keyingi tur, hech narsa qolmasa
-    — oldingi qurol. Cheka tortilgan holda qurol almashtirilsa, granata qo'lda qoladi (sarflanmaydi).
-  - Snaryad — Rapier dinamik shar, CCD bilan, faqat dunyodan sakraydi (`createProjectile`). Portlash: HE/flash — fitil 1.6 s;
-    smoke — kamida 1 s dan keyin tezlik ≤ 0.4 m/s bo'lganda, eng kechi 6 s. `killY` dan pastga tushgan granata portlamaydi.
-  - HE: zarar markazda 98, radius 7 m da chiziqli 0 gacha; nishonning ko'krak markaziga ko'rish chizig'i (`lineOfSight`, faqat
-    statik dunyo) bo'lmasa zarar yo'q; zirh `chest` zonasi bo'yicha (pen 0.5). O'yinchiga o'z granatasidan zarar yo'q — o'yinchi
-    HP'si hali yo'q (Phase 5).
-  - Flash: ko'rlik = `maxBlindSeconds` (4 s) × masofa omili (22 m da 0) × burchak omili (qarash yo'nalishidan 55° ichida 1, orqada
-    0.15); ko'rish chizig'i bo'lmasa 0. Oq ekran oxirgi 1.2 s da so'nadi; yangi kuchsizroq flash uzoqroq ko'rlikni qisqartirmaydi.
-  - Smoke: radius 3.6 m, 15 s; 1.2 s da o'sadi va oxirida shuncha vaqtda yupqalashadi. Bulut shaffof emas (ko'rinishni to'sadi);
-    o'q tutundan o'tadi (janr odati), bot'lar ko'rishi Phase 5 da shu hajmni hisobga oladi.
-  - Mashq: portlagan granata egasiga qaytadi (`refillGrenades`, standart true).
-  - Render: uchayotgan granata (aylanadi), olov shari (HE to'q sariq, flash oq), tutun — bitta `InstancedMesh` dagi shaffof
-    bo'lmagan bo'laklar (`smokeModel.ts`, deterministik, o'rtasi yopiq — test). Soya tashlamaydi (D-027). Oq ekran — DOM overlay, har
-    kadr runtime'dan (`FlashOverlay`), HUD store'siz. Qo'ldagi granata modeli va otish/yumshoq otish animatsiyasi.
-- **Rad etilgan:** tugma bosilganda darhol otish (janrda cheka tortib, qo'yib yuborganda otiladi; aniq nishonlash uchun kerak);
-  tutunni sprite/partikl bilan chizish (shaffof, ko'rinishni ishonchli to'smaydi, tartiblash muammosi); portlash uchun point light
-  (yorug'lik soni o'zgarsa shader qayta kompilyatsiya, D-027).
-- **Himoya:** `game-logic` unit testlari (otish holati, turlar, zarar/ko'rlik/tutun formulalari, portlash sharti), `lineOfSight`
-  fizika testi, runtime integratsiya testlari (devor orqasida HE zarari va flash yo'q, qarash burchagi, tutun hayoti, qaytarish),
-  `smokeModel.test.ts`, e2e (portlash, oq ekran, tutun, skrinshotlar).
-
 ## D-031 — Packages oddiy Node'da: native type stripping, build qadamisiz (BR-008)
 - **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (foydalanuvchi: "ochiq qolgan tasklarni bajarishni boshlaver")
 - **Qaror:**
@@ -316,3 +289,57 @@
 - **Rad etilgan:** SRI (`experimental.sri`, statik qoladi) — sinab ko'rildi: App Router sahifasida 6 ta inline skript (`self.__next_f`)
   integrity'siz qoladi, `'unsafe-inline'` siz o'yin yuklanmaydi; nonce'siz CSP (0.1.1 holati) — inline skriptlarga ochiq.
 - **Himoya:** `csp.test.ts` (direktivalar), e2e (har skriptda nonce, har so'rovda yangi nonce, konsolda CSP xatosi yo'q).
+
+## D-033 — Granatalar: portlovchi, ko'r qiluvchi, tutun
+- **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (TASK 009, 0.5.0)
+- **Qaror:**
+  - Qurol union'iga `grenade` turi (`effect`: `explosive` / `flash` / `smoke`). Original nomlar (D-009): **Guldurak HE** (×1),
+    **Chaqin FB** (×2), **Tuman SG** (×1). Hammasi slot 4 da: 4 — tanlangan tur (qolgani bor bo'lsa), 4 ni qayta bosish — keyingi tur.
+  - Otish: tugma bosilganda cheka tortiladi (`grip`), hamma tugma qo'yib yuborilganda otiladi; chap — kuchli (15 m/s), o'ng —
+    yumshoq (7 m/s), ikkalasi — o'rtacha. Yo'nalish — qarash + 6° yuqoriga, o'yinchi tezligi qo'shiladi. Granata ko'zdan 0.3 m
+    oldinda paydo bo'ladi (devor yaqin bo'lsa, undan oldinda). Tur tugasa — otish harakatidan keyin keyingi tur, hech narsa qolmasa
+    — oldingi qurol. Cheka tortilgan holda qurol almashtirilsa, granata qo'lda qoladi (sarflanmaydi).
+  - Snaryad — Rapier dinamik shar, CCD bilan, faqat dunyodan sakraydi (`createProjectile`). Portlash: HE/flash — fitil 1.6 s;
+    smoke — kamida 1 s dan keyin tezlik ≤ 0.4 m/s bo'lganda, eng kechi 6 s. `killY` dan pastga tushgan granata portlamaydi.
+  - HE: zarar markazda 98, radius 7 m da chiziqli 0 gacha; nishonning ko'krak markaziga ko'rish chizig'i (`lineOfSight`, faqat
+    statik dunyo) bo'lmasa zarar yo'q; zirh `chest` zonasi bo'yicha (pen 0.5). O'yinchiga o'z granatasidan zarar yo'q — o'yinchi
+    HP'si hali yo'q (Phase 5).
+  - Flash: ko'rlik = `maxBlindSeconds` (4 s) × masofa omili (22 m da 0) × burchak omili (qarash yo'nalishidan 55° ichida 1, orqada
+    0.15); ko'rish chizig'i bo'lmasa 0. Oq ekran oxirgi 1.2 s da so'nadi; yangi kuchsizroq flash uzoqroq ko'rlikni qisqartirmaydi.
+  - Smoke: radius 3.6 m, 15 s; 1.2 s da o'sadi va oxirida shuncha vaqtda yupqalashadi. Bulut shaffof emas (ko'rinishni to'sadi);
+    o'q tutundan o'tadi (janr odati), bot'lar ko'rishi Phase 5 da shu hajmni hisobga oladi.
+  - Mashq: portlagan granata egasiga qaytadi (`refillGrenades`, standart true).
+  - Render: uchayotgan granata (aylanadi), olov shari (HE to'q sariq, flash oq), tutun — bitta `InstancedMesh` dagi shaffof
+    bo'lmagan bo'laklar (`smokeModel.ts`, deterministik, o'rtasi yopiq — test). Soya tashlamaydi (D-027). Oq ekran — DOM overlay, har
+    kadr runtime'dan (`FlashOverlay`), HUD store'siz. Qo'ldagi granata modeli va otish/yumshoq otish animatsiyasi.
+- **Rad etilgan:** tugma bosilganda darhol otish (janrda cheka tortib, qo'yib yuborganda otiladi; aniq nishonlash uchun kerak);
+  tutunni sprite/partikl bilan chizish (shaffof, ko'rinishni ishonchli to'smaydi, tartiblash muammosi); portlash uchun point light
+  (yorug'lik soni o'zgarsa shader qayta kompilyatsiya, D-027).
+- **Himoya:** `game-logic` unit testlari (otish holati, turlar, zarar/ko'rlik/tutun formulalari, portlash sharti), `lineOfSight`
+  fizika testi, runtime integratsiya testlari (devor orqasida HE zarari va flash yo'q, qarash burchagi, tutun hayoti, qaytarish),
+  `smokeModel.test.ts`, e2e (portlash, oq ekran, tutun, skrinshotlar).
+
+## D-034 — Raundlar: sof holat mashinasi, nishonlarga qarshi rejim
+- **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (TASK 010, 0.6.0; Phase 3 bo'linishiga foydalanuvchi "davom et" dedi)
+- **Qaror:**
+  - Raund qoidasi — sof funksiya `stepMatch(state, { alive }, rules, dt)` (`game-logic/rules`), vaqt butun tick'larda (client va
+    kelajakdagi server bir xil hisoblaydi). Fazalar: `freeze` → `live` → `roundEnd` → (`freeze` …) → `matchEnd`. Bomba holatlari — TASK 011.
+  - G'alaba: hujumchilar qolmasa — himoyachilar (ikkala tomon bir tick'da yiqilsa ham); himoyachilar qolmasa — hujumchilar; vaqt
+    tugasa — himoyachilar. Raund oxirida o'ldirish natijani o'zgartirmaydi. Muzlatishda hech narsa hal bo'lmaydi.
+  - Hisob guruh (`Squad` 0/1) bo'yicha: tomonlar almashganda guruh hisobini saqlaydi (`swapped` — `round > halftimeAfterRound`).
+    Match `roundsToWin` (15 dan 8) ga yetganda yoki `maxRounds` tugaganda tugaydi; juft formatda teng bo'lsa — durang.
+  - Config (`shared/config/rules.ts`): muzlatish 5 s (xarid TASK 012 da qo'shiladi), raund 115 s, raund oxiri 5 s, D-017 formati.
+  - Nishonlarga qarshi rejim (`/play?mode=rounds`, `TARGET_ROUNDS_RULES`): o'yinchi — 0-guruh, doim hujumchi; nishonlar — himoyachilar.
+    Tomon almashmaydi: nishonlarning maqsadi yo'q, himoyada vaqtni kutish bilan yutilardi. O'yinchi tirik hisoblanadi (HP'si Phase 5 da).
+  - Runtime: muzlatishda yurish/sakrash va otish/prizma/cheka bloklanadi (input baribir o'qiladi — muzlatishda bosilgan tugma
+    keyin otmaydi), qarash va cho'kish bor. Raundda nishon qayta turmaydi; yangi raund (`roundStart`) — o'yinchi spawn'da, yangi
+    qurollar va granatalar, hamma nishon to'liq HP/zirh bilan, uchayotgan granata va tutun yo'qoladi. Granata raund ichida qaytarilmaydi.
+  - Match o'yinchi birinchi marta o'yinga kirganda (pointer lock) boshidan boshlanadi — simulyatsiya menyu ostida ham ishlaydi (D-027),
+    aks holda 1-raund menyu o'qilayotganda o'tib ketardi (e2e mutatsiya bilan tasdiqlandi). Keyin Esc bilan menyu ochilsa ham soat
+    yuradi (multiplayer'dagidek). Pauza menyusida "Qaytadan boshlash" (`restartMatch`).
+  - HUD: hisob (Siz · tomon), raund N/15, taymer (oxirgi 10 s qizil), raund/match natijasi yozuvi; faza o'zgarganda HUD darhol
+    yuboriladi, soniyalar butun (React render sekundiga bir marta).
+- **Rad etilgan:** Phase 5 (bot'lar) ni oldinroq olish — raund qoidasini bot'larsiz ham to'liq sinash mumkin, bot'lar keyin shu
+  mashinaga ulanadi; raund vaqtini float'da sanash (mashinalar orasida tick farqi); menyuda soatni to'xtatish (multiplayer'da bo'lmaydi).
+- **Himoya:** `match.test.ts` (9), `config.test.ts` (qoidalar validatori), runtime integratsiya testlari (5: muzlatish, g'alaba va
+  2-raund — nishonga o'q yana tegadi, vaqt va match oxiri + qaytadan boshlash, granatalar), e2e (8 tekshiruv). Mutatsiyalar 9/9 qizil.

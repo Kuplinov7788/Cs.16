@@ -3,7 +3,19 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0.x` — prototip davri).
 
 ## [Unreleased]
-- Phase 3 (raund va o'yin qoidalari) — bo'linish tasdiqlanishi kerak (`next-session.md`).
+- Phase 3 davomi: TASK 011 (bomba).
+
+## [0.6.0] — 2026-12-16 — TASK 010: raundlar (D-034)
+### Added
+- **Raundlar** (bosh menyu → "Raundlar", `/play?mode=rounds`): siz — Hujumchilar, mashq nishonlari — Himoyachilar. Har raundda uchala
+  nishonni vaqt (1:55) tugaguncha yiqiting; 15 raund, 8 g'alaba o'yinni yutadi.
+- Raund boshida 5 s muzlatish (atrofga qarash mumkin, yurish va otish yo'q), raund oxirida 5 s natija, keyin hamma joyiga qaytadi
+  (o'qlar va granatalar yangi, nishonlar turadi).
+- HUD: hisob, raund raqami, taymer, "Raund sizniki / boy berildi", "G'alaba / Mag'lubiyat"; pauza menyusida "Qaytadan boshlash".
+- Raund qoidalari serverga tayyor sof funksiya sifatida (tomon almashishi va durang bilan, nishonlarga qarshi tomon almashmaydi).
+- Testlar 240 → 257, e2e 69 → 79.
+### Changed
+- `qlindi.md` va `decisions.md` bo'limlari xronologik tartibga keltirildi (matn o'zgarmadi).
 
 ## [0.5.0] — 2026-12-16 — TASK 009: granatalar (D-033)
 ### Added
