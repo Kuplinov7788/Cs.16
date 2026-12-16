@@ -69,8 +69,8 @@ interface ViewmodelResources {
 const createResources = (): ViewmodelResources => {
   const scene = new Scene();
   const camera = new PerspectiveCamera(DEFAULT_RENDER_CONFIG.viewmodelFovDeg, 1, 0.01, 5);
-  scene.add(new AmbientLight('#ffffff', 1.1));
-  const key = new DirectionalLight('#fff1dc', 2.2);
+  scene.add(new AmbientLight('#ffffff', 1.8));
+  const key = new DirectionalLight('#fff1dc', 2.8);
   key.position.set(0.6, 1, 0.4);
   scene.add(key);
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.2 });

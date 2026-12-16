@@ -14,6 +14,8 @@ const config = {
   bobPerMeter: DEFAULT_RENDER_CONFIG.viewmodelBobPerMeter,
   muzzleFlashSeconds: DEFAULT_RENDER_CONFIG.muzzleFlashSeconds,
 };
+/** Closest a part's back face may come to the viewmodel camera, m. */
+const MIN_PART_DISTANCE = 0.1;
 const rest: ViewmodelAnimationInput = {
   deploy: 1,
   reload: null,
@@ -34,13 +36,27 @@ describe('viewmodel models (TASK 008)', () => {
     }
   });
 
-  it('every part has a positive size and sits in front of the camera (no clipping through the near plane)', () => {
+  it('every part is at least 10 cm in front of the camera: nothing grows huge or cuts through the near plane', () => {
     for (const [kind, model] of Object.entries(VIEWMODELS)) {
       for (const part of model.parts) {
         expect(part.size.every((v) => v > 0), `${kind}/${part.name}`).toBe(true);
-        expect(model.offset[2] + part.center[2] - part.size[2] / 2, `${kind}/${part.name}`).toBeLessThan(0.3);
+        const backFace = model.offset[2] + part.center[2] + part.size[2] / 2;
+        expect(backFace, `${kind}/${part.name}`).toBeLessThanOrEqual(-MIN_PART_DISTANCE);
       }
-      expect(model.offset[2]).toBeLessThan(0);
+    }
+  });
+
+  it('the weapon sits in the lower right quarter of the view and its front reaches towards the centre', () => {
+    const tanHalf = Math.tan(((DEFAULT_RENDER_CONFIG.viewmodelFovDeg / 2) * Math.PI) / 180);
+    const aspect = 16 / 9;
+    for (const [kind, model] of Object.entries(VIEWMODELS)) {
+      const [x, y, z] = model.offset;
+      const ndcX = x / (-z * tanHalf * aspect);
+      const ndcY = y / (-z * tanHalf);
+      expect(ndcX, kind).toBeGreaterThan(0.1);
+      expect(ndcX, kind).toBeLessThan(0.5);
+      expect(ndcY, kind).toBeLessThan(-0.25);
+      expect(ndcY, kind).toBeGreaterThan(-0.75);
     }
   });
 });

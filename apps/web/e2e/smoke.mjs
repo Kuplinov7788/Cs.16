@@ -157,7 +157,7 @@ const run = async () => {
     check('game loads (Rapier WASM + map)', true);
     await page.waitForFunction(() => Boolean(window.__TACTICAL_DEBUG__), null, { timeout: 10_000 });
     const cfg = await page.evaluate(() => window.__TACTICAL_DEBUG__.config());
-    const [rifleCfg, pistolCfg] = cfg.loadout;
+    const [rifleCfg, pistolCfg, knifeCfg] = cfg.loadout;
     const RIFLE = { name: rifleCfg.name, magazine: rifleCfg.magazineSize, reserve: rifleCfg.reserveAmmo, reloadMs: rifleCfg.reloadSeconds * 1000 };
     const PISTOL = { id: pistolCfg.id, name: pistolCfg.name, magazine: pistolCfg.magazineSize };
     const RADIUS = cfg.capsuleRadius;
@@ -169,8 +169,8 @@ const run = async () => {
     const TARGET_RESPAWN_MS = cfg.targetRespawnSeconds * 1000;
     const KILL_FEED_MS = cfg.killFeedSeconds * 1000;
     check(
-      'debug config is exposed (loadout rifle + pistol)',
-      rifleCfg?.id === 'lochin_ar7' && pistolCfg?.id === 'qalqon_p9' && WALK_SPEED > 0 && TARGET_RESPAWN_MS > 0 && KILL_FEED_MS > 0,
+      'debug config is exposed (loadout rifle + pistol + knife)',
+      rifleCfg?.id === 'lochin_ar7' && pistolCfg?.id === 'qalqon_p9' && knifeCfg?.kind === 'melee' && WALK_SPEED > 0 && TARGET_RESPAWN_MS > 0 && KILL_FEED_MS > 0,
       JSON.stringify(cfg.loadout.map((w) => w.id)),
     );
     // R3F sizes the canvas after its first ResizeObserver callback (default canvas size is 300x150).
@@ -424,6 +424,83 @@ const run = async () => {
     const hudSpeed = await page.getByTestId('hud-speed').textContent();
     check('HUD shows speed', /m\/s/.test(hudSpeed ?? ''), String(hudSpeed));
 
+    // ---- TASK 008: first-person weapon model, knife, primary weapon choice, sniper scope ----
+    // Lower right of the view, left of the ammo panel: where the weapon model is drawn (the world there is static).
+    const modelClip = { x: 700, y: 430, width: 340, height: 280 };
+    await sleep(300);
+    const rifleView = await page.screenshot({ clip: modelClip });
+    await page.keyboard.press('Digit3');
+    const knifeDrawn = await waitSnap((id) => window.__TACTICAL_DEBUG__.snapshot().weapon?.id === id, knifeCfg.id);
+    const knifeHud = await waitSnap(
+      (name) =>
+        (document.querySelector('[data-testid="hud-weapon-name"]')?.textContent ?? '').includes(name) &&
+        !document.querySelector('[data-testid="hud-magazine"]'),
+      knifeCfg.name,
+    );
+    check('3 draws the knife (HUD shows no ammo)', knifeDrawn && knifeHud, String(await text('hud-weapon-name')));
+    await sleep(700); // draw animation
+    const knifeView = await page.screenshot({ clip: modelClip });
+    check('the first-person weapon model is drawn and changes with the weapon', !rifleView.equals(knifeView));
+    await page.screenshot({ path: join(artifactsDir, '08-knife.png') });
+    const beforeStrike = await snap();
+    await page.mouse.down();
+    await page.mouse.up();
+    const struck = await waitSnap((n) => window.__TACTICAL_DEBUG__.snapshot().strikes > n, beforeStrike.strikes);
+    s = await snap();
+    check('a click with the knife strikes instead of shooting', struck && s.shotsFired === beforeStrike.shotsFired, `strikes ${s.strikes}, shots ${s.shotsFired}`);
+
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 3_000 }).catch(() => {});
+    await becomesVisible(page.getByTestId('primary-burgut_sr1'));
+    await page.getByTestId('primary-burgut_sr1').click();
+    const sniperActive = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().weapon?.id === 'burgut_sr1');
+    const sniperCfg = (await page.evaluate(() => window.__TACTICAL_DEBUG__.config())).loadout[0];
+    check(
+      'the pause menu switches the primary weapon to the sniper rifle',
+      sniperActive && sniperCfg.id === 'burgut_sr1' && (await page.getByTestId('primary-burgut_sr1').getAttribute('aria-pressed')) === 'true',
+    );
+    // Chrome refuses a new pointer lock right after Escape for about a second.
+    let relocked = false;
+    for (let attempt = 0; attempt < 4 && !relocked; attempt++) {
+      await sleep(1_100);
+      await page.getByTestId('play-button').click();
+      relocked = await waitSnap(() => window.__TACTICAL_DEBUG__.pointerLocked(), undefined, 2_000);
+    }
+    check('pointer lock is acquired again after the menu', relocked);
+    if (!relocked) throw new Error('Pointer lock could not be re-acquired; remaining checks need it.');
+    await sleep(300);
+    const fovOf = () => page.evaluate(() => window.__TACTICAL_DEBUG__.snapshot().fov);
+    const rightClick = async () => {
+      await page.mouse.down({ button: 'right' });
+      await page.mouse.up({ button: 'right' });
+    };
+    await rightClick();
+    const zoomed = await waitSnap((fov) => window.__TACTICAL_DEBUG__.snapshot().fov === fov, sniperCfg.scopeFovs[0]);
+    const overlay = await becomesVisible(page.getByTestId('scope-overlay'));
+    check('right click zooms the scope (FOV and scope overlay)', zoomed && overlay, `fov ${await fovOf()}`);
+    await sleep(400); // the camera's zoom settles
+    await page.screenshot({ path: join(artifactsDir, '09-scope.png') });
+    const beforeShot = await snap();
+    await page.mouse.down();
+    await page.mouse.up();
+    const fired = await waitSnap((n) => window.__TACTICAL_DEBUG__.snapshot().shotsFired > n, beforeShot.shotsFired);
+    const dropped = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().weapon?.zoomLevel === 0, undefined, 1_000);
+    const back = await waitSnap(
+      () => window.__TACTICAL_DEBUG__.snapshot().weapon?.zoomLevel === 1,
+      undefined,
+      sniperCfg.fireIntervalSeconds * 1000 + 1_500,
+    );
+    check('a scoped sniper shot drops the scope for the bolt and it comes back', fired && dropped && back);
+    await rightClick();
+    const deeper = await waitSnap((fov) => window.__TACTICAL_DEBUG__.snapshot().fov === fov, sniperCfg.scopeFovs[1]);
+    await rightClick();
+    const unscoped = await waitSnap((fov) => window.__TACTICAL_DEBUG__.snapshot().fov === fov, cfg.baseFovDeg);
+    const overlayGone = await page
+      .getByTestId('scope-overlay')
+      .waitFor({ state: 'detached', timeout: 2_000 })
+      .then(() => true, () => false);
+    check('right click cycles 2nd zoom level → unscoped', deeper && unscoped && overlayGone, `fov ${await fovOf()}`);
+
     // Escape — menu
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 3_000 }).catch(() => {});
@@ -452,6 +529,10 @@ const run = async () => {
     check('leaving a started game asks for confirmation (beforeunload)', dialogs.includes('beforeunload'), dialogs.join(', ') || 'no dialog');
     const persisted = await page.getByTestId('sensitivity-value').textContent();
     check('sensitivity persists after reload', persisted === '2.50', String(persisted));
+    check(
+      'primary weapon choice persists after reload',
+      (await page.getByTestId('primary-burgut_sr1').getAttribute('aria-pressed')) === 'true',
+    );
     await page.evaluate(() => localStorage.setItem('tactical-fps.settings', JSON.stringify({ state: { mouseSensitivity: 1e9, invertY: 'x' }, version: 1 })));
     await page.reload();
     await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });

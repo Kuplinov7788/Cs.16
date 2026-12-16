@@ -39,7 +39,7 @@ const arms = (leftHandZ: number, leftHandY = -0.03): ViewmodelPart[] => [
 export const VIEWMODELS = {
   /** Lochin AR-7: steel receiver, wooden furniture, straight magazine. */
   rifle: {
-    offset: [0.2, -0.19, -0.42],
+    offset: [0.16, -0.17, -0.64],
     muzzle: [0, 0.015, -0.5],
     parts: [
       { name: 'receiver', color: STEEL, size: [0.06, 0.08, 0.32], center: [0, 0, 0] },
@@ -55,7 +55,7 @@ export const VIEWMODELS = {
   },
   /** Qalqon P-9: compact polymer frame, steel slide. */
   pistol: {
-    offset: [0.17, -0.17, -0.38],
+    offset: [0.15, -0.15, -0.52],
     muzzle: [0, 0.03, -0.2],
     parts: [
       { name: 'slide', color: STEEL, size: [0.035, 0.04, 0.19], center: [0, 0.03, -0.09] },
@@ -71,7 +71,7 @@ export const VIEWMODELS = {
   },
   /** Burgut SR-1: olive bolt-action with a long barrel and a scope tube. */
   sniper: {
-    offset: [0.2, -0.2, -0.44],
+    offset: [0.17, -0.18, -0.68],
     muzzle: [0, 0.01, -0.66],
     parts: [
       { name: 'receiver', color: OLIVE, size: [0.06, 0.075, 0.36], center: [0, 0, 0] },
@@ -89,7 +89,7 @@ export const VIEWMODELS = {
   },
   /** Tig': straight single-edged blade, dark handle with a steel guard. */
   knife: {
-    offset: [0.2, -0.17, -0.36],
+    offset: [0.17, -0.16, -0.52],
     muzzle: null,
     parts: [
       { name: 'blade', color: BLADE, size: [0.008, 0.035, 0.19], center: [0, 0.01, -0.15] },
@@ -97,7 +97,7 @@ export const VIEWMODELS = {
       { name: 'guard', color: STEEL, size: [0.02, 0.06, 0.015], center: [0, 0.005, -0.05] },
       { name: 'handle', color: POLYMER, size: [0.03, 0.035, 0.11], center: [0, 0.0, 0.01] },
       { name: 'hand-r', color: GLOVE, size: [0.07, 0.07, 0.09], center: [0.005, -0.01, 0.02] },
-      { name: 'sleeve-r', color: SLEEVE, size: [0.085, 0.085, 0.36], center: [0.04, -0.07, 0.24] },
+      { name: 'sleeve-r', color: SLEEVE, size: [0.085, 0.085, 0.28], center: [0.04, -0.07, 0.2] },
     ],
   },
 } as const satisfies Record<string, ViewmodelDefinition>;
