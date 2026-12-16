@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type RefObject } from 'react';
 import { motion } from 'framer-motion';
-import { DEFAULT_MOUSE_CONFIG } from '@tactical/shared';
+import { DEFAULT_MOUSE_CONFIG, TRAINING_PRIMARIES, WEAPONS } from '@tactical/shared';
 import { enterFullscreenWithKeyboardLock, isFullscreenSupported } from '@/game/input/fullscreen';
 import { uz } from '@/i18n/uz';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -25,6 +25,8 @@ export function PauseOverlay({ status, error, lockFailed, started, onPlay, fulls
   const invertY = useSettingsStore((s) => s.invertY);
   const setSensitivity = useSettingsStore((s) => s.setMouseSensitivity);
   const setInvertY = useSettingsStore((s) => s.setInvertY);
+  const primary = useSettingsStore((s) => s.trainingPrimary);
+  const setPrimary = useSettingsStore((s) => s.setTrainingPrimary);
   const reset = useSettingsStore((s) => s.reset);
   const [fullscreenNote, setFullscreenNote] = useState<string | null>(null);
   const fullscreenSupported = isFullscreenSupported();
@@ -93,6 +95,26 @@ export function PauseOverlay({ status, error, lockFailed, started, onPlay, fulls
             <input type="checkbox" checked={invertY} onChange={(e) => setInvertY(e.target.checked)} />
             <span>{uz.overlay.invertY}</span>
           </label>
+          <fieldset data-testid="primary-weapon">
+            <legend>{uz.overlay.primaryWeapon}</legend>
+            <div className="mt-1 flex gap-2">
+              {TRAINING_PRIMARIES.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={primary === id}
+                  onClick={() => setPrimary(id)}
+                  data-testid={`primary-${id}`}
+                  className={`rounded-sm border px-3 py-1 text-xs ${
+                    primary === id ? 'border-hud text-hud' : 'border-stone-700 text-stone-300 hover:bg-stone-800'
+                  }`}
+                >
+                  {WEAPONS[id].name}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-stone-500">{uz.overlay.primaryHint}</p>
+          </fieldset>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"

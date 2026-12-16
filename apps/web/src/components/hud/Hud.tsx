@@ -67,12 +67,13 @@ function AmmoPanel() {
   const magazine = useHudStore((s) => s.hud.magazine);
   const reserve = useHudStore((s) => s.hud.reserve);
   const reloading = useHudStore((s) => s.hud.reloading);
+  const usesAmmo = useHudStore((s) => s.hud.usesAmmo);
   return (
     <div className="absolute bottom-6 right-6 min-w-44 rounded-sm bg-black/35 px-4 py-3 text-right" data-testid="hud-weapon">
       <div className="text-xs text-hud-dim" data-testid="hud-weapon-name">
         {name ? `${slot ?? ''} · ${name}` : uz.hud.noWeapon}
       </div>
-      {name && (
+      {name && usesAmmo && (
         <div className="mt-1 text-3xl leading-none tabular-nums">
           <span data-testid="hud-magazine" className={magazine === 0 ? 'text-red-400' : undefined}>
             {magazine}

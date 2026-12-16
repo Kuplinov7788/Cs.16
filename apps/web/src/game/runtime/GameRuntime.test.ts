@@ -5,6 +5,7 @@ import {
   DEFAULT_MOVEMENT_CONFIG,
   DEFAULT_PHYSICS_CONFIG,
   DEFAULT_TARGET_CONFIG,
+  DEFAULT_RENDER_CONFIG,
   DEFAULT_USER_SETTINGS,
   EMPTY_MOVEMENT_INPUT,
   EMPTY_WEAPON_INPUT,
@@ -24,7 +25,7 @@ import {
   getMapDefinition,
 } from '@tactical/game-logic';
 import { GameRuntime, type GameRuntimeOptions } from './GameRuntime';
-import type { CameraPose, HudSnapshot, InputSource, KillEvent, TargetHitEvent } from './types';
+import { createViewmodelState, type CameraPose, type HudSnapshot, type InputSource, type KillEvent, type TargetHitEvent } from './types';
 
 const TICK = 1 / DEFAULT_PHYSICS_CONFIG.tickRate;
 const R = DEFAULT_PHYSICS_CONFIG.character.radius;
@@ -219,14 +220,14 @@ describe('GameRuntime on the training map (real Rapier physics)', () => {
     rt.update(0);
     const yaw1 = rt.getDebugSnapshot().yaw;
     expect(yaw1).toBeCloseTo(-100 * DEFAULT_MOUSE_CONFIG.baseRadiansPerPixel, 5);
-    rt.setSettings({ mouseSensitivity: 2, invertY: false });
+    rt.setSettings({ ...DEFAULT_USER_SETTINGS, mouseSensitivity: 2 });
     input.moveMouse(100, 0);
     rt.update(0);
     expect(rt.getDebugSnapshot().yaw - yaw1).toBeCloseTo(-200 * DEFAULT_MOUSE_CONFIG.baseRadiansPerPixel, 5);
     input.moveMouse(0, -100000);
     rt.update(0);
     expect(rt.getDebugSnapshot().pitch).toBeCloseTo(degToRad(DEFAULT_MOUSE_CONFIG.pitchLimitDeg), 5);
-    rt.setSettings({ mouseSensitivity: 999, invertY: false }); // invalid → default
+    rt.setSettings({ ...DEFAULT_USER_SETTINGS, mouseSensitivity: 999 }); // invalid → default
     input.moveMouse(10, 0);
     const before = rt.getDebugSnapshot().yaw;
     rt.update(0);
@@ -246,7 +247,7 @@ describe('GameRuntime on the training map (real Rapier physics)', () => {
   it('camera pose is at eye height above the feet', async () => {
     const { rt } = await setup();
     rt.update(TICK * 0.5);
-    const pose: CameraPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    const pose: CameraPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 0 };
     rt.getCameraPose(pose);
     const feet = rt.getDebugSnapshot().position;
     expect(pose.y - feet.y).toBeCloseTo(DEFAULT_PHYSICS_CONFIG.character.standingEyeHeight, 2);
@@ -328,7 +329,7 @@ describe('GameRuntime weapons (TASK 006, real Rapier physics)', () => {
     expect(spraying.shotsFired).toBe(10);
     expect(spraying.weapon?.magazine).toBe(20);
     expect(spraying.recoilPitch).toBeGreaterThan(0);
-    const pose = rt.getCameraPose({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0 });
+    const pose = rt.getCameraPose({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 0 });
     expect(pose.pitch).toBeCloseTo(spraying.pitch + spraying.recoilPitch, 9);
     expect(spraying.impacts).toBeGreaterThanOrEqual(1);
     input.weaponHold = {};
@@ -477,7 +478,7 @@ describe('GameRuntime combat: zones, armor, death, respawn (TASK 007, real Rapie
     shoot(input, run);
     expect(kills.map((k) => k.weaponName)).toEqual(['Sinov AR']);
     const config = rt.getDebugConfig();
-    expect(config.loadout[0]).toEqual({ id: 'lochin_ar7', name: 'Sinov AR', magazineSize: 25, reserveAmmo: RIFLE.reserveAmmo, reloadSeconds: RIFLE.reloadSeconds });
+    expect(config.loadout[0]).toMatchObject({ id: 'lochin_ar7', name: 'Sinov AR', kind: 'firearm', magazineSize: 25, reserveAmmo: RIFLE.reserveAmmo, reloadSeconds: RIFLE.reloadSeconds });
     expect(config.targetRespawnSeconds).toBe(DEFAULT_TARGET_CONFIG.respawnSeconds);
   });
 
@@ -502,5 +503,130 @@ describe('GameRuntime combat: zones, armor, death, respawn (TASK 007, real Rapie
     }
     expect(events.map((e) => e.armorDamage > 0)).toEqual([true, true, false]);
     expect(rt.getDebugSnapshot().targets[id]).toEqual({ health: expected.health, armor: expected.armor, alive: true });
+  });
+});
+
+describe('GameRuntime: scope, sniper rifle, knife, viewmodel (TASK 008, real Rapier physics)', () => {
+  const SNIPER = WEAPONS.burgut_sr1;
+  const KNIFE = WEAPONS.tig_knife;
+  const pose = (rt: GameRuntime) => rt.getCameraPose({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 0 });
+  const sniperSettings = { ...DEFAULT_USER_SETTINGS, trainingPrimary: 'burgut_sr1' as const };
+
+  it('the training loadout follows the primary setting at once; the knife is in slot 3', async () => {
+    const { rt, run } = await setup();
+    expect(rt.getDebugConfig().loadout.map((w) => [w.id, w.slot, w.kind])).toEqual([
+      ['lochin_ar7', 1, 'firearm'],
+      ['qalqon_p9', 2, 'firearm'],
+      ['tig_knife', 3, 'melee'],
+    ]);
+    rt.setSettings(sniperSettings);
+    expect(run(TICK).weapon).toMatchObject({ id: 'burgut_sr1', slot: 1, magazine: SNIPER.magazineSize });
+    expect(rt.getDebugConfig().loadout[0]).toMatchObject({ id: 'burgut_sr1', scopeFovs: [40, 15] });
+    rt.setSettings({ ...sniperSettings, mouseSensitivity: 2 }); // same primary: weapons are kept
+    expect(run(TICK).weapon?.id).toBe('burgut_sr1');
+    // A fixed loadout ignores the setting.
+    rt.dispose();
+    const fixed = await setup(undefined, { loadout: ['lochin_ar7'] });
+    fixed.rt.setSettings(sniperSettings);
+    expect(fixed.run(TICK).weapon?.id).toBe('lochin_ar7');
+  });
+
+  it('the right button zooms the camera; mouse sensitivity follows the zoom; the HUD is told at once', async () => {
+    const huds: HudSnapshot[] = [];
+    const { rt, input, run } = await setup((h) => huds.push(h), { settings: sniperSettings });
+    expect(pose(rt).fov).toBe(DEFAULT_RENDER_CONFIG.baseFovDeg);
+    huds.length = 0;
+    input.tap({ attack2Pressed: true });
+    const s = run(TICK);
+    expect(s.weapon?.zoomLevel).toBe(1);
+    expect(pose(rt).fov).toBe(40);
+    expect(s.fov).toBe(40);
+    expect(huds.at(-1)).toMatchObject({ scoped: true }); // pushed by the tick, not by the 10 Hz timer
+    const before = rt.getDebugSnapshot().yaw;
+    input.moveMouse(100, 0);
+    rt.update(0);
+    const ratio = Math.tan(degToRad(40) / 2) / Math.tan(degToRad(DEFAULT_RENDER_CONFIG.baseFovDeg) / 2);
+    expect(rt.getDebugSnapshot().yaw - before).toBeCloseTo(-100 * DEFAULT_MOUSE_CONFIG.baseRadiansPerPixel * ratio, 6);
+    expect(rt.getDebugSnapshot().speedScale).toBeCloseTo(SNIPER.moveSpeedMultiplier * SNIPER.scope.scopedSpeedMultiplier);
+    input.tap({ attack2Pressed: true });
+    expect(run(TICK).fov).toBe(15);
+    input.tap({ attack2Pressed: true });
+    expect(run(TICK).fov).toBe(DEFAULT_RENDER_CONFIG.baseFovDeg);
+    expect(huds.at(-1)).toMatchObject({ scoped: false });
+  });
+
+  it('a scoped sniper headshot kills the helmeted target; the scope comes back after the bolt', async () => {
+    const kills: KillEvent[] = [];
+    const { rt, input, run } = await setup(undefined, { settings: sniperSettings, onKill: (e) => kills.push(e) });
+    aimAt(rt, input, zoneCenter('target-mid', 'head'));
+    input.tap({ attack2Pressed: true });
+    run(TICK);
+    input.tap({ attackPressed: true });
+    const fired = run(TICK);
+    expect(fired.targets['target-mid']).toMatchObject({ health: 0, alive: false });
+    expect(kills.map((k) => [k.victimId, k.weaponName, k.headshot])).toEqual([['target-mid', SNIPER.name, true]]);
+    expect(fired.weapon?.zoomLevel).toBe(0);
+    expect(run(SNIPER.fireIntervalSeconds).weapon?.zoomLevel).toBe(1);
+  });
+
+  it('knife: a slash within reach hurts the target with fixed damage and leaves no mark; out of reach it misses', async () => {
+    const events: TargetHitEvent[] = [];
+    const { rt, input, run } = await setup(undefined, { onTargetHit: (e) => events.push(e) });
+    const t = target('target-near').position;
+    rt.teleport({ x: t.x, y: 0, z: t.z + 1 });
+    input.tap({ selectSlot: 3 });
+    run(KNIFE.deploySeconds + 0.1);
+    aimAt(rt, input, zoneCenter('target-near', 'chest'));
+    const impacts = rt.getDebugSnapshot().impacts;
+    input.tap({ attackPressed: true });
+    const s = run(TICK);
+    expect(s.weapon).toMatchObject({ id: 'tig_knife', slot: 3 });
+    expect(s.strikes).toBe(1);
+    expect(s.shotsFired).toBe(0);
+    expect(events.map((e) => [e.zone, e.damage])).toEqual([['chest', KNIFE.light.damage]]); // no armor on this target
+    expect(s.impacts).toBe(impacts);
+
+    run(1);
+    input.tap({ attack2Pressed: true });
+    run(TICK);
+    expect(events.at(-1)?.damage).toBe(Math.min(KNIFE.heavy.damage, 100 - KNIFE.light.damage));
+
+    rt.teleport({ x: t.x, y: 0, z: t.z + 2.6 });
+    run(1.2);
+    aimAt(rt, input, zoneCenter('target-near', 'head'));
+    const count = events.length;
+    input.tap({ attackPressed: true });
+    expect(run(TICK).strikes).toBe(3);
+    expect(events).toHaveLength(count);
+  });
+
+  it('viewmodel state: model category, draw progress, attack age, reload, scope', async () => {
+    const { rt, input, run } = await setup(undefined, { settings: sniperSettings });
+    const vm = createViewmodelState();
+    rt.getViewmodelState(vm);
+    expect(vm).toMatchObject({ weaponId: 'burgut_sr1', category: 'sniper', deploy: 1, reload: null, scoped: false });
+    expect(vm.attackAge).toBe(Number.POSITIVE_INFINITY);
+    input.tap({ attackPressed: true });
+    run(TICK);
+    rt.getViewmodelState(vm);
+    expect(vm.attackAge).toBeLessThan(0.05);
+    input.tap({ selectSlot: 3 });
+    run(KNIFE.deploySeconds / 2);
+    rt.getViewmodelState(vm);
+    expect(vm.category).toBe('knife');
+    expect(vm.deploy).toBeGreaterThan(0.3);
+    expect(vm.deploy).toBeLessThan(0.7);
+    input.tap({ selectSlot: 1 });
+    run(SNIPER.deploySeconds + 0.1);
+    input.tap({ reloadPressed: true });
+    run(SNIPER.reloadSeconds / 2);
+    rt.getViewmodelState(vm);
+    expect(vm.reload).toBeGreaterThan(0.4);
+    expect(vm.reload).toBeLessThan(0.6);
+    input.hold = { forward: 1 };
+    const walked = rt.getViewmodelState(vm).walkDistance;
+    run(0.5);
+    expect(rt.getViewmodelState(vm).walkDistance).toBeGreaterThan(walked + 0.5);
+    expect(vm.speedRatio).toBeGreaterThan(0.3);
   });
 });

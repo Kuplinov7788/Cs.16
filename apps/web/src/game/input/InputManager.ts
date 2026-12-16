@@ -37,7 +37,7 @@ const SLOT_BY_ACTION: Partial<Record<ControlAction, WeaponSlot>> = {
 };
 const SLOT_ACTIONS = Object.keys(SLOT_BY_ACTION) as ControlAction[];
 /** Actions whose press (not only hold) matters; only these are recorded as edges. */
-const EDGE_ACTIONS: ReadonlySet<ControlAction> = new Set<ControlAction>(['jump', 'attack', 'reload', 'lastWeapon', ...SLOT_ACTIONS]);
+const EDGE_ACTIONS: ReadonlySet<ControlAction> = new Set<ControlAction>(['jump', 'attack', 'attack2', 'reload', 'lastWeapon', ...SLOT_ACTIONS]);
 
 export class InputManager implements InputSource {
   private readonly bindings: KeyBindings;
@@ -81,6 +81,7 @@ export class InputManager implements InputSource {
     document.addEventListener('mousemove', this.onMouseMove);
     document.addEventListener('mousedown', this.onMouseDown);
     document.addEventListener('mouseup', this.onMouseUp);
+    document.addEventListener('contextmenu', this.onContextMenu);
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
     document.addEventListener('pointerlockerror', this.onPointerLockError);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
@@ -93,6 +94,7 @@ export class InputManager implements InputSource {
     document.removeEventListener('mousemove', this.onMouseMove);
     document.removeEventListener('mousedown', this.onMouseDown);
     document.removeEventListener('mouseup', this.onMouseUp);
+    document.removeEventListener('contextmenu', this.onContextMenu);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
     document.removeEventListener('pointerlockerror', this.onPointerLockError);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
@@ -157,6 +159,8 @@ export class InputManager implements InputSource {
     return {
       attack: this.isActive('attack'),
       attackPressed: this.consumeEdge('attack'),
+      attack2: this.isActive('attack2'),
+      attack2Pressed: this.consumeEdge('attack2'),
       reloadPressed: this.consumeEdge('reload'),
       selectSlot,
       lastWeaponPressed: this.consumeEdge('lastWeapon'),
@@ -232,6 +236,11 @@ export class InputManager implements InputSource {
     if (!actions) return;
     event.preventDefault();
     this.press(code, actions);
+  };
+
+  /** The right button is the scope: no context menu while playing (the menu still works on the pause screen). */
+  private readonly onContextMenu = (event: MouseEvent): void => {
+    if (this.locked) event.preventDefault();
   };
 
   private readonly onMouseUp = (event: MouseEvent): void => {

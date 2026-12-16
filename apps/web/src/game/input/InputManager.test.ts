@@ -109,6 +109,22 @@ describe('InputManager weapon input (TASK 006)', () => {
     expect(input.sampleWeapon()).toMatchObject({ attack: false, attackPressed: false });
   });
 
+  it('right mouse button is the secondary attack (scope / heavy strike); no context menu while locked (TASK 008)', async () => {
+    const input = await lockedManager();
+    doc.dispatchEvent(button('mousedown', 2));
+    expect(input.sampleWeapon()).toMatchObject({ attack: false, attack2: true, attack2Pressed: true });
+    expect(input.sampleWeapon()).toMatchObject({ attack2: true, attack2Pressed: false });
+    doc.dispatchEvent(button('mouseup', 2));
+    expect(input.sampleWeapon()).toMatchObject({ attack2: false });
+    const menu = new Event('contextmenu', { cancelable: true });
+    doc.dispatchEvent(menu);
+    expect(menu.defaultPrevented).toBe(true);
+    input.detach();
+    const unlocked = new Event('contextmenu', { cancelable: true });
+    doc.dispatchEvent(unlocked);
+    expect(unlocked.defaultPrevented).toBe(false); // listener removed; the pause screen keeps the browser menu
+  });
+
   it('a click faster than one tick still reaches the simulation as a press', async () => {
     const input = await lockedManager();
     doc.dispatchEvent(button('mousedown'));

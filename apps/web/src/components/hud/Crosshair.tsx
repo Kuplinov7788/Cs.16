@@ -31,16 +31,42 @@ function HitMarker() {
   );
 }
 
-/** Classic four-line crosshair with a centre gap (pure CSS), plus the hit marker. */
+/**
+ * Scope view: black outside a round lens, thin full-length reticle lines through the centre. The weapon model is
+ * hidden meanwhile (D-030).
+ */
+function ScopeOverlay() {
+  return (
+    <div
+      className="absolute inset-0"
+      style={{ background: 'radial-gradient(circle at center, transparent 0, transparent 44vmin, #000 44.6vmin)' }}
+      data-testid="scope-overlay"
+      aria-hidden
+    >
+      <span className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-black/90" />
+      <span className="absolute left-0 top-1/2 h-px w-full -translate-y-1/2 bg-black/90" />
+    </div>
+  );
+}
+
+/** Classic four-line crosshair with a centre gap (pure CSS), or the scope overlay; plus the hit marker. */
 export function Crosshair() {
+  const scoped = useHudStore((s) => s.hud.scoped);
   const line = 'absolute bg-hud shadow-[0_0_2px_rgba(0,0,0,0.9)]';
   return (
-    <div className="absolute left-1/2 top-1/2 h-0 w-0" data-testid="crosshair" aria-hidden>
-      <span className={`${line} -top-[11px] -left-px h-[7px] w-[2px]`} />
-      <span className={`${line} top-[4px] -left-px h-[7px] w-[2px]`} />
-      <span className={`${line} -left-[11px] -top-px h-[2px] w-[7px]`} />
-      <span className={`${line} left-[4px] -top-px h-[2px] w-[7px]`} />
-      <HitMarker />
-    </div>
+    <>
+      {scoped && <ScopeOverlay />}
+      <div className="absolute left-1/2 top-1/2 h-0 w-0" data-testid="crosshair" data-scoped={scoped} aria-hidden>
+        {!scoped && (
+          <>
+            <span className={`${line} -top-[11px] -left-px h-[7px] w-[2px]`} />
+            <span className={`${line} top-[4px] -left-px h-[7px] w-[2px]`} />
+            <span className={`${line} -left-[11px] -top-px h-[2px] w-[7px]`} />
+            <span className={`${line} left-[4px] -top-px h-[2px] w-[7px]`} />
+          </>
+        )}
+        <HitMarker />
+      </div>
+    </>
   );
 }

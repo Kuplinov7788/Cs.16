@@ -5,12 +5,14 @@ import {
   DEFAULT_USER_SETTINGS,
   clamp,
   parseUserSettings,
+  type TrainingPrimary,
   type UserSettings,
 } from '@tactical/shared';
 
 interface SettingsState extends UserSettings {
   setMouseSensitivity: (value: number) => void;
   setInvertY: (value: boolean) => void;
+  setTrainingPrimary: (value: TrainingPrimary) => void;
   reset: () => void;
 }
 
@@ -28,20 +30,20 @@ export const useSettingsStore = create<SettingsState>()(
       ...DEFAULT_USER_SETTINGS,
       setMouseSensitivity: (value) => set({ mouseSensitivity: normaliseSensitivity(value) }),
       setInvertY: (value) => set({ invertY: value }),
+      setTrainingPrimary: (value) => set({ trainingPrimary: value }),
       reset: () => set({ ...DEFAULT_USER_SETTINGS }),
     }),
     {
       name: 'tactical-fps.settings',
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: (state): UserSettings => ({ mouseSensitivity: state.mouseSensitivity, invertY: state.invertY }),
+      partialize: (state): UserSettings => selectUserSettings(state),
       // Stored data is untrusted: every field is validated, bad fields fall back to defaults.
       merge: (persisted, current) => ({ ...current, ...parseUserSettings(persisted) }),
     },
   ),
 );
 
-export const selectUserSettings = (state: UserSettings): UserSettings => ({
-  mouseSensitivity: state.mouseSensitivity,
-  invertY: state.invertY,
-});
+export function selectUserSettings(state: UserSettings): UserSettings {
+  return { mouseSensitivity: state.mouseSensitivity, invertY: state.invertY, trainingPrimary: state.trainingPrimary };
+}

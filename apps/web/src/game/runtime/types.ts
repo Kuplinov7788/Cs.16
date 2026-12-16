@@ -4,10 +4,13 @@ import type {
   Stance,
   SurfaceMaterial,
   Vec3,
+  WeaponDefinition,
   WeaponId,
   WeaponInput,
   WeaponSlot,
 } from '@tactical/shared';
+
+export type WeaponCategory = WeaponDefinition['category'];
 
 /** Anything that can feed player input into the runtime (keyboard/mouse, scripted tests, network replay). */
 export interface InputSource {
@@ -65,7 +68,47 @@ export interface CameraPose {
   z: number;
   yaw: number;
   pitch: number;
+  /** Field of view the camera should move to, degrees (the scope zooms it; the renderer smooths it). */
+  fov: number;
 }
+
+/** What the first-person weapon model shows this frame (written into a reused object, no allocation). */
+export interface ViewmodelState {
+  weaponId: WeaponId | null;
+  /** Which model to show (from the runtime's own weapon set). */
+  category: WeaponCategory | null;
+  /** Draw progress after a switch: 0 → 1 (1 = ready). */
+  deploy: number;
+  /** Reload progress 0 → 1, or null while not reloading. */
+  reload: number | null;
+  /** Seconds since the last shot or knife strike (interpolated), Infinity before the first. */
+  attackAge: number;
+  /** The last knife strike was the heavy one. */
+  heavyAttack: boolean;
+  /** View recoil, radians (the model kicks with it). */
+  recoilPitch: number;
+  /** Looking through the scope: the model is hidden. */
+  scoped: boolean;
+  /** Metres walked on the ground (interpolated): phase of the walking bob. */
+  walkDistance: number;
+  /** Horizontal speed / run speed, 0 … 1. */
+  speedRatio: number;
+  grounded: boolean;
+}
+
+export const createViewmodelState = (): ViewmodelState => ({
+  weaponId: null,
+  category: null,
+  deploy: 1,
+  reload: null,
+  attackAge: Number.POSITIVE_INFINITY,
+  heavyAttack: false,
+  recoilPitch: 0,
+  scoped: false,
+  walkDistance: 0,
+  speedRatio: 0,
+  grounded: true,
+});
 
 /** Values shown in the HUD. Rounded so that unchanged values do not trigger React renders. */
 export interface HudSnapshot {
@@ -80,6 +123,10 @@ export interface HudSnapshot {
   readonly magazine: number;
   readonly reserve: number;
   readonly reloading: boolean;
+  /** The active weapon has a magazine (false for the knife: no ammo counter). */
+  readonly usesAmmo: boolean;
+  /** Looking through a scope (scope overlay instead of the crosshair; pushed immediately on change). */
+  readonly scoped: boolean;
   /** Last target hit (rounded), or null before the first hit. */
   readonly lastHitDamage: number | null;
   readonly lastHitDistance: number | null;
@@ -94,9 +141,19 @@ export interface HudSnapshot {
 export interface DebugWeaponConfig {
   readonly id: string;
   readonly name: string;
+  readonly kind: 'firearm' | 'melee';
+  readonly slot: WeaponSlot;
+  /** Firearms only (0 for melee weapons). */
   readonly magazineSize: number;
   readonly reserveAmmo: number;
   readonly reloadSeconds: number;
+  readonly fireIntervalSeconds: number;
+  /** Scope FOV levels, degrees (empty without a scope). */
+  readonly scopeFovs: readonly number[];
+  /** Melee: light / heavy strike reach and damage (0 for firearms). */
+  readonly lightRange: number;
+  readonly lightDamage: number;
+  readonly heavyDamage: number;
 }
 
 /** Configuration the runtime actually uses, exposed to the `?debug=1` hook so e2e tests do not copy it. */
@@ -109,6 +166,7 @@ export interface DebugConfig {
   readonly crouchingEyeHeight: number;
   readonly pitchLimitDeg: number;
   readonly targetRespawnSeconds: number;
+  readonly baseFovDeg: number;
 }
 
 /** Read-only state exposed to the `?debug=1` hook and e2e tests. */
@@ -133,7 +191,12 @@ export interface DebugSnapshot {
     readonly reserve: number;
     readonly reloading: boolean;
     readonly deploying: boolean;
+    readonly zoomLevel: number;
   } | null;
+  /** Target field of view, degrees (base or the scope level). */
+  readonly fov: number;
+  /** Knife strikes made (hit or miss). */
+  readonly strikes: number;
   readonly recoilPitch: number;
   readonly shotsFired: number;
   /** Hits per target id. */

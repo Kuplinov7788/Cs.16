@@ -4,8 +4,9 @@ export const uz = {
   appSubtitle: 'Brauzer uchun taktik shooter — prototip',
   menu: {
     play: "Mashg'ulot maydoni",
-    playHint: "Nishonlarni avtomat va to'pponcha bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
-    version: 'Prototip v0.3 · single-player',
+    playHint:
+      "Nishonlarni avtomat, snayper, to'pponcha yoki pichoq bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
+    version: 'Prototip v0.4 · single-player',
     notYet: "Multiplayer, bot'lar, granatalar va raundlar keyingi bosqichlarda qo'shiladi.",
   },
   controls: {
@@ -19,8 +20,10 @@ export const uz = {
     mouse: 'Sichqoncha',
     fire: 'Otish',
     fireKey: 'Chap tugma',
+    scope: "Prizma (snayper) · og'ir zarba (pichoq)",
+    scopeKey: "O'ng tugma",
     reload: "Qayta o'qlash",
-    weaponSelect: 'Qurol tanlash',
+    weaponSelect: "Qurol tanlash (3 — pichoq)",
     lastWeapon: 'Oldingi qurol',
   },
   overlay: {
@@ -37,6 +40,8 @@ export const uz = {
     crouchHint: "Cho'kish uchun C tugmasi ham ishlaydi.",
     mainMenu: 'Bosh menyu',
     resetSettings: 'Standart sozlamalar',
+    primaryWeapon: 'Asosiy qurol',
+    primaryHint: "Tanlov darhol kuchga kiradi (o'qlar to'ldiriladi).",
   },
   hud: {
     speed: 'Tezlik',

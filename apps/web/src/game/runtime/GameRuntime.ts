@@ -5,14 +5,17 @@ import {
   DEFAULT_PHYSICS_CONFIG,
   DEFAULT_RENDER_CONFIG,
   DEFAULT_TARGET_CONFIG,
-  TRAINING_LOADOUT,
   WEAPONS,
   cloneVec3,
+  degToRad,
   horizontalLength,
+  isFirearm,
   lerp,
   parseUserSettings,
   quatFromEulerXYZ,
   rotateVec3ByQuat,
+  trainingLoadout,
+  type BulletHit,
   type CombatConfig,
   type HitZone,
   type MapDefinition,
@@ -39,6 +42,8 @@ import {
   getMapDefinition,
   isAlive,
   resolveShot,
+  resolveStrike,
+  scopeFovDeg,
   stepMovement,
   stepWeapons,
   weaponSpeedScale,
@@ -46,7 +51,6 @@ import {
   type LookAngles,
   type MapId,
   type MovementContext,
-  type ShotResult,
   type WeaponContext,
   type WeaponsState,
 } from '@tactical/game-logic';
@@ -61,6 +65,7 @@ import {
   type InputSource,
   type KillEvent,
   type TargetHitEvent,
+  type ViewmodelState,
 } from './types';
 
 export interface GameRuntimeOptions {
@@ -74,7 +79,7 @@ export interface GameRuntimeOptions {
   /** Called about every `hudIntervalSeconds` with HUD values (keeps React renders at ~10 Hz, D-012). */
   readonly onHudUpdate?: (snapshot: HudSnapshot) => void;
   readonly hudIntervalSeconds?: number;
-  /** Weapons at spawn (default: the training loadout). */
+  /** Weapons at spawn (default: the training loadout with `settings.trainingPrimary`, which then follows the setting). */
   readonly loadout?: readonly WeaponId[];
   readonly weapons?: Readonly<Record<WeaponId, WeaponDefinition>>;
   /** Spread seed (the server provides it in multiplayer). */
@@ -127,8 +132,14 @@ export class GameRuntime {
   private previousCrouch = 0;
   private look: LookAngles;
   private readonly weaponCtx: WeaponContext;
-  private readonly loadout: readonly WeaponId[];
+  private loadout: readonly WeaponId[];
   private weapons: WeaponsState;
+  /** Tick of the last shot or knife strike (viewmodel kick / swing), and whether that strike was heavy. */
+  private lastAttackTick: number | null = null;
+  private lastAttackHeavy = false;
+  private strikes = 0;
+  /** Metres walked on the ground (viewmodel bob). */
+  private walkDistance = 0;
   private readonly combat: CombatConfig;
   private readonly targetConfig: TargetConfig;
   private readonly targets = new Map<string, TargetRuntime>();
@@ -177,7 +188,7 @@ export class GameRuntime {
     this.previousPosition = cloneVec3(spawn.position);
     this.look = { yaw: spawn.yaw, pitch: 0 };
     this.stepper = new FixedTimestep(physics.fixedDelta, physics.config.maxSubSteps, physics.config.maxFrameTime);
-    this.loadout = options.loadout ?? TRAINING_LOADOUT;
+    this.loadout = options.loadout ?? trainingLoadout(this.settings.trainingPrimary);
     this.weaponCtx = {
       weapons: options.weapons ?? WEAPONS,
       movement: this.ctx.movement,
@@ -193,7 +204,7 @@ export class GameRuntime {
     const { dx, dy } = this.options.input.consumeLookDelta();
     if (dx !== 0 || dy !== 0) {
       this.look = applyLookDelta(this.look, dx, dy, {
-        sensitivity: this.settings.mouseSensitivity,
+        sensitivity: this.settings.mouseSensitivity * this.zoomSensitivityScale(),
         invertY: this.settings.invertY,
         mouse: this.mouse,
       });
@@ -230,10 +241,26 @@ export class GameRuntime {
       this.weaponCtx,
       dt,
     );
+    const zoomChanged = result.state.zoomLevel !== this.weapons.zoomLevel;
     this.weapons = result.state;
+    if (this.state.grounded) this.walkDistance += horizontalLength(this.state.velocity) * dt;
+    const query = { combat: this.combat, ignoreTargetId: LOCAL_PLAYER_ID };
     for (const shot of result.shots) {
-      this.recordShot(resolveShot(shot, this.physics, { combat: this.combat, ignoreTargetId: LOCAL_PLAYER_ID }));
+      this.shotsFired++;
+      this.lastAttackTick = this.tickCount;
+      this.lastAttackHeavy = false;
+      const { hit, damage } = resolveShot(shot, this.physics, query);
+      if (hit) this.recordImpact(hit);
+      if (hit) this.damageTarget(hit, damage, shot.armorPenetration, shot.weaponId);
     }
+    for (const strike of result.strikes) {
+      this.strikes++;
+      this.lastAttackTick = this.tickCount;
+      this.lastAttackHeavy = strike.heavy;
+      const { hit, damage } = resolveStrike(strike, this.physics, query); // a knife leaves no bullet hole
+      if (hit) this.damageTarget(hit, damage, strike.armorPenetration, strike.weaponId);
+    }
+    if (zoomChanged) this.options.onHudUpdate?.(this.getHudSnapshot()); // scope overlay without the 10 Hz delay
 
     this.tickCount++;
     if (this.state.position.y < this.map.killY) this.respawn();
@@ -249,6 +276,7 @@ export class GameRuntime {
     this.previousCrouch = 0;
     this.look = { yaw: this.spawn.yaw, pitch: 0 };
     this.weapons = createWeaponsState(this.loadout, this.weaponCtx.weapons);
+    this.lastAttackTick = null;
     this.stepper.reset();
     this.respawnCount++;
   }
@@ -280,6 +308,27 @@ export class GameRuntime {
     // The view follows the recoil, so the crosshair shows where the next bullet goes.
     out.yaw = this.look.yaw + this.weapons.recoil.yaw;
     out.pitch = this.look.pitch + this.weapons.recoil.pitch;
+    out.fov = this.targetFov();
+    return out;
+  }
+
+  /** Writes what the first-person weapon model shows this frame into `out` (no allocation per frame). */
+  getViewmodelState(out: ViewmodelState): ViewmodelState {
+    const id = activeWeaponId(this.weapons);
+    const def = id ? this.weaponCtx.weapons[id] : null;
+    const w = this.weapons;
+    out.weaponId = id;
+    out.category = def?.category ?? null;
+    out.deploy = def && def.deploySeconds > 0 ? 1 - w.deployRemaining / def.deploySeconds : 1;
+    out.reload = def && isFirearm(def) && w.reloadRemaining > 0 ? 1 - w.reloadRemaining / def.reloadSeconds : null;
+    out.attackAge = this.lastAttackTick === null ? Number.POSITIVE_INFINITY : this.ageSince(this.lastAttackTick);
+    out.heavyAttack = this.lastAttackHeavy;
+    out.recoilPitch = w.recoil.pitch;
+    out.scoped = w.zoomLevel > 0;
+    const speed = horizontalLength(this.state.velocity);
+    out.walkDistance = this.walkDistance + (this.state.grounded ? speed * this.alpha * this.physics.fixedDelta : 0);
+    out.speedRatio = Math.min(1, speed / this.ctx.movement.runSpeed);
+    out.grounded = this.state.grounded;
     return out;
   }
 
@@ -323,6 +372,17 @@ export class GameRuntime {
     };
   }
 
+  /** Mouse sensitivity follows the zoom, so the view turns the same on-screen distance per mouse move. */
+  private zoomSensitivityScale(): number {
+    const scope = scopeFovDeg(this.weapons, this.weaponCtx.weapons);
+    if (scope === null) return 1;
+    return Math.tan(degToRad(scope) / 2) / Math.tan(degToRad(DEFAULT_RENDER_CONFIG.baseFovDeg) / 2);
+  }
+
+  private targetFov(): number {
+    return scopeFovDeg(this.weapons, this.weaponCtx.weapons) ?? DEFAULT_RENDER_CONFIG.baseFovDeg;
+  }
+
   /** The configuration this runtime runs with (debug hook / e2e: tests read it instead of copying it). */
   getDebugConfig(): DebugConfig {
     const { movement } = this.ctx;
@@ -330,7 +390,22 @@ export class GameRuntime {
     return {
       loadout: this.loadout.map((id) => {
         const w = this.weaponCtx.weapons[id];
-        return { id: w.id, name: w.name, magazineSize: w.magazineSize, reserveAmmo: w.reserveAmmo, reloadSeconds: w.reloadSeconds };
+        const common = { id: w.id, name: w.name, kind: w.kind, slot: w.slot };
+        if (!isFirearm(w)) {
+          const melee = { magazineSize: 0, reserveAmmo: 0, reloadSeconds: 0, fireIntervalSeconds: w.light.intervalSeconds, scopeFovs: [] };
+          return { ...common, ...melee, lightRange: w.light.rangeMeters, lightDamage: w.light.damage, heavyDamage: w.heavy.damage };
+        }
+        return {
+          ...common,
+          magazineSize: w.magazineSize,
+          reserveAmmo: w.reserveAmmo,
+          reloadSeconds: w.reloadSeconds,
+          fireIntervalSeconds: w.fireIntervalSeconds,
+          scopeFovs: w.scope?.fovLevels ?? [],
+          lightRange: 0,
+          lightDamage: 0,
+          heavyDamage: 0,
+        };
       }),
       walkSpeed: movement.walkSpeed,
       runSpeed: movement.runSpeed,
@@ -339,6 +414,7 @@ export class GameRuntime {
       crouchingEyeHeight: physics.crouchingEyeHeight,
       pitchLimitDeg: this.mouse.pitchLimitDeg,
       targetRespawnSeconds: this.targetConfig.respawnSeconds,
+      baseFovDeg: DEFAULT_RENDER_CONFIG.baseFovDeg,
     };
   }
 
@@ -368,11 +444,20 @@ export class GameRuntime {
       lastHitZone: this.lastHit?.zone ?? null,
       kills: this.kills,
       impacts: this.impactCount,
+      fov: this.targetFov(),
+      strikes: this.strikes,
     };
   }
 
   setSettings(settings: UserSettings): void {
+    const previous = this.settings.trainingPrimary;
     this.settings = parseUserSettings(settings);
+    // The training primary takes effect at once (fresh weapons, as at a respawn) unless a fixed loadout was given.
+    if (!this.options.loadout && this.settings.trainingPrimary !== previous) {
+      this.loadout = trainingLoadout(this.settings.trainingPrimary);
+      this.weapons = createWeaponsState(this.loadout, this.weaponCtx.weapons);
+      this.lastAttackTick = null;
+    }
   }
 
   get isDisposed(): boolean {
@@ -438,22 +523,19 @@ export class GameRuntime {
     }
   }
 
-  private recordShot(result: ShotResult): void {
-    this.shotsFired++;
-    const { hit, shot } = result;
-    if (!hit) return;
+  private recordImpact(hit: BulletHit): void {
     const mark: ImpactMark = { point: hit.point, normal: hit.normal, onTarget: hit.targetId !== null };
     const capacity = DEFAULT_RENDER_CONFIG.maxImpactMarks;
     if (this.impactMarks.length < capacity) this.impactMarks.push(mark);
     else this.impactMarks[this.impactCount % capacity] = mark;
     this.impactCount++;
+  }
+
+  /** Applies a bullet's or a knife strike's damage to the target it hit (armor by zone, D-029). */
+  private damageTarget(hit: BulletHit, damage: number, armorPenetration: number, weaponId: WeaponId): void {
     const target = hit.targetId === null ? undefined : this.targets.get(hit.targetId);
     if (!target || !hit.zone) return;
-    const outcome = applyDamage(
-      target.health,
-      { damage: result.damage, zone: hit.zone, armorPenetration: shot.armorPenetration },
-      this.combat,
-    );
+    const outcome = applyDamage(target.health, { damage, zone: hit.zone, armorPenetration }, this.combat);
     target.health = outcome.state;
     target.hits++;
     target.lastHitTick = this.tickCount;
@@ -478,8 +560,8 @@ export class GameRuntime {
         seq: this.kills,
         killerId: LOCAL_PLAYER_ID,
         victimId: target.spawn.id,
-        weaponId: shot.weaponId,
-        weaponName: this.weaponCtx.weapons[shot.weaponId].name,
+        weaponId,
+        weaponName: this.weaponCtx.weapons[weaponId].name,
         headshot: hit.zone === 'head',
         tick: this.tickCount,
       });
@@ -506,7 +588,10 @@ export class GameRuntime {
     };
   }
 
-  private weaponHud(): Pick<HudSnapshot, 'weaponName' | 'weaponSlot' | 'magazine' | 'reserve' | 'reloading'> {
+  private weaponHud(): Pick<
+    HudSnapshot,
+    'weaponName' | 'weaponSlot' | 'magazine' | 'reserve' | 'reloading' | 'usesAmmo' | 'scoped'
+  > {
     const id = activeWeaponId(this.weapons);
     const ammo = id ? this.weapons.ammo[id] : undefined;
     return {
@@ -515,6 +600,8 @@ export class GameRuntime {
       magazine: ammo?.magazine ?? 0,
       reserve: ammo?.reserve ?? 0,
       reloading: this.weapons.reloadRemaining > 0,
+      usesAmmo: id !== null && isFirearm(this.weaponCtx.weapons[id]),
+      scoped: this.weapons.zoomLevel > 0,
     };
   }
 
@@ -530,6 +617,7 @@ export class GameRuntime {
       reserve: ammo.reserve,
       reloading: this.weapons.reloadRemaining > 0,
       deploying: this.weapons.deployRemaining > 0,
+      zoomLevel: this.weapons.zoomLevel,
     };
   }
 

@@ -10,6 +10,7 @@ import { ImpactMarks } from './ImpactMarks';
 import { Lighting } from './Lighting';
 import { MapView } from './MapView';
 import { TargetsView } from './TargetsView';
+import { Viewmodel } from './Viewmodel';
 
 /**
  * The sun, its shadow camera and every shadow caster (map solids, training targets) are static, so the shadow map is
@@ -61,7 +62,7 @@ export const GameCanvas = memo(function GameCanvas({ runtime, paused }: { runtim
         shadows="percentage"
         dpr={[1, 2]}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
-        camera={{ fov: 75, near: 0.05, far: 400 }}
+        camera={{ fov: DEFAULT_RENDER_CONFIG.baseFovDeg, near: 0.05, far: 400 }}
       >
         <color attach="background" args={[env.skyColor]} />
         <fog attach="fog" args={[env.fogColor, env.fogNear, env.fogFar]} />
@@ -78,6 +79,7 @@ export const GameCanvas = memo(function GameCanvas({ runtime, paused }: { runtim
         <TargetsView runtime={runtime} />
         <ImpactMarks runtime={runtime} />
         <FirstPersonCamera runtime={runtime} />
+        <Viewmodel runtime={runtime} />
         <StaticShadowMap />
         <PauseThrottle paused={paused} />
       </Canvas>
