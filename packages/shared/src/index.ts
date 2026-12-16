@@ -5,5 +5,6 @@ export * from './types/combat.ts';
 export * from './types/hitscan.ts';
 export * from './types/input.ts';
 export * from './types/map.ts';
+export * from './types/match.ts';
 export * from './types/player.ts';
 export * from './types/weapon.ts';

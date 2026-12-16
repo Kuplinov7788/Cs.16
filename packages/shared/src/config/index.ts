@@ -5,5 +5,6 @@ export * from './movement.ts';
 export * from './physics.ts';
 export * from './settings.ts';
 export * from './render.ts';
+export * from './rules.ts';
 export * from './targets.ts';
 export * from './weapons.ts';
