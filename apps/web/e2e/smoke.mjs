@@ -609,6 +609,19 @@ const run = async () => {
     check('/play?mode=rounds runs the rounds mode', roundsCfg.mode === 'rounds' && rules !== null, JSON.stringify(rules));
     if (!rules) throw new Error('Rounds mode did not start.');
     check('no restart button before the game has started', (await page.getByTestId('restart-button').count()) === 0);
+    // Rounds start with the pistol and the knife; the rest is bought (TASK 012, D-037). No training primary here.
+    const economyCfg = roundsCfg.economy;
+    check(
+      'rounds: pistol + knife, start money, a buy zone; no training-primary choice in the menu',
+      economyCfg !== null &&
+        roundsCfg.loadout.map((w) => w.id).join(',') === 'qalqon_p9,tig_knife' &&
+        economyCfg.buyZones.some((z) => z.team === 'attack') &&
+        (await page.getByTestId('primary-weapon').count()) === 0,
+      `${roundsCfg.loadout.map((w) => w.id)} · ${JSON.stringify(economyCfg?.buyZones)}`,
+    );
+    if (!economyCfg) throw new Error('No economy in rounds mode.');
+    const econ = economyCfg.config;
+    const priceOf = (id) => economyCfg.menu.find((item) => item.id === id)?.price ?? NaN;
     // A player reads the menu first: longer than the freeze time. The match must not have started without them.
     await sleep(rules.freezeSeconds * 1000 + 500);
     await page.getByTestId('play-button').click();
@@ -623,6 +636,11 @@ const run = async () => {
     check('round panel and "get ready" banner shown', await becomesVisible(page.getByTestId('round-panel')) && (await becomesVisible(page.getByTestId('round-banner'))));
     const bannerText = await text('round-banner-title');
     check('banner names the round', String(bannerText).includes('Raund 1'), String(bannerText));
+    check(
+      'HUD: the start money and how long buying stays open ("B — xarid")',
+      (await text('money')) === `$${econ.startMoney}` && String(await text('buy-hint')).includes('B — xarid'),
+      `${await text('money')} · ${await text('buy-hint')}`,
+    );
     await page.screenshot({ path: join(artifactsDir, '13-round-freeze.png') });
     const frozenAt = await snap();
     await page.keyboard.down('KeyW');
@@ -656,14 +674,24 @@ const run = async () => {
         await sleep(120);
       }
     };
-    for (const [id, head] of Object.entries(roundsCfg.targetHeads)) {
-      for (let shot = 0; shot < 4 && (await snap()).targets[id]?.alive; shot++) {
-        await aimAtPoint(head);
-        await page.mouse.down();
-        await page.mouse.up();
-        await sleep(600);
+    /** One aimed shot at a time (recoil settled) until every target is down; reloads an empty magazine. */
+    const shootAllHeads = async (maxShots) => {
+      for (const [id, head] of Object.entries(roundsCfg.targetHeads)) {
+        for (let shot = 0; shot < maxShots && (await snap()).targets[id]?.alive; shot++) {
+          if ((await snap()).weapon?.magazine === 0) {
+            await page.keyboard.press('KeyR');
+            await waitSnap(() => !window.__TACTICAL_DEBUG__.snapshot().weapon?.reloading, undefined, 4_000);
+          }
+          await aimAtPoint(head);
+          await page.mouse.down();
+          await page.mouse.up();
+          await sleep(600);
+        }
       }
-    }
+    };
+    // Round 1 is a pistol round: the P-9 needs more hits (three through the middle target's helmet).
+    check('round 1 is played with the pistol', (await snap()).weapon?.id === 'qalqon_p9', String((await snap()).weapon?.id));
+    await shootAllHeads(6);
     const roundWon = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'roundEnd');
     m = await matchOf();
     const wonTitle = await text('round-banner-title');
@@ -671,6 +699,14 @@ const run = async () => {
       'downing all three targets wins the round (score 1 : 0)',
       roundWon && m?.score[0] === 1 && m.lastResult?.reason === 'elimination' && String(wonTitle).includes('sizniki') && (await text('round-score')) === '1 : 0',
       `${JSON.stringify(m?.lastResult)} · ${wonTitle}`,
+    );
+    const afterRound1 = econ.startMoney + 3 * econ.killReward.pistol + econ.winReward.elimination;
+    s = await snap();
+    const moneyShown = await waitSnap((v) => document.querySelector('[data-testid="money"]')?.textContent === `$${v}`, afterRound1);
+    check(
+      'pistol kills and the round win are paid (HUD money and "+N")',
+      s.economy?.money === afterRound1 && moneyShown && (await text('money-gain')) === `+${econ.winReward.elimination}`,
+      `${s.economy?.money} · ${await text('money')} · ${await text('money-gain')}`,
     );
     await page.screenshot({ path: join(artifactsDir, '14-round-won.png') });
     const nextRound = await waitSnap(
@@ -684,6 +720,66 @@ const run = async () => {
       nextRound && s.match.phase === 'freeze' && Object.values(s.targets).every((t) => t.alive) && Math.abs(s.position.z - frozenAt.position.z) < 0.05,
       `z ${fmt(s.position.z)}`,
     );
+
+    // ---- Buying (TASK 012, D-037): B opens the menu in the freeze time, 1 buys the rifle; Tab shows the scoreboard ----
+    await page.keyboard.press('KeyB');
+    const menuShown = await becomesVisible(page.getByTestId('buy-menu'));
+    const rifleLine = page.getByTestId('buy-item-1');
+    check(
+      'B opens the buy menu: 1 — Lochin AR-7 with its price, affordable',
+      menuShown && String(await rifleLine.textContent()).includes('Lochin AR-7') && (await rifleLine.getAttribute('data-refusal')) === '',
+      String(await rifleLine.textContent()),
+    );
+    await page.screenshot({ path: join(artifactsDir, '19-buy-menu.png') });
+    await page.keyboard.press('Digit1');
+    const bought = await waitSnap(() => {
+      const w = window.__TACTICAL_DEBUG__.snapshot().weapon;
+      return w?.id === 'lochin_ar7' && !w.deploying;
+    });
+    s = await snap();
+    const boughtAmmo = { magazine: s.weapon?.magazine, reserve: s.weapon?.reserve };
+    check(
+      '1 buys the rifle: drawn, money down by its price',
+      bought && s.economy?.money === afterRound1 - priceOf('lochin_ar7') && (await text('money')) === `$${afterRound1 - priceOf('lochin_ar7')}`,
+      `${s.weapon?.id} · ${s.economy?.money} · ${await text('money')}`,
+    );
+    check('pressing 1 again: already owned, nothing spent', await (async () => {
+      await page.keyboard.press('Digit1');
+      await sleep(200);
+      return (await snap()).economy?.purchases === 1 && (await rifleLine.getAttribute('data-refusal')) === 'owned';
+    })());
+    await page.keyboard.press('KeyB');
+    const menuClosed = await page.getByTestId('buy-menu').waitFor({ state: 'hidden', timeout: 3_000 }).then(() => true, () => false);
+    check('B closes the buy menu', menuClosed && (await snap()).economy?.menuOpen === false);
+    await page.keyboard.down('Tab');
+    const boardShown = await becomesVisible(page.getByTestId('scoreboard'));
+    const ownRow = await page.getByTestId('scoreboard-row-player').locator('td').allTextContents();
+    const enemyRows = await page.getByTestId('scoreboard-enemy').locator('tbody tr').count();
+    check(
+      'Tab shows the scoreboard: you with 3 kills and your money, 3 targets on the other side',
+      boardShown && ownRow.join('|') === `Siz|3|0|$${afterRound1 - priceOf('lochin_ar7')}` && enemyRows === 3 &&
+        (await page.getByTestId('round-banner').count()) === 0, // the freeze banner does not show through it
+      `${ownRow.join('|')} · enemy rows ${enemyRows}`,
+    );
+    await page.screenshot({ path: join(artifactsDir, '20-scoreboard.png') });
+    await page.keyboard.up('Tab');
+    const boardHidden = await page.getByTestId('scoreboard').waitFor({ state: 'hidden', timeout: 3_000 }).then(() => true, () => false);
+    check('releasing Tab hides the scoreboard', boardHidden);
+    // Round 2 with the bought rifle; it stays for round 3, loaded again.
+    await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'live', undefined, rules.freezeSeconds * 1000 + 2_000);
+    await shootAllHeads(4);
+    const round2Won = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.score[0] === 2);
+    s = await snap();
+    const usedAmmo = s.weapon?.magazine ?? 0;
+    const round3 = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.round === 3, undefined, rules.roundEndSeconds * 1000 + 2_000);
+    s = await snap();
+    check(
+      'the bought rifle stays for round 3, magazine and reserve full again',
+      round2Won && round3 && usedAmmo < (boughtAmmo.magazine ?? 0) && s.weapon?.id === 'lochin_ar7' &&
+        s.weapon.magazine === boughtAmmo.magazine && s.weapon.reserve === boughtAmmo.reserve,
+      `${s.weapon?.id} ${s.weapon?.magazine}/${s.weapon?.reserve} (bought ${boughtAmmo.magazine}/${boughtAmmo.reserve}, round 2 end ${usedAmmo})`,
+    );
+
     await page.keyboard.press('Escape');
     await becomesVisible(page.getByTestId('restart-button'));
     await page.getByTestId('restart-button').click();
@@ -692,6 +788,12 @@ const run = async () => {
       return match?.round === 1 && match.score[0] === 0 && match.phase === 'freeze';
     });
     check('"Qaytadan boshlash" starts the match again at 0 : 0', restarted, JSON.stringify((await matchOf())?.score));
+    s = await snap();
+    check(
+      'restart brings back the start money and the pistol',
+      s.economy?.money === econ.startMoney && s.weapon?.id === 'qalqon_p9' && s.economy.matchKills === 0,
+      `${s.economy?.money} · ${s.weapon?.id}`,
+    );
 
     // ---- The bomb (TASK 011, D-035): walk to site A, drop and pick it up, plant it, let it go off ----------
     const bombCfg = roundsCfg.bomb;
@@ -746,7 +848,7 @@ const run = async () => {
     await aimAtPoint({ x: s.position.x, y: s.position.y - 5, z: s.position.z - 0.3 });
     await page.keyboard.press('KeyG');
     const bombDropped = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().bomb?.status === 'dropped', undefined, 1_000);
-    check('G drops the bomb (the rifle comes back to the hands)', bombDropped && (await snap()).weapon?.id !== bombCfg.id, (await snap()).bomb?.status);
+    check('G drops the bomb (the pistol comes back to the hands)', bombDropped && (await snap()).weapon?.id !== bombCfg.id, (await snap()).bomb?.status);
     const pickedUp = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().bomb?.status === 'carried', undefined, bombCfg.pickupDelaySeconds * 1000 + 2_000);
     check('standing on it picks it up again after the delay', pickedUp, (await snap()).bomb?.status);
     // Plant: draw it, hold the left button for plantSeconds.
@@ -766,6 +868,7 @@ const run = async () => {
       s.bomb?.status === 'planted' && s.bomb.siteId === 'A' && s.match?.phase === 'planted' && s.weapon?.id !== bombCfg.id,
       `${s.bomb?.status} ${s.match?.phase} ${fmt(s.match?.secondsLeft)}`,
     );
+    check('the plant pays the planter', s.economy?.money === econ.startMoney + econ.plantReward, String(s.economy?.money));
     const plantedTitle = await text('round-banner-title');
     check(
       'HUD: "Bomba qo\'yildi" banner and the bomb clock',
@@ -803,6 +906,12 @@ const run = async () => {
       rules.roundEndSeconds * 1000 + 2_000,
     );
     check('round 2 gives the bomb back to the player', bombBack, JSON.stringify((await snap()).bomb));
+    s = await snap();
+    check(
+      'a detonation win pays more than an elimination; bomb kills pay nothing',
+      s.economy?.money === econ.startMoney + econ.plantReward + econ.winReward.detonation,
+      String(s.economy?.money),
+    );
     await page.keyboard.press('Escape');
 
     // ---- WebGL unavailable: the game's own error overlay, not Next's generic error page (BR-012) ----

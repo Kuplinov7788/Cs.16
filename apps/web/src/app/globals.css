@@ -10,6 +10,7 @@
   --animate-hit-marker: hit-marker 0.22s ease-out forwards;
   --animate-kill-marker: kill-marker 0.45s ease-out forwards;
   --animate-feed-in: feed-in 0.18s ease-out;
+  --animate-money-gain: money-gain 1.6s ease-out forwards;
 
   @keyframes hit-marker {
     from {
@@ -34,6 +35,20 @@
     100% {
       opacity: 0;
       transform: scale(1.2);
+    }
+  }
+
+  @keyframes money-gain {
+    0% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    70% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-10px);
     }
   }
 

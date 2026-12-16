@@ -8,11 +8,14 @@ import { enterFullscreenWithKeyboardLock, isFullscreenSupported } from '@/game/i
 import { uz } from '@/i18n/uz';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { ControlsList } from '@/components/menu/ControlsList';
+import type { GameMode } from '@/game/runtime/types';
 
 export type GameStatus = 'loading' | 'ready' | 'error';
 
 interface PauseOverlayProps {
   readonly status: GameStatus;
+  /** Free practice offers the training primary; rounds do not (weapons are bought there, D-037). */
+  readonly mode: GameMode;
   readonly error: string | null;
   readonly lockFailed: boolean;
   readonly started: boolean;
@@ -22,7 +25,7 @@ interface PauseOverlayProps {
   readonly fullscreenTarget: RefObject<HTMLDivElement | null>;
 }
 
-export function PauseOverlay({ status, error, lockFailed, started, onPlay, onRestart, fullscreenTarget }: PauseOverlayProps) {
+export function PauseOverlay({ status, mode, error, lockFailed, started, onPlay, onRestart, fullscreenTarget }: PauseOverlayProps) {
   const sensitivity = useSettingsStore((s) => s.mouseSensitivity);
   const invertY = useSettingsStore((s) => s.invertY);
   const setSensitivity = useSettingsStore((s) => s.setMouseSensitivity);
@@ -110,26 +113,28 @@ export function PauseOverlay({ status, error, lockFailed, started, onPlay, onRes
             <input type="checkbox" checked={invertY} onChange={(e) => setInvertY(e.target.checked)} />
             <span>{uz.overlay.invertY}</span>
           </label>
-          <fieldset data-testid="primary-weapon">
-            <legend>{uz.overlay.primaryWeapon}</legend>
-            <div className="mt-1 flex gap-2">
-              {TRAINING_PRIMARIES.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={primary === id}
-                  onClick={() => setPrimary(id)}
-                  data-testid={`primary-${id}`}
-                  className={`rounded-sm border px-3 py-1 text-xs ${
-                    primary === id ? 'border-hud text-hud' : 'border-stone-700 text-stone-300 hover:bg-stone-800'
-                  }`}
-                >
-                  {WEAPONS[id].name}
-                </button>
-              ))}
-            </div>
-            <p className="mt-1 text-xs text-stone-500">{uz.overlay.primaryHint}</p>
-          </fieldset>
+          {mode === 'training' && (
+            <fieldset data-testid="primary-weapon">
+              <legend>{uz.overlay.primaryWeapon}</legend>
+              <div className="mt-1 flex gap-2">
+                {TRAINING_PRIMARIES.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={primary === id}
+                    onClick={() => setPrimary(id)}
+                    data-testid={`primary-${id}`}
+                    className={`rounded-sm border px-3 py-1 text-xs ${
+                      primary === id ? 'border-hud text-hud' : 'border-stone-700 text-stone-300 hover:bg-stone-800'
+                    }`}
+                  >
+                    {WEAPONS[id].name}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-stone-500">{uz.overlay.primaryHint}</p>
+            </fieldset>
+          )}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"

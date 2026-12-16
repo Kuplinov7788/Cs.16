@@ -14,6 +14,8 @@ const ROWS: ReadonlyArray<readonly [string, string]> = [
   [`5 · ${uz.controls.fireKey}`, uz.controls.plant],
   ['G', uz.controls.drop],
   ['Q', uz.controls.lastWeapon],
+  ['B', uz.controls.buyMenu],
+  ['Tab', uz.controls.scoreboard],
   ['Esc', uz.controls.menu],
 ];
 

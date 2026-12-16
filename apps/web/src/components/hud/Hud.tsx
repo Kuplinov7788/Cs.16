@@ -6,6 +6,8 @@ import { Crosshair } from './Crosshair';
 import { KillFeed } from './KillFeed';
 import { BombPanel } from './BombPanel';
 import { RoundPanel } from './RoundPanel';
+import { BuyMenu, MoneyPanel } from './EconomyPanel';
+import { ScoreboardPanel } from './ScoreboardPanel';
 
 // Each field subscribes to a single primitive, so a 10 Hz HUD update re-renders only what changed.
 
@@ -112,18 +114,23 @@ export function Hud() {
   return (
     <div className="pointer-events-none absolute inset-0 select-none font-mono text-hud" data-testid="hud">
       <Crosshair />
-      <div className="absolute bottom-6 left-6 min-w-56 rounded-sm bg-black/35 px-4 py-3 text-sm">
-        <SpeedRow />
-        <StanceRow />
-        <SurfaceRow />
-        <LastHitRow />
-        <TargetRow />
+      <div className="absolute bottom-6 left-6 flex flex-col items-start gap-2">
+        <MoneyPanel />
+        <div className="min-w-56 rounded-sm bg-black/35 px-4 py-3 text-sm">
+          <SpeedRow />
+          <StanceRow />
+          <SurfaceRow />
+          <LastHitRow />
+          <TargetRow />
+        </div>
       </div>
       <AmmoPanel />
       <Fps />
       <KillFeed />
       <RoundPanel />
       <BombPanel />
+      <BuyMenu />
+      <ScoreboardPanel />
       <div className="absolute left-4 top-3 text-xs text-hud-dim">{uz.hud.pauseHint}</div>
     </div>
   );

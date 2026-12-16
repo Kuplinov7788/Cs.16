@@ -144,6 +144,7 @@ export function GameShell() {
       {runtime && locked && <Hud />}
       {!locked && (
         <PauseOverlay
+          mode={mode}
           status={status}
           error={error}
           lockFailed={lockFailed}

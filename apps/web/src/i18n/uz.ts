@@ -8,9 +8,9 @@ export const uz = {
       "Nishonlarni avtomat, snayper, to'pponcha, pichoq yoki granata bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
     playRounds: 'Raundlar',
     playRoundsHint:
-      "Siz — Hujumchilar: 3 ta nishonni yiqiting yoki bombani A saytiga qo'yib, portlashini kuting. 15 raund, 8 ta g'alaba o'yinni yutadi",
-    version: 'Prototip v0.7 · single-player',
-    notYet: "Multiplayer, bot'lar va pul tizimi keyingi bosqichlarda qo'shiladi.",
+      "Siz — Hujumchilar: to'pponcha bilan boshlaysiz, qolganini pulga olasiz (B). 3 ta nishonni yiqiting yoki bombani A saytiga qo'yib, portlashini kuting. 15 raund, 8 ta g'alaba o'yinni yutadi",
+    version: 'Prototip v0.8 · single-player',
+    notYet: "Multiplayer va bot'lar keyingi bosqichlarda qo'shiladi.",
   },
   rounds: {
     attack: 'Hujumchilar',
@@ -42,7 +42,35 @@ export const uz = {
     matchDraw: 'Durang',
     matchEndHint: "Esc — menyu, u yerda «Qaytadan boshlash»",
     restart: 'Qaytadan boshlash',
-    restartHint: "Hisob 0 : 0, birinchi raunddan",
+    restartHint: "Hisob 0 : 0, birinchi raunddan, boshlang'ich pul bilan",
+  },
+  economy: {
+    currency: '$',
+    buyHint: 'B — xarid',
+    menuTitle: 'Xarid',
+    menuClose: 'B — yopish',
+    menuHint: 'Raqam — sotib olish',
+    refusals: {
+      closed: 'xarid yopiq',
+      money: 'pul yetmaydi',
+      owned: 'sizda bor',
+      full: "to'la",
+      team: 'jamoangiz uchun emas',
+      unavailable: 'sotilmaydi',
+    },
+    equipment: {
+      vest: 'Zirh',
+      vestHelmet: "Zirh + dubulg'a",
+      defuseKit: "Zararsizlantirish to'plami",
+    },
+  },
+  scoreboard: {
+    title: 'Hisob jadvali',
+    player: "O'yinchi",
+    kills: 'Yiqitdi',
+    deaths: 'Yiqildi',
+    money: 'Pul',
+    down: 'yiqilgan',
   },
   controls: {
     title: 'Boshqaruv',
@@ -64,6 +92,8 @@ export const uz = {
     grenade: "Granata: chap — uzoqqa, o'ng — yaqinga (qo'yib yuborganda otiladi)",
     grenadeKey: "Granata qo'lda",
     lastWeapon: 'Oldingi qurol',
+    buyMenu: "Xarid menyusi (raundlarda, spawn atrofida, raund boshida): ochiq paytda 1–5 — sotib olish",
+    scoreboard: 'Hisob jadvali (raundlarda, bosib turing)',
   },
   overlay: {
     loading: 'Yuklanmoqda…',

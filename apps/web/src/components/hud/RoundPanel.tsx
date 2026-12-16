@@ -73,6 +73,9 @@ function Banner() {
   const enemyScore = useHudStore((s) => s.hud.round?.enemyScore ?? 0);
   const siteId = useHudStore((s) => s.hud.round?.bomb?.siteId ?? null);
   const fuseSeconds = useHudStore((s) => s.hud.round?.bomb?.fuseSeconds ?? 0);
+  // The scoreboard (Tab) takes this place on the screen: the banner would show through it.
+  const scoreboardOpen = useHudStore((s) => (s.hud.round?.scoreboard ?? null) !== null);
+  if (scoreboardOpen) return null;
 
   let title: string | null = null;
   let detail: string | null = null;
