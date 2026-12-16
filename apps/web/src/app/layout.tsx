@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { connection } from 'next/server';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -10,7 +11,12 @@ export const viewport: Viewport = {
   themeColor: '#0b0b0c',
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+/**
+ * Every page renders per request: the nonce of the Content Security Policy (src/proxy.ts) is new for each
+ * request, and Next.js can only put it on its scripts while rendering (BR-015, D-032).
+ */
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  await connection();
   return (
     <html lang="uz">
       <body className="antialiased">{children}</body>

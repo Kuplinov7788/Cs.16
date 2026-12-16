@@ -128,6 +128,24 @@ const run = async () => {
       csp.includes("frame-ancestors 'none'") && csp.includes("'wasm-unsafe-eval'") && Boolean(headers['strict-transport-security']),
       csp.slice(0, 80),
     );
+    // BR-015: nonce-based CSP. Every <script> in the page carries this request's nonce, inline scripts
+    // without it are not allowed, and the next request gets a new nonce.
+    const scriptSrc = csp.split('; ').find((d) => d.startsWith('script-src ')) ?? '';
+    const nonce = /'nonce-([^']+)'/.exec(scriptSrc)?.[1] ?? '';
+    const html = (await home?.text()) ?? '';
+    const scriptTags = html.match(/<script\b[^>]*>/g) ?? [];
+    const nonced = scriptTags.filter((tag) => tag.includes(`nonce="${nonce}"`)).length;
+    const nextNonce = /'nonce-([^']+)'/.exec((await fetch(BASE)).headers.get('content-security-policy') ?? '')?.[1];
+    check(
+      "CSP uses a fresh nonce per request, no 'unsafe-inline' scripts; every script carries the nonce",
+      nonce.length > 0 &&
+        !scriptSrc.includes("'unsafe-inline'") &&
+        scriptTags.length > 0 &&
+        nonced === scriptTags.length &&
+        Boolean(nextNonce) &&
+        nextNonce !== nonce,
+      `${nonced}/${scriptTags.length} scripts`,
+    );
     check('main menu title visible', await page.getByRole('heading', { name: 'TACTICAL FPS' }).isVisible());
     const playLink = page.getByRole('link', { name: "Mashg'ulot maydoni" });
     check('play link points to /play', (await playLink.getAttribute('href')) === '/play');
