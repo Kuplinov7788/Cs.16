@@ -1,6 +1,6 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-16, S-005 (review tuzatishlari, 0.3.1). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-16, S-005 yakuni (ochiq bug'lar yopildi, 0.3.2). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
 **Phase 2 — TASK 008: sniper scope (zoom, sensitivity multiplier, overlay), pichoq (melee), first-person qurol modeli/animatsiyasi.**
@@ -18,15 +18,11 @@ TASK 008 uchun tayyor asos:
 
 TASK 007 dan qolgan (Phase 5 bilan): o'yinchi HP/o'limi + spectator kamera, harakatlanuvchi hitbox'lar (har tick poza, cho'kish).
 
-TASK 005 qoldig'i (shoshilinch emas):
-- 005.13 BR-016 tooling (Low).
-- 005.11 BR-008 (Medium) — **game-server (Phase 6) dan oldin** qaror: packages build qadami yoki `tsx`.
-- 005.12 BR-003 (Medium) — autostep hitch ≤ 0.4 m; xaritalar (Phase 4) dan oldin.
-- BR-015 nonce'li CSP — deploy oldidan.
+TASK 005 qoldig'i — yopildi (0.3.2): BR-003, BR-008 (D-031), BR-015 (D-032), BR-016. Ochiq faqat Low: BR-026 va uchinchi tomon.
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 182/182 test, e2e 53/53).
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 189/189 test, `check:node`, e2e 55/55 ikkala rejimda).
 3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play`; avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
@@ -39,9 +35,12 @@ TASK 005 qoldig'i (shoshilinch emas):
   hitscan — `castBullet` (`HitscanWorld`); yangi hitbox/clip'dan keyin `refreshQueries()`; granata: `createProjectile` (CCD).
 - Qurol tezlik koeffitsiyenti harakatga ta'sir qiladi: tezlik testlari `speedScale` ni hisobga olsin (e2e snapshot'da bor).
 - Nishon maketi `game/render/targetModel.ts` da, hitbox ichida turishi test bilan tekshiriladi; har nishon bitta mesh (draw call).
-- CSP: yangi tashqi resurs (font, CDN, WebSocket) qo'shilsa — `next.config.ts` dagi CSP'ni yangila, aks holda e2e konsol xatosi bilan yiqiladi.
+- CSP nonce bilan `apps/web/src/security/csp.ts` + `src/proxy.ts` da (D-032): yangi tashqi resurs (font, CDN, WebSocket) qo'shilsa —
+  shu yerda yangila; root layout'dagi `await connection()` ni olib tashlama (statik sahifada skriptlar bloklanadi, o'yin yuklanmaydi).
 - E2E'da pointer lock'dan keyingi UI'ni darhol o'qima — `becomesVisible` / `waitForFunction` (BR-019).
-- `packages/*` oddiy Node'da yuklanmaydi (BR-008) — game-server boshlashdan oldin qaror kerak.
+- Packages oddiy Node'da (D-031): relative import doim mavjud `.ts` faylni nomlaydi (`./x/index.ts`), enum/namespace/parameter
+  properties yo'q (`erasableSyntaxOnly`); `check:boundaries` va `check:node` ushlaydi.
+- Xarita: pog'ona ≤ 0.4 m, sakrab o'tiladigan to'siq ≥ 0.5 m (BR-026); bordyur `stepAhead` bilan silliq (BR-003).
 - `apps/web/AGENTS.md` — Next.js avtomatik fayli (D-025), o'chirma.
 - Kontent original (D-009): jamoalar Hujumchilar/Himoyachilar, xaritalar original layout, real o'yin nomi/asset'lari ishlatilmaydi.
 - E2E `KNOWN_WARNINGS` faqat `THREE.Clock` (BR-004); yangi warning chiqsa — tekshir, allowlist'ga avtomatik qo'shma.

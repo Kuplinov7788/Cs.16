@@ -259,3 +259,17 @@
 | `check:boundaries` / `typecheck` / `lint` | ✅ 99 fayl / 8 qoida · exit 0 · 0 |
 | `npm run build` | ✅ |
 | `npm run test:e2e` | ✅ 53/53 |
+
+### Q-026 — "Ochiq qolgan tasklarni bajarishni boshlaver" (2026-12-16)
+Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tuzatishga avval qizil test yoki mutatsiya.
+| BR | Nima | Dalil | Commit |
+|---|---|---|---|
+| BR-024 | `KillEvent.weaponName`, debug `config()`; e2e nusxalarsiz | runtime test (boshqa qurol nomi), e2e 54/54 | `322357b` |
+| BR-008 | Node native type stripping: 79 import `.ts` bilan (skript), 4 konstruktor, `erasableSyntaxOnly`, boundary qoidasi, `check:node` | oldin `ERR_UNSUPPORTED_DIR_IMPORT`, endi 48/26/9 export; Rapier bilan 1 s yurish; mutatsiya (`./combat`) → boundary qizil | `b8fbe7d` |
+| BR-016 | `tsconfig.scripts.json` (checkJs), root ESLint | birinchi ishga tushirishda `state.feet` xatosini ushladi; 60 fayl lint; mutatsiya → TS2339 | `b8fbe7d` |
+| BR-015 | `proxy.ts` nonce CSP, `connection()` | SRI sinab ko'rildi: 6 inline skript integrity'siz → rad; e2e 12/12 skriptda nonce; mutatsiya (statik layout) → 0/16, o'yin yuklanmaydi | `fc5e9b2` |
+| BR-003 | `CharacterBody.stepAhead()` | systematic debugging: xom KCC 1 tick, `stepMovement` bilan 24 tick → sabab tezlik kesilishi; 0.3 m 24→1, 0.4 m ∞→5; 2 mutatsiya qizil | `bafa5d9` |
+| BR-025 | Qabul qilindi | sabab `bug-report.md` | — |
+- **Yangi topilma:** BR-026 (0.43–0.47 m to'siqda tebranish) — HEAD bilan solishtirildi, avvaldan bor; xarita qoidasi.
+- **Yakuniy:** `npm run verify` ✅ (boundaries 102 fayl, typecheck + scripts, 189 test, `check:node`, build), lint 0,
+  `test:e2e` 55/55, `test:e2e:dev` 55/55 (CSP o'zgarishidan keyin).

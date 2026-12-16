@@ -3,8 +3,20 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0.x` — prototip davri).
 
 ## [Unreleased]
-- TASK 005 qoldig'i: BR-003, BR-008 (qaror), BR-015 (nonce'li CSP), BR-016 — `task.md` 005.11–005.13.
-- Phase 2 davomi: TASK 008 (scope, pichoq, first-person qurol modeli), TASK 009 (granatalar).
+- Phase 2 davomi: TASK 008 (snayper prizmasi, pichoq, first-person qurol modeli — reja `task.md`), TASK 009 (granatalar).
+
+## [0.3.2] — 2026-12-16
+### Fixed (ochiq bug'lar: TASK 005 qoldig'i va TASK 007 review)
+- **BR-003:** bordyur va pog'onalarda (≤ 0.4 m) qotish yo'q — 0.3 m da 24 → 1 tick, 0.38–0.4 m ga endi chiqiladi.
+- **BR-008 (D-031):** packages oddiy Node'da ishlaydi (native type stripping, `.ts` importlar) — game-server uchun to'siq yo'q.
+- **BR-015 (D-032):** nonce'li CSP (`proxy.ts`): skriptlar uchun `'unsafe-inline'` yo'q; sahifalar dinamik render.
+- **BR-016:** `scripts/*.mjs` va `e2e/*.mjs` typecheck qilinadi, packages va `*.mjs` lint qilinadi; brauzer kodida Node modullari taqiqlangan.
+- **BR-024:** kill feed qurol nomi runtime config'idan; e2e qiymatlarni o'yindan o'qiydi (`?debug=1` → `config()`).
+### Added
+- `npm run check:node` (`verify` ichida): packages'ni oddiy Node'da yuklab, qisqa simulyatsiya.
+- Testlar 182 → 189, e2e 53 → 55.
+### Changed
+- `engines.node` ≥ 22.18. BR-025 qabul qilindi (sabab `bug-report.md`).
 
 ## [0.3.1] — 2026-12-16
 ### Fixed (TASK 007 review, `bug-report.md` BR-020–BR-023)

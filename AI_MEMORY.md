@@ -3,13 +3,13 @@
 > Loyihaning **hozirgi holati** uchun yagona manba. Har sessiya oxirida yangilanadi.
 > Eski sessiyalar tarixi pastdagi "Sessiyalar tarixi" bo'limida saqlanadi (o'chirilmaydi).
 
-## Hozirgi holat (2026-12-16, S-004 yakuni)
+## Hozirgi holat (2026-12-16, S-005 yakuni)
 
-- **Versiya:** 0.3.1 — single-player harakat/fizika + qurollar + zarar modeli (hitbox zonalari, HP/zirh, nishon o'limi, kill feed).
+- **Versiya:** 0.3.2 — single-player harakat/fizika + qurollar + zarar modeli (hitbox zonalari, HP/zirh, nishon o'limi, kill feed).
 - **Faza:** Phase 2 (Weapons & combat). Bo'linish tasdiqlangan (2026-12-15): TASK 006 ✅ · 007 ✅ ·
   008 scope/pichoq/qurol modeli · 009 granatalar.
-- **Ochiq (TASK 005 qoldig'i):** BR-003 (autostep hitch), BR-008 (server uchun packages yuklash — qaror), BR-015 (nonce'li CSP),
-  BR-016 (tooling). Tafsilot: `bug-report.md` → "Ochiq".
+- **Ochiq bug'lar:** faqat Low — BR-026 (0.43–0.47 m to'siqda tebranish, xarita qoidasi bilan) va uchinchi tomon BR-004/006/018.
+  TASK 005 va TASK 007 review'i to'liq yopildi (0.3.2). Tafsilot: `bug-report.md` → "Ochiq".
 - **Keyingi:** TASK 008 (`next-session.md`).
 - **Repo:** `~/Desktop/counter 1.6`, git `main`, remote yo'q.
 
@@ -109,3 +109,5 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 - **S-005 (2026-12-16):** loyiha tekshiruvi (audit 0 zaiflik, ochiq BR'lar amalda) + TASK 007 mustaqil review: 0 High/Medium,
   BR-020–BR-023 tuzatildi (respawn'dan oldin turish, bo'yin qutisi, tick tartibi testi, zirh min 1); 182 test; 0.3.1.
   TASK 008 rejasi `task.md` da, qurol modellari ma'lumoti `viewmodelModel.ts` (hali ulanmagan).
+  Keyin "ochiq qolgan tasklar": BR-024, BR-016, BR-008 (D-031, Node type stripping), BR-015 (D-032, nonce CSP), BR-003
+  (`stepAhead`), BR-025 qabul; 189 test, e2e 55/55; 0.3.2.

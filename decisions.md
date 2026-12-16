@@ -232,3 +232,33 @@
 - **Balans:** AR-7 bilan 36 m dan dubulg'asiz boshga bitta o'q — o'lim, dubulg'ali boshga — 12 HP qoladi (unit test). O'yin sinovida sozlanadi.
 - **Keyingi:** o'yinchi/bot uchun harakatlanuvchi hitbox'lar (har tick poza, cho'kish) va o'yinchi o'limi + spectator kamera — Phase 5
   (bot'lar, o'yinchiga zarar manbai paydo bo'lganda).
+
+## D-031 — Packages oddiy Node'da: native type stripping, build qadamisiz (BR-008)
+- **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (foydalanuvchi: "ochiq qolgan tasklarni bajarishni boshlaver")
+- **Qaror:**
+  - `packages/*` manbasi (`exports: ./src/index.ts`) Node'da to'g'ridan-to'g'ri ishlaydi: Node ≥ 22.18 TypeScript'ni o'zi
+    "strip" qiladi (`engines.node`). Build qadami, `dist/`, `tsx` yoki loader yo'q; game-server (Phase 6) ham shunday ishlaydi.
+  - Shartlar (har biri avtomatik himoyalangan):
+    - relative importlar mavjud `.ts` faylni nomlaydi (`./config/index.ts`, `./aim.ts`) — `check:boundaries` (`explicitTsImports`);
+      `allowImportingTsExtensions` (`tsconfig.base.json`, `noEmit`);
+    - faqat o'chiriladigan TS sintaksisi (enum, namespace, parameter properties yo'q) — packages'da `erasableSyntaxOnly`;
+    - `npm run check:node` (`scripts/check-node-import.mjs`, `verify` ichida): uchala package'ni oddiy Node'da import qiladi,
+      Rapier WASM bilan xaritada 1 s yurish, o'q nuri va zarar modelini ishga tushiradi.
+  - Next.js (`next build` / `next dev`) va Vitest `.ts` importlarni o'zgarishsiz qabul qiladi (tekshirildi: build, e2e 54/54 ikkala rejimda).
+- **Sabab:** kod bir joyda va bir shaklda — client bundler orqali, server Node orqali, sinxronlanadigan `dist/` yo'q; qo'shimcha dependency yo'q.
+- **Rad etilgan:** (a) `tsc`/`tsup` bilan `dist/` + export shartlari — ikki nusxa, dev'da build kerak; (b) `tsx` — qo'shimcha
+  dependency va server'da loader; Node'ning o'zi yetarli.
+- **Cheklov:** Node type stripping `node_modules` ichidagi `.ts` ni qabul qilmaydi; workspace symlink real yo'lga (`packages/…`)
+  ochiladi, shuning uchun ishlaydi. Packages npm'ga nashr qilinsa, build qadami kerak bo'ladi (hozir `private`).
+
+## D-032 — Nonce'li Content Security Policy va dinamik render (BR-015)
+- **Sana:** 2026-12-16 · **Holat:** Qabul qilindi
+- **Qaror:** CSP `apps/web/src/proxy.ts` da har so'rovga yangi nonce bilan (Next.js 16 qo'llanmasi "Adding a nonce with Proxy").
+  `script-src 'self' 'nonce-…' 'strict-dynamic' 'wasm-unsafe-eval'` (+ dev'da `'unsafe-eval'`) — inline skript nonce'siz ishlamaydi.
+  `style-src` da `'unsafe-inline'` qoladi: server HTML'dagi `style` atributlari (React, framer-motion, R3F canvas) nonce ola olmaydi.
+  Barcha sahifalar dinamik (`await connection()` root layout'da) — Next nonce'ni faqat render paytida qo'ya oladi.
+- **Sabab:** XSS bo'lsa ham begona inline skript bajarilmaydi. Narxi — sahifalar statik emas (har so'rovda SSR, CDN keshi yo'q);
+  sahifalar kichik (menyu, o'yin qobig'i), multiplayer uchun Node server baribir kerak (Phase 6).
+- **Rad etilgan:** SRI (`experimental.sri`, statik qoladi) — sinab ko'rildi: App Router sahifasida 6 ta inline skript (`self.__next_f`)
+  integrity'siz qoladi, `'unsafe-inline'` siz o'yin yuklanmaydi; nonce'siz CSP (0.1.1 holati) — inline skriptlarga ochiq.
+- **Himoya:** `csp.test.ts` (direktivalar), e2e (har skriptda nonce, har so'rovda yangi nonce, konsolda CSP xatosi yo'q).

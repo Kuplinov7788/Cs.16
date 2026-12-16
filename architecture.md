@@ -80,6 +80,11 @@ game-physics    │
 Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`): bare importlar (`allow`/`deny`), `@/` alias'lar
 (`aliasAllow`) va relative importlar — resolve qilingan yo'l `relativeRoots` dan chiqmasligi kerak (BR-009).
 
+**Packages oddiy Node'da (D-031):** `packages/*` build qilinmaydi — Next/Vitest ularni bundle qiladi, game-server esa Node'ning
+native type stripping'i bilan to'g'ridan-to'g'ri yuklaydi. Shuning uchun packages'da relative import doim mavjud `.ts` faylni
+nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyntaxOnly`: enum/namespace/parameter properties yo'q).
+`npm run check:node` buni haqiqiy Node'da tekshiradi.
+
 ## 4. Fayl tuzilmasi
 
 ```
@@ -155,7 +160,11 @@ Tekshiruv: `npm run check:boundaries` (`scripts/check-boundaries.mjs`): bare imp
 - **Crouch → stand:** `canStand()` — tekshiruv capsule'i (radius − skin, tepasi feet + balandlik + 2·skin = 1.84 m) bilan
   `intersectionWithShape` (o'z collider'i bundan mustasno). Ship ostida turib bo'lmaydi (BR-005).
 - **Devor/ship aniqlash:** KCC kontakt normal.y < −0.7 → ship; normal.y < cos(maxSlopeClimbAngle) → devor (chiqib bo'lmaydigan
-  qiyalik ham), shunda saqlangan tezlik haqiqiy harakatga teng bo'ladi (BR-002).
+  qiyalik ham), shunda saqlangan tezlik haqiqiy harakatga teng bo'ladi (BR-002). Istisno — pog'ona: yerda turib qirraga tegilganda
+  `stepAhead()` autostep tekshiruvlarini takrorlaydi (yuqoriga, oldinga, pastga + ustki yuza ray'i); ≤ `autostepMaxHeight` yassi
+  pog'ona devor hisoblanmaydi, tezlik saqlanadi va KCC 0–5 tick'da chiqadi (BR-003).
+- **Xarita qoidasi:** yurib chiqiladigan pog'ona ≤ 0.4 m; sakrab o'tiladigan to'siq ≥ 0.5 m; 0.4–0.5 m oralig'idan qochiladi
+  (yumaloq tag qisman chiqib, tebranadi — BR-026). Zinapoyalar — clip ramp bilan (D-023).
 - **Surface detection:** oyoq ostiga qisqa raycast → collider'ning `SurfaceMaterial`i (`sand`, `concrete`, `wood`, `metal`) + normal.
 - **Reusable API (keyingi bosqichlar uchun):** `raycast()` (natijada `targetId` va `zone` ham), `castBullet()` (`HitscanWorld`),
   `createHitbox({ targetId, zone })` (faqat o'q ko'radi, harakatni to'smaydi; `setEnabled` — o'chirilgan hitbox va `ignoreTargetId`
@@ -182,9 +191,10 @@ Qisqacha (to'liq: `docs/protocol.md`):
 - Auth: session/JWT httpOnly cookie; Prisma — parametrlangan so'rovlar; `.env` git'ga kirmaydi; env Zod bilan tekshiriladi.
 - Ma'lumot sizib chiqishi (wallhack'ga qarshi): keyinchalik ko'rinmaydigan dushman pozitsiyasini yubormaslik (PVS) — Phase 8.
 - Client debug hook faqat o'qish uchun va faqat `?debug=1` bilan (multiplayer'da server ma'lumotiga ta'sir qilmaydi).
-- HTTP header'lar (`apps/web/next.config.ts`): CSP (nonce'siz: `'unsafe-inline'`, Rapier uchun `'wasm-unsafe-eval'`,
-  `frame-ancestors 'none'`), HSTS, `nosniff`, `X-Frame-Options: DENY`, Referrer/Permissions-Policy. Nonce'li CSP — ochiq (BR-015);
-  multiplayer'da `connect-src` ga game-server WebSocket manzili qo'shiladi.
+- HTTP header'lar: CSP — `apps/web/src/proxy.ts` har so'rovda yangi nonce bilan (`src/security/csp.ts`, D-032): skriptlar faqat
+  nonce bilan (`'strict-dynamic'`, `'unsafe-inline'` yo'q), Rapier uchun `'wasm-unsafe-eval'`, `frame-ancestors 'none'`; sahifalar
+  dinamik render (`connection()` root layout'da). Qolganlari `next.config.ts` da: HSTS, `nosniff`, `X-Frame-Options: DENY`,
+  Referrer/Permissions-Policy. Multiplayer'da `connect-src` ga game-server WebSocket manzili qo'shiladi.
 
 ## 9. Dependency moslik
 
@@ -217,9 +227,10 @@ Eslatma: `@types/three` o'z ichida `@dimforge/rapier3d-compat@0.12.0` ni tortadi
 | Buyruq | Nima tekshiradi |
 |---|---|
 | `npm run check:boundaries` | §3 import qoidalari (game core'da React/three/zustand yo'qligi ham) |
-| `npm run typecheck` | 4 workspace, strict TS |
+| `npm run typecheck` | 4 workspace, strict TS + `scripts/*.mjs`, `e2e/*.mjs` (`tsconfig.scripts.json`, checkJs) |
 | `npm run test` | Vitest: shared, game-logic, game-physics (real Rapier), web runtime |
-| `npm run lint` | ESLint (next core-web-vitals + typescript, React Compiler qoidalari) |
+| `npm run lint` | ESLint: `apps/web` (next core-web-vitals + typescript, React Compiler) va root config (packages, `*.mjs`) |
+| `npm run check:node` | Packages oddiy Node'da: import + Rapier bilan qisqa simulyatsiya (D-031) |
 | `npm run build` | Next.js production build |
 | `npm run test:e2e` / `test:e2e:dev` | Brauzer smoke: `next start` / `next dev` + tizim Chrome |
-| `npm run verify` | boundaries + typecheck + test + build |
+| `npm run verify` | boundaries + typecheck + test + check:node + build |

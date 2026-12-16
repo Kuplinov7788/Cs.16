@@ -59,7 +59,7 @@
 - [x] 004.1 Audit hisoboti `bug-report.md` da (Critical 0 / High 1 / Medium 6 / Low 11) — topilmalar qayta tekshirildi (`qlindi.md` Q-008)
 - [x] 004.2 Tuzatishlar — alohida tasdiqlangan task orqali: TASK 005 (2026-12-15 tasdiqlandi, asosiy qismi bajarildi)
 
-### TASK 005 — Audit tuzatishlari (2026-12-15 tasdiqlandi; 005.11–005.13 ochiq)
+### TASK 005 — Audit tuzatishlari (2026-12-15 tasdiqlandi; 0.3.2 da hammasi yopildi)
 > Tuzatish faqat foydalanuvchi tasdig'idan keyin. Tavsiya etilgan tartib: High → Medium → Low.
 - [x] 005.1 BR-001 (High) — mouse spike filtri faqat pointer lock o'zgargandan keyingi ~100 ms da; unit test — `a524015`
 - [x] 005.2 BR-002 (Medium) — bloklangan harakatda tezlikni `appliedDelta/dt` ga tenglash; 60° qiyalik regression testi — `a524015`
@@ -70,10 +70,10 @@
 - [x] 005.7 BR-009 (Low) — boundary check relative importlarni ham tekshiradi — `9c2cba1`
 - [x] 005.8 BR-011 / BR-012 / BR-013 (Low) — `memo(GameCanvas)`, `/play` error boundary, `pointerlockerror` — `9c2cba1`
 - [x] 005.9 BR-014 (Low) — statik shadow map (`autoUpdate = false`), pauzada render sekinlashadi — `e063a81`, D-027
-- [x] 005.10 BR-015 (Low) — CSP (nonce'siz) + HSTS, `?debug=1` aniq qiymat — `5a459aa`; nonce'li CSP — keyin
-- [ ] 005.13 BR-016 (Low) — tooling qamrovi: web'da Node tiplari, `*.mjs` va `packages/*` lint/typecheck
-- [ ] 005.11 BR-008 (Medium, qaror kerak) — server uchun packages build qadami yoki `tsx` (Phase 6 dan oldin)
-- [ ] 005.12 BR-003 (Medium, qisman) — ≤ 0.4 m to'siqlarda autostep hitch
+- [x] 005.10 BR-015 (Low) — CSP (nonce'siz) + HSTS, `?debug=1` aniq qiymat — `5a459aa`; nonce'li CSP (`proxy.ts`, D-032) — 0.3.2
+- [x] 005.13 BR-016 (Low) — `*.mjs` typecheck (checkJs), root ESLint (packages, `*.mjs`), brauzer kodida Node modullari taqiqlangan — 0.3.2
+- [x] 005.11 BR-008 (Medium) — packages oddiy Node'da (native type stripping, `.ts` importlar, `check:node`), D-031 — 0.3.2
+- [x] 005.12 BR-003 (Medium) — pog'ona devor deb hisoblanmaydi (`stepAhead`), bordyurda qotish 24→1 tick — 0.3.2
 
 ### Kelajakdagi movement yaxshilanishlari
 - [ ] Crouch-jump: havoda cho'kkanda oyoq ko'tariladi (markaz anchor), baland yashikka chiqish
@@ -108,7 +108,9 @@
       paytda yangilanadi), HUD: zona va nishon HP/zirh, kill feed, hit marker turlari; maket testi — `2a5bd36`
 - [x] 007.6 E2E (boshga tegish, zirh, o'ldirish, kill feed, respawn) — `2a5bd36`; hujjatlar, 0.3.0
 - [x] 007.7 Mustaqil review tuzatishlari BR-020–BR-023 (respawn'dan oldin turish, bo'yin qutisi, tick tartibi testi, zirh minimal
-      1 ball) — 0.3.1; BR-024, BR-025 ochiq (Low)
+      1 ball) — 0.3.1
+- [x] 007.8 BR-024 — kill feed qurol nomi runtime config'idan, e2e qiymatlarni o'yindan o'qiydi (`config()` debug hook) — 0.3.2;
+      BR-025 qabul qilindi (sabab `bug-report.md` da)
 
 ### TASK 008 — Snayper prizmasi, pichoq, birinchi shaxsdagi qurol modeli
 > Qaror: D-030 (008.1 da yoziladi). Nomlar original (D-009): **Burgut SR-1** (snayper, slot 1), **Tig'** (pichoq, slot 3).

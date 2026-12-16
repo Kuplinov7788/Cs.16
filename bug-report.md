@@ -43,12 +43,22 @@ Topilmadi.
 - **Tuzatildi:** `CharacterBody` da normal.y < cos(46°) kontakt devor deb hisoblanadi. Dalil: `movementPhysics.test.ts` — 60° qiyalikda
   tezlik **4.2 → < 0.1 m/s**; 18° rampa hali to'liq tezlikda chiqiladi; `physicsWorld.test.ts` — `hitWall` endi `true`.
 
-#### BR-003 — Rapier autostep har pog'onada bir necha tick "qotadi" · tasdiqlangan · Qisman hal qilindi
+#### BR-003 — Rapier autostep har pog'onada bir necha tick "qotadi" · tasdiqlangan · Tuzatildi (0.3.2)
 - **Fayl:** `packages/game-physics/src/CharacterBody.ts` (`enableAutostep`), `stepMovement.ts` (hitWall'da tezlik reset).
 - **Dalil:** izolyatsiyalangan testda 0.333 m pog'onalarda ~33 "stuck" tick (6 pog'ona); runtime'da tezlik reset bilan 3 s ichida
   2 m platformaga chiqib bo'lmadi (max y = 1.635 m). Sozlamalar (maxHeight 0.45/0.5, minWidth 0.05, snap 0) yaxshilamadi.
 - **Hozirgi yechim:** zinapoyalarda ko'rinmas clip ramp (D-023) — Training Yard'da silliq (runtime testi o'tadi).
 - **Qolgan:** ≤ 0.4 m to'siqlarda (bordyur) hitch saqlanadi. Yechim varianti: custom step-up yoki pog'onada tezlikni saqlash.
+- **Ildiz sabab (0.3.2, probe bilan):** Rapier autostep o'zi ishlaydi — xom KCC o'zgarmas 4.2 m/s bilan 0.2–0.4 m bordyurga 1 tick'da
+  chiqadi, lekin tick'dagi siljish kichik bo'lsa sekin (0.5 m/s → 31 tick). Kapsulaning yumaloq tagi qirraga qiya normal bilan
+  tegadi (y 0.2–0.9) → `CharacterBody` uni devor deydi → `stepMovement` (BR-002) tezlikni `appliedDelta/dt` ≈ 0.15 m/s ga tushiradi
+  → KCC sekin rejimga tushadi va halqa takrorlanadi. Tajriba: ko'tarilayotgan tick'da tezlik kesilmasa 24/41/73 → 1/1/3 tick.
+- **Tuzatildi:** `CharacterBody.stepAhead()` — yerda turib "devor"ga tegilganda autostep tekshiruvlari takrorlanadi (yuqoriga
+  `autostepMaxHeight`, oldinga `autostepMinWidth`, pastga; qo'nish nuqtasi ortidagi yuza ray bilan: yassi va oyoqdan
+  ≤ `autostepMaxHeight`) → pog'ona devor emas, tezlik saqlanadi. Natija (qotgan tick'lar): 0.2 m 4→0, 0.3 m 24→1, 0.35 m 41→1,
+  0.38 m chiqmasdi→3, 0.4 m chiqmasdi→5; 0.48 m to'siq va 60° qiyalikda tezlik hali 0 ga tushadi (BR-002 saqlanadi).
+  Test: `movementPhysics.test.ts` (6 balandlik + chegaradan baland to'siq); mutatsiya: probe olib tashlansa 0.25 m → 13 tick (qizil),
+  balandlik chegarasi olib tashlansa 0.48 m da tezlik 4.2 (qizil). Training Yard zinapoyalaridagi clip ramp (D-023) qoladi (silliqroq).
 
 #### BR-005 — Ship ostida turishga ruxsat beriladi, lekin keyin harakat qotadi · tasdiqlangan · Tuzatildi (0.1.1)
 - **Fayl:** `packages/game-physics/src/CharacterBody.ts` (`canStand`).
@@ -65,9 +75,12 @@ Topilmadi.
 - **Tuzatildi:** `GameShell` — `started` bo'lgach `beforeunload`. Dalil: e2e "leaving a started game asks for confirmation" — tuzatishsiz
   FAIL ("no dialog"), tuzatish bilan PASS; o'yin boshlanmaguncha so'ralmaydi.
 
-#### BR-008 — `packages/*` oddiy Node'da yuklanmaydi (server qayta foydalanishiga to'siq) · tasdiqlangan · Ochiq
+#### BR-008 — `packages/*` oddiy Node'da yuklanmaydi (server qayta foydalanishiga to'siq) · tasdiqlangan · Tuzatildi (0.3.2, D-031)
 - **Fayl:** har package `package.json` → `exports: ./src/index.ts`; manbada papka/kengaytmasiz importlar.
 - **Dalil:** `node -e "import('@tactical/shared')"` → `ERR_UNSUPPORTED_DIR_IMPORT`; `@tactical/game-physics` → `ERR_MODULE_NOT_FOUND`.
+- **Tuzatildi (D-031):** Node native type stripping; relative importlar `.ts` bilan (79 ta, avtomatik), parameter properties
+  oddiy maydonlarga, `erasableSyntaxOnly`. Himoya: `check:boundaries` (`.ts` siz import → xato, mutatsiya bilan tekshirildi) va
+  `npm run check:node` (oddiy Node: import + Rapier bilan 1 s yurish + o'q + zarar). Uchala package yuklanadi (48/26/9 export).
 - **Yechim (qaror kerak, Phase 6 dan oldin):** (a) build qadami (tsc/tsup → `dist`, `types`/`import` export shartlari) yoki
   (b) server `tsx`/bundler orqali ishlaydi va bu hujjatlashtiriladi. Ikkalasida ham Node import smoke test.
 
@@ -91,8 +104,8 @@ Topilmadi.
 | BR-012 | WebGL xatosi o'yinning o'z xato overlay'iga tushmaydi | `/play` da error boundary yo'q | kod o'qildi · **Tuzatildi (0.1.1)** | `CanvasErrorBoundary`; e2e WebGL'siz brauzer → o'yin xato oynasi (tuzatishsiz FAIL) |
 | BR-013 | Pointer lock rad etilganini faqat Promise orqali aniqlash | `InputManager.requestPointerLock` | plausible · **Tuzatildi (0.1.1)** | `pointerlockerror` → menyuda xabar; unit test |
 | BR-014 | Statik sahnada shadow map har kadr qayta chiziladi; overlay ostida ham to'liq render | `GameCanvas`, `Lighting` | kod o'qildi · **Tuzatildi (0.1.1, D-027)** | draw call/kadr 54 → 28, pauzada 60 → 10 FPS, simulyatsiya 64 tick/s |
-| BR-015 | CSP va HSTS yo'q; `?debug` istalgan qiymat bilan yoqiladi | `next.config.ts`, `GameShell.tsx` | tasdiqlangan · **Qisman (0.1.1)** | CSP (nonce'siz, Next.js qo'llanmasi + `'wasm-unsafe-eval'`), HSTS, `?debug=1` aniq. Ochiq: nonce'li CSP (`'unsafe-inline'` siz) — dinamik render talab qiladi |
-| BR-016 | Tooling bo'shliqlari: web'da `types: ["node"]`, `e2e/*.mjs` va `scripts/*.mjs` typecheck/lint qilinmaydi, `packages/*` ESLint'siz | `apps/web/tsconfig.json`, root | tasdiqlangan | client uchun Node tiplarini ajratish, `checkJs`/lint qamrovini kengaytirish |
+| BR-015 | CSP va HSTS yo'q; `?debug` istalgan qiymat bilan yoqiladi | `next.config.ts`, `GameShell.tsx` | tasdiqlangan · **Tuzatildi (0.1.1 + 0.3.2)** | 0.1.1: CSP (nonce'siz), HSTS, `?debug=1` aniq. 0.3.2 (D-032): nonce'li CSP `proxy.ts` da, skriptlarda `'unsafe-inline'` yo'q, sahifalar dinamik. SRI (hash) sinab ko'rildi: App Router sahifasida 6 ta inline skript integrity'siz qoladi → yetarli emas. E2E: 12/12 skriptda nonce, keyingi so'rovda yangi nonce; mutatsiya (statik layout) → 0/16, o'yin yuklanmaydi → qizil |
+| BR-016 | Tooling bo'shliqlari: web'da `types: ["node"]`, `e2e/*.mjs` va `scripts/*.mjs` typecheck/lint qilinmaydi, `packages/*` ESLint'siz | `apps/web/tsconfig.json`, root | tasdiqlangan · **Tuzatildi (0.3.2)** | `tsconfig.scripts.json` (`checkJs`, strict emas: nom/shakl xatolari; birinchi ishga tushirishdayoq `state.feet` xatosini ushladi), root `eslint.config.mjs` (packages — typescript-eslint, `*.mjs` — node+browser), `npm run lint`/`typecheck` ikkalasini ham ishga tushiradi. Node tiplari: Next'ning `global.d.ts` o'zi `/// <reference types="node" />` qiladi (tekshirildi), shuning uchun ajratish samarasiz — o'rniga brauzer kodida Node modullari boundary qoidasida taqiqlangan (`node:`, `fs`, `path`, `os`, `crypto`, …) |
 | BR-018 | Kelajakdagi upgrade tuzog'i: react 19.4 yoki TS 6.1 peer diapazonlarini buzadi | `@react-three/fiber` (react <19.4), `eslint-config-next` (TS <6.1) | tasdiqlangan | upgrade'dan oldin peer'larni tekshirish (D-003) |
 
 ### Audit "muammo topilmadi" deb tasdiqlagan sohalar
@@ -141,24 +154,28 @@ test (mutatsiya bilan tekshirildi).
 - **Ta'sir:** hozirgi qurollarda yo'q (eng kichik himoyalangan zarba ~6 ball yutadi), kelajakdagi kichik zarar manbasida bo'lardi.
 - **Tuzatildi:** yutgan zarba kamida 1 ball zirh oladi; `armorPenetration` [0, 1] ga qisiladi. Unit test.
 
-#### BR-024 — Config qiymatlari nusxalangan · tasdiqlangan · Ochiq (Low)
+#### BR-024 — Config qiymatlari nusxalangan · tasdiqlangan · Tuzatildi (0.3.2)
 - `KillFeed.tsx` qurol nomini global `WEAPONS` dan oladi (runtime'ning `options.weapons` emas) — boshqa qurol to'plamida noto'g'ri nom.
 - `e2e/smoke.mjs` da 3000 ms va 5000 ms (`respawnSeconds`, `killFeedSeconds` nusxasi). `.mjs` TS config'ni import qila olmaydi (BR-008).
-- **Yechim:** kill hodisasiga qurol nomi/ID → runtime config; e2e qiymatlarni debug snapshot'dan o'qisin.
+- **Tuzatildi:** `KillEvent.weaponName` runtime'ning o'z qurol to'plamidan (test: boshqa nomli to'plam → kill feed'da shu nom);
+  `?debug=1` hook'ida `config()` (loadout, tezliklar, ko'z balandligi, pitch chegarasi, respawn, kill feed) — e2e nusxa saqlamaydi.
 
-#### BR-025 — Yiqilgan nishon: tik player clip qoladi, yotgan tana orqali o'q yerga iz qoldiradi · plausible (kod o'qildi) · Ochiq (Low)
+#### BR-025 — Yiqilgan nishon: tik player clip qoladi, yotgan tana orqali o'q yerga iz qoldiradi · plausible (kod o'qildi) · Qabul qilindi
 - O'lik nishon stand joyida ko'rinmas tik to'siq qoldiradi; yotgan tanaga otilgan o'q tanadan o'tib ostidagi yerda iz qoldiradi.
-- Mashq nishoni uchun qabul qilinadigan; o'yinchi/bot jasadlari Phase 5 da alohida model bilan.
+- **Qabul qilindi (sabab):** stand plitasi joyida qoladi va clip uning izini qoplaydi; clip'ni o'chirib-yoqish respawn paytida
+  o'yinchini clip ichida qoldirishi mumkin (KCC penetratsiyadan yaxshi chiqmaydi). O'q jasaddan o'tishi — janr standarti.
+  O'yinchi/bot jasadlari Phase 5 da alohida model bilan.
+
+#### BR-026 — 0.43–0.47 m to'siqqa yurganda kapsula oldinga-orqaga tebranadi · tasdiqlangan · Ochiq (Low, avvaldan bor)
+- Autostep chegarasidan biroz baland qirrada kapsulaning yumaloq tagi qisman chiqib, KCC uni orqaga itaradi (probe: tezlik 0 ↔ 2 m/s).
+  0.3.1 da ham bor (HEAD bilan solishtirildi), BR-003 tuzatishi keltirib chiqarmagan.
+- **Yechim:** xarita qoidasi — pog'ona ≤ 0.4 m, sakrab o'tiladigan to'siq ≥ 0.5 m (`architecture.md` §6); kerak bo'lsa xarita validatori.
 
 ### Ochiq (TASK 005 qoldig'i)
 | ID | Severity | Nima qoladi |
 |---|---|---|
-| BR-003 | Medium | ≤ 0.4 m to'siqlarda autostep hitch (zinapoyalar clip ramp bilan hal qilingan) |
-| BR-008 | Medium | `packages/*` oddiy Node'da yuklanmaydi — game-server'dan oldin qaror (build qadami yoki `tsx`) |
-| BR-015 | Low | Nonce'li CSP (`'unsafe-inline'` siz) |
-| BR-016 | Low | Tooling: web'da `types: ["node"]`, `*.mjs` va `packages/*` lint/typecheck qamrovi |
 | BR-004, BR-006, BR-018 | Low | Uchinchi tomon (R3F `THREE.Clock`, ESLint 9, kelajakdagi peer diapazonlari) — kuzatiladi (2026-12-16 qayta tekshirildi: hammasi amalda) |
-| BR-024, BR-025 | Low | TASK 007 review qoldig'i (yuqorida) |
+| BR-026 | Low | 0.43–0.47 m to'siqda tebranish — xarita qoidasi bilan chetlab o'tiladi |
 
 ## Tuzatilgan (implementatsiya davomida, 0.1.0)
 `qlindi.md` Q-006 ga qarang: scene query refresh, spawn skin offset, KCC micro-stutter, trigger↔player group, HUD 10 Hz,
