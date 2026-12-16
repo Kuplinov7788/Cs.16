@@ -518,6 +518,9 @@ describe('GameRuntime: scope, sniper rifle, knife, viewmodel (TASK 008, real Rap
       ['lochin_ar7', 1, 'firearm'],
       ['qalqon_p9', 2, 'firearm'],
       ['tig_knife', 3, 'melee'],
+      ['guldurak_he', 4, 'grenade'],
+      ['chaqin_fb', 4, 'grenade'],
+      ['tuman_sg', 4, 'grenade'],
     ]);
     rt.setSettings(sniperSettings);
     expect(run(TICK).weapon).toMatchObject({ id: 'burgut_sr1', slot: 1, magazine: SNIPER.magazineSize });
@@ -628,5 +631,151 @@ describe('GameRuntime: scope, sniper rifle, knife, viewmodel (TASK 008, real Rap
     run(0.5);
     expect(rt.getViewmodelState(vm).walkDistance).toBeGreaterThan(walked + 0.5);
     expect(vm.speedRatio).toBeGreaterThan(0.3);
+  });
+});
+
+describe('GameRuntime: grenades (TASK 009, real Rapier physics)', () => {
+  const HE = WEAPONS.guldurak_he;
+  const FLASH = WEAPONS.chaqin_fb;
+  const SMOKE = WEAPONS.tuman_sg;
+  /** Draws slot 4 and, if needed, presses 4 until `id` is in the hand. */
+  const holdGrenade = (rt: GameRuntime, input: ScriptedInput, run: (s: number) => ReturnType<GameRuntime['getDebugSnapshot']>, id: string) => {
+    for (let i = 0; i < 4 && rt.getDebugSnapshot().weapon?.id !== id; i++) {
+      input.tap({ selectSlot: 4 });
+      run(TICK);
+    }
+    expect(rt.getDebugSnapshot().weapon?.id).toBe(id);
+    run(HE.deploySeconds + 0.05);
+  };
+  /** Click (overhand) or right click (lob): pin and release within one tick. */
+  const throwIt = (input: ScriptedInput, lob = false) => input.tap(lob ? { attack2Pressed: true } : { attackPressed: true });
+
+  it('slot 4: the HUD shows the grenade count; a click throws it; it goes off after the fuse and comes back (training)', async () => {
+    let hud: HudSnapshot | null = null;
+    const { rt, input, run } = await setup((h) => (hud = h));
+    holdGrenade(rt, input, run, 'guldurak_he');
+    rt.update(0.2);
+    expect(hud).toMatchObject({ weaponName: HE.name, grenadeCount: 1, usesAmmo: false });
+    throwIt(input);
+    let s = run(TICK);
+    expect(s).toMatchObject({ grenadesThrown: 1, grenadesInFlight: 1 });
+    expect(s.grenades.guldurak_he).toBe(0);
+    const seen: number[] = [];
+    rt.forEachGrenade((seq, effect, x, y, z) => seen.push(seq, Number(effect === 'explosive'), Number(Number.isFinite(x + y + z))));
+    expect(seen).toEqual([1, 1, 1]);
+    s = run((HE.detonation.kind === 'timer' ? HE.detonation.seconds : 0) + 0.05);
+    expect(s.grenadesInFlight).toBe(0);
+    expect(s.detonations.explosive).toBe(1);
+    expect(s.grenades.guldurak_he).toBe(1); // refilled
+    expect(rt.getDetonations().events.map((e) => e.effect)).toEqual(['explosive']);
+  });
+
+  it('an explosion hurts a target in range with a clear line, but not through the cover wall (D-033)', async () => {
+    const events: TargetHitEvent[] = [];
+    const { rt, input, run } = await setup(undefined, { onTargetHit: (e) => events.push(e) });
+    const t = target('target-near').position; // no armor
+    const fuse = HE.detonation.kind === 'timer' ? HE.detonation.seconds : 0;
+    // South of the 1.2 m cover wall (z −10): the wall is between the blast on the ground and the chest.
+    rt.teleport({ x: t.x, y: 0, z: -9.4 });
+    run(0.3);
+    holdGrenade(rt, input, run, 'guldurak_he');
+    aimAt(rt, input, { x: t.x, y: 0, z: -9.1 }); // at the feet: the grenade lands here
+    throwIt(input, true);
+    run(fuse + 0.1);
+    expect(rt.getDebugSnapshot().detonations.explosive).toBe(1);
+    expect(events).toHaveLength(0);
+
+    // North of the wall, 2 m from the target: a clear line.
+    rt.teleport({ x: t.x, y: 0, z: -12 });
+    run(0.3);
+    aimAt(rt, input, { x: t.x, y: 0, z: -11.7 });
+    holdGrenade(rt, input, run, 'guldurak_he');
+    throwIt(input, true);
+    run(fuse + 0.1);
+    expect(rt.getDebugSnapshot().detonations.explosive).toBe(2);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.zone).toBe('chest');
+    expect(events[0]!.damage).toBeGreaterThan(20);
+    expect(events[0]!.damage).toBeLessThanOrEqual(HE.explosion.damage);
+  });
+
+  it('a flash blinds the player who looks at it for long; looking away only briefly', async () => {
+    const { rt, input, run } = await setup();
+    const fuse = FLASH.detonation.kind === 'timer' ? FLASH.detonation.seconds : 0;
+    holdGrenade(rt, input, run, 'chaqin_fb');
+    const feet = rt.getDebugSnapshot().position;
+    const landing = { x: feet.x, y: 0, z: feet.z - 3 };
+    aimAt(rt, input, landing);
+    throwIt(input, true);
+    run(fuse + 0.05);
+    expect(rt.getDebugSnapshot().detonations.flash).toBe(1);
+    expect(rt.getFlashAmount()).toBe(1);
+    run(1);
+    expect(rt.getFlashAmount()).toBe(1); // still fully white a second later
+    run(FLASH.flash.maxBlindSeconds);
+    expect(rt.getFlashAmount()).toBe(0);
+
+    aimAt(rt, input, landing);
+    throwIt(input, true);
+    run(0.3);
+    aimAt(rt, input, { x: feet.x, y: 1.6, z: feet.z + 10 }); // turn around before it goes off
+    run(fuse);
+    expect(rt.getDebugSnapshot().detonations.flash).toBe(2);
+    expect(rt.getFlashAmount()).toBeGreaterThan(0);
+    run(1);
+    expect(rt.getFlashAmount()).toBe(0); // a glance from behind wears off quickly
+  });
+
+  it('a wall between the flash and the eyes protects completely (D-033)', async () => {
+    const { rt, input, run } = await setup();
+    const fuse = FLASH.detonation.kind === 'timer' ? FLASH.detonation.seconds : 0;
+    rt.teleport({ x: 2.5, y: 0, z: -11 }); // north of the 1.2 m cover wall (z −10)
+    run(0.3);
+    holdGrenade(rt, input, run, 'chaqin_fb');
+    aimAt(rt, input, { x: 2.5, y: 0, z: -10.7 });
+    throwIt(input, true); // lands at the feet
+    run(0.4);
+    rt.teleport({ x: 2.5, y: 0, z: -8.6 }); // step behind the wall before it goes off
+    run(0.1);
+    aimAt(rt, input, { x: 2.5, y: 0.2, z: -11 }); // still looking towards it
+    run(fuse);
+    expect(rt.getDebugSnapshot().detonations.flash).toBe(1);
+    expect(rt.getFlashAmount()).toBe(0);
+  });
+
+  it('a smoke grenade goes off once it stops and makes a cloud that grows and disappears', async () => {
+    const { rt, input, run } = await setup();
+    holdGrenade(rt, input, run, 'tuman_sg');
+    const feet = rt.getDebugSnapshot().position;
+    aimAt(rt, input, { x: feet.x, y: 0, z: feet.z - 4 });
+    throwIt(input, true);
+    const det = SMOKE.detonation;
+    let s = run(TICK);
+    for (let i = 0; i < 64 * 7 && s.smokes === 0; i++) s = run(TICK);
+    expect(s.smokes).toBe(1);
+    expect(s.detonations.smoke).toBe(1);
+    const age = s.tick;
+    expect(det.kind === 'rest' && age).toBeTruthy();
+    run(SMOKE.smoke.growSeconds + 0.1);
+    const radii: number[] = [];
+    rt.forEachSmoke((_seq, _point, radius) => radii.push(radius));
+    expect(radii).toEqual([SMOKE.smoke.radius]);
+    s = run(SMOKE.smoke.durationSeconds);
+    expect(s.smokes).toBe(0);
+  });
+
+  it('the viewmodel shows the grenade and the throw; refill can be turned off', async () => {
+    const { rt, input, run } = await setup(undefined, { refillGrenades: false });
+    holdGrenade(rt, input, run, 'guldurak_he');
+    const vm = createViewmodelState();
+    expect(rt.getViewmodelState(vm).category).toBe('grenade');
+    throwIt(input, true);
+    run(TICK);
+    rt.getViewmodelState(vm);
+    expect(vm.attackAge).toBeLessThan(0.05);
+    expect(vm.heavyAttack).toBe(true); // lob
+    const s = run((HE.detonation.kind === 'timer' ? HE.detonation.seconds : 0) + 0.2);
+    expect(s.grenades.guldurak_he).toBe(0);
+    expect(s.weapon?.id).toBe('chaqin_fb'); // the next type was drawn
   });
 });

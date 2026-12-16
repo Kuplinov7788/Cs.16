@@ -6,6 +6,7 @@ import { Sky } from '@react-three/drei';
 import { DEFAULT_RENDER_CONFIG } from '@tactical/shared';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { FirstPersonCamera } from './FirstPersonCamera';
+import { GrenadeEffects } from './GrenadeEffects';
 import { ImpactMarks } from './ImpactMarks';
 import { Lighting } from './Lighting';
 import { MapView } from './MapView';
@@ -78,6 +79,7 @@ export const GameCanvas = memo(function GameCanvas({ runtime, paused }: { runtim
         <MapView map={runtime.map} />
         <TargetsView runtime={runtime} />
         <ImpactMarks runtime={runtime} />
+        <GrenadeEffects runtime={runtime} />
         <FirstPersonCamera runtime={runtime} />
         <Viewmodel runtime={runtime} />
         <StaticShadowMap />

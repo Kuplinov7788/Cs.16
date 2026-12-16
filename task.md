@@ -125,6 +125,20 @@
       deploy, reload, recoil, yurishda tebranish, pichoq silkinishi, o'q chaqnashi; pauza menyusida asosiy qurol; boshqaruv ro'yxati
 - [x] 008.5 E2E (prizma, snayper zarbasi, pichoq, qurol tanlash, skrinshotlar), hujjatlar, 0.4.0 — 218 test, e2e 64/64 ikkala rejimda
 
+### TASK 009 — Granatalar: portlovchi, ko'r qiluvchi, tutun
+> Qaror: D-033. Nomlar original (D-009): **Guldurak HE** (portlovchi), **Chaqin FB** (ko'r qiluvchi), **Tuman SG** (tutun) — slot 4.
+- [ ] 009.1 `shared`: qurol union'iga `grenade` turi (effekt, otish/yumshoq otish tezligi, fitil, radius, zarar, ko'r qilish,
+      tutun hajmi/davomiyligi, ko'tarish soni), mashq loadout'iga granatalar; validator va testlar
+- [ ] 009.2 `game-logic`: `stepWeapons` — chekani tortish (tugma bosilganda), qo'yib yuborganda otish (chap — kuchli, o'ng — yumshoq,
+      ikkalasi — o'rta), granata soni, 4 qayta bosilsa turini almashtirish, tugasa oldingi qurolga o'tish; sof funksiyalar: portlash
+      zarari (masofa), ko'r qilish (masofa + qarash burchagi); unit testlar
+- [ ] 009.3 `game-physics` + runtime: `lineOfSight`; granata snaryadi (CCD, ko'zdan biroz oldinda, o'yinchi tezligi qo'shiladi), fitil
+      / to'xtaganda portlash, HE — devor to'smagan nishonlarga zarar (zirh bilan), flash — o'yinchini ko'r qiladi, smoke — hajm;
+      mashqda portlagan granata qaytariladi; integratsiya testlari
+- [ ] 009.4 Render + UI: uchayotgan granata, portlash effekti, tutun bulutlari, oq ekran (flash), qo'ldagi granata modeli va otish
+      animatsiyasi, HUD'da granata soni, boshqaruv ro'yxati
+- [ ] 009.5 E2E (otish, portlash, ko'r bo'lish, tutun, skrinshotlar), hujjatlar, 0.5.0
+
 ### Phase 2 — funksiyalar ro'yxati
 - [x] Qurol config tizimi (damage, fire rate, spread, recoil, magazine, price, speed modifier) — TASK 006
 - [x] Hitscan otish (`PhysicsWorld.castBullet`, `WORLD | HITBOX`) — TASK 006

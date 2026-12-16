@@ -6,6 +6,7 @@ import { GameRuntime } from '@/game/runtime/GameRuntime';
 import { InputManager } from '@/game/input/InputManager';
 import { selectUserSettings, useSettingsStore } from '@/stores/settingsStore';
 import { useHudStore } from '@/stores/hudStore';
+import { FlashOverlay } from '@/components/hud/FlashOverlay';
 import { Hud } from '@/components/hud/Hud';
 import { PauseOverlay, type GameStatus } from '@/components/hud/PauseOverlay';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
@@ -121,6 +122,7 @@ export function GameShell() {
           <GameCanvas runtime={runtime} paused={!locked} />
         </CanvasErrorBoundary>
       )}
+      {runtime && <FlashOverlay runtime={runtime} />}
       {runtime && locked && <Hud />}
       {!locked && (
         <PauseOverlay

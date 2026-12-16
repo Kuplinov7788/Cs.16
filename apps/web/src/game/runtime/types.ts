@@ -3,6 +3,7 @@ import type {
   MovementInput,
   Stance,
   SurfaceMaterial,
+  GrenadeEffect,
   Vec3,
   WeaponDefinition,
   WeaponId,
@@ -11,6 +12,14 @@ import type {
 } from '@tactical/shared';
 
 export type WeaponCategory = WeaponDefinition['category'];
+
+/** A grenade going off, kept for the explosion effect (ring buffer, see `GameRuntime.getDetonations`). */
+export interface DetonationEvent {
+  readonly seq: number;
+  readonly effect: GrenadeEffect;
+  readonly point: Vec3;
+  readonly tick: number;
+}
 
 /** Anything that can feed player input into the runtime (keyboard/mouse, scripted tests, network replay). */
 export interface InputSource {
@@ -127,6 +136,8 @@ export interface HudSnapshot {
   readonly usesAmmo: boolean;
   /** Looking through a scope (scope overlay instead of the crosshair; pushed immediately on change). */
   readonly scoped: boolean;
+  /** Grenades of the held type, or null when not holding a grenade. */
+  readonly grenadeCount: number | null;
   /** Last target hit (rounded), or null before the first hit. */
   readonly lastHitDamage: number | null;
   readonly lastHitDistance: number | null;
@@ -141,7 +152,7 @@ export interface HudSnapshot {
 export interface DebugWeaponConfig {
   readonly id: string;
   readonly name: string;
-  readonly kind: 'firearm' | 'melee';
+  readonly kind: 'firearm' | 'melee' | 'grenade';
   readonly slot: WeaponSlot;
   /** Firearms only (0 for melee weapons). */
   readonly magazineSize: number;
@@ -154,6 +165,9 @@ export interface DebugWeaponConfig {
   readonly lightRange: number;
   readonly lightDamage: number;
   readonly heavyDamage: number;
+  /** Grenades: effect and how many are carried (null / 0 otherwise). */
+  readonly effect: string | null;
+  readonly maxCarry: number;
 }
 
 /** Configuration the runtime actually uses, exposed to the `?debug=1` hook so e2e tests do not copy it. */
@@ -197,6 +211,14 @@ export interface DebugSnapshot {
   readonly fov: number;
   /** Knife strikes made (hit or miss). */
   readonly strikes: number;
+  /** Grenades left per type, thrown so far, flying now, gone off per effect, smoke clouds standing. */
+  readonly grenades: Readonly<Partial<Record<WeaponId, number>>>;
+  readonly grenadesThrown: number;
+  readonly grenadesInFlight: number;
+  readonly detonations: Readonly<Record<GrenadeEffect, number>>;
+  readonly smokes: number;
+  /** Flash blindness now, 0 … 1 (white screen opacity). */
+  readonly flashAmount: number;
   readonly recoilPitch: number;
   readonly shotsFired: number;
   /** Hits per target id. */

@@ -5,9 +5,9 @@ export const uz = {
   menu: {
     play: "Mashg'ulot maydoni",
     playHint:
-      "Nishonlarni avtomat, snayper, to'pponcha yoki pichoq bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
-    version: 'Prototip v0.4 · single-player',
-    notYet: "Multiplayer, bot'lar, granatalar va raundlar keyingi bosqichlarda qo'shiladi.",
+      "Nishonlarni avtomat, snayper, to'pponcha, pichoq yoki granata bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
+    version: 'Prototip v0.5 · single-player',
+    notYet: "Multiplayer, bot'lar, bomba va raundlar keyingi bosqichlarda qo'shiladi.",
   },
   controls: {
     title: 'Boshqaruv',
@@ -23,7 +23,9 @@ export const uz = {
     scope: "Prizma (snayper) · og'ir zarba (pichoq)",
     scopeKey: "O'ng tugma",
     reload: "Qayta o'qlash",
-    weaponSelect: "Qurol tanlash (3 — pichoq)",
+    weaponSelect: "Qurol tanlash (3 — pichoq, 4 — granata; 4 ni qayta bosing — boshqa turi)",
+    grenade: "Granata: chap — uzoqqa, o'ng — yaqinga (qo'yib yuborganda otiladi)",
+    grenadeKey: "Granata qo'lda",
     lastWeapon: 'Oldingi qurol',
   },
   overlay: {

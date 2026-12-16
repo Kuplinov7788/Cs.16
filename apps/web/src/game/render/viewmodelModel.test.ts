@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RENDER_CONFIG, WEAPONS } from '@tactical/shared';
 import {
+  GRENADE_THROW_SECONDS,
   KNIFE_SLASH_SECONDS,
   KNIFE_STAB_SECONDS,
   VIEWMODELS,
@@ -28,11 +29,11 @@ const rest: ViewmodelAnimationInput = {
 };
 
 describe('viewmodel models (TASK 008)', () => {
-  it('every weapon category has a model; firearms have a muzzle, the knife does not', () => {
+  it('every weapon category has a model; only firearms have a muzzle', () => {
     for (const w of Object.values(WEAPONS)) {
       const model = VIEWMODELS[VIEWMODEL_FOR_CATEGORY[w.category]];
       expect(model.parts.length, w.id).toBeGreaterThan(3);
-      expect(model.muzzle === null, w.id).toBe(w.kind === 'melee');
+      expect(model.muzzle !== null, w.id).toBe(w.kind === 'firearm');
     }
   });
 
@@ -112,6 +113,17 @@ describe('viewmodelPose', () => {
     expect(Math.abs(walking.x)).toBeLessThanOrEqual(config.bobAmplitude);
     const airborne = pose('rifle', { walkDistance: 0.45, speedRatio: 1, grounded: false });
     expect(Math.abs(airborne.x)).toBeLessThan(Math.abs(walking.x));
+  });
+
+  it('a grenade throw swings forward (lob: underhand), then the next one rises back to rest', () => {
+    const over = pose('grenade', { attackAge: GRENADE_THROW_SECONDS / 2 });
+    expect(over.z).toBeLessThan(-0.2);
+    expect(over.y).toBeGreaterThan(0);
+    expect(over.flash).toBe(false);
+    expect(pose('grenade', { attackAge: GRENADE_THROW_SECONDS / 2, heavyAttack: true }).y).toBeLessThan(0);
+    const rising = pose('grenade', { attackAge: GRENADE_THROW_SECONDS * 1.5 });
+    expect(rising.y).toBeLessThan(0);
+    expect(pose('grenade', { attackAge: GRENADE_THROW_SECONDS * 2 })).toEqual(pose('grenade', {}));
   });
 
   it('the view recoil tilts the model up', () => {

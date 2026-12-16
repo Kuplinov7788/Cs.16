@@ -100,6 +100,19 @@ export const VIEWMODELS = {
       { name: 'sleeve-r', color: SLEEVE, size: [0.085, 0.085, 0.28], center: [0.04, -0.07, 0.2] },
     ],
   },
+  /** Hand grenade (every type): olive canister, steel fuse cap and lever. */
+  grenade: {
+    offset: [0.17, -0.15, -0.5],
+    muzzle: null,
+    parts: [
+      { name: 'body', color: OLIVE, size: [0.065, 0.09, 0.065], center: [0, 0.03, -0.02] },
+      { name: 'band', color: STEEL_LIGHT, size: [0.068, 0.012, 0.068], center: [0, 0.05, -0.02] },
+      { name: 'cap', color: STEEL, size: [0.035, 0.03, 0.035], center: [0, 0.09, -0.02] },
+      { name: 'lever', color: STEEL_LIGHT, size: [0.012, 0.09, 0.02], center: [0.038, 0.05, -0.02] },
+      { name: 'hand-r', color: GLOVE, size: [0.075, 0.07, 0.09], center: [0.01, -0.03, 0.02] },
+      { name: 'sleeve-r', color: SLEEVE, size: [0.085, 0.085, 0.28], center: [0.04, -0.09, 0.2] },
+    ],
+  },
 } as const satisfies Record<string, ViewmodelDefinition>;
 
 export type ViewmodelKind = keyof typeof VIEWMODELS;
@@ -110,6 +123,7 @@ export const VIEWMODEL_FOR_CATEGORY = {
   pistol: 'pistol',
   sniper: 'sniper',
   knife: 'knife',
+  grenade: 'grenade',
 } as const satisfies Record<string, ViewmodelKind>;
 
 /** Inputs of the weapon model animation (a subset of the runtime's `ViewmodelState`). */
@@ -147,6 +161,8 @@ export const createViewmodelPose = (): ViewmodelPose => ({ x: 0, y: 0, z: 0, pit
 /** Knife swing durations, s: the slash sweeps sideways, the stab thrusts forward. */
 export const KNIFE_SLASH_SECONDS = 0.28;
 export const KNIFE_STAB_SECONDS = 0.45;
+/** Grenade: the throwing swing, then a new one is raised over the same time again, s. */
+export const GRENADE_THROW_SECONDS = 0.3;
 /** Firearm kick decay time constant, s. */
 const KICK_SECONDS = 0.06;
 
@@ -182,7 +198,17 @@ export const viewmodelPose = (
     out.roll += 0.55 * dip;
   }
 
-  if (kind === 'knife') {
+  if (kind === 'grenade') {
+    if (s.attackAge < GRENADE_THROW_SECONDS) {
+      const swing = Math.sin(Math.PI * clamp01(s.attackAge / GRENADE_THROW_SECONDS));
+      out.z -= 0.25 * swing; // the arm goes forward
+      out.y += (s.heavyAttack ? -0.1 : 0.08) * swing; // lob: underhand
+      out.pitch += (s.heavyAttack ? 0.3 : -0.4) * swing;
+    } else if (s.attackAge < 2 * GRENADE_THROW_SECONDS) {
+      const raised = easeOut((s.attackAge - GRENADE_THROW_SECONDS) / GRENADE_THROW_SECONDS);
+      out.y -= 0.25 * (1 - raised); // the next grenade comes up from below
+    }
+  } else if (kind === 'knife') {
     const duration = s.heavyAttack ? KNIFE_STAB_SECONDS : KNIFE_SLASH_SECONDS;
     if (s.attackAge < duration) {
       const swing = Math.sin(Math.PI * clamp01(s.attackAge / duration));

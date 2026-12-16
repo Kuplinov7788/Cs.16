@@ -501,6 +501,58 @@ const run = async () => {
       .then(() => true, () => false);
     check('right click cycles 2nd zoom level → unscoped', deeper && unscoped && overlayGone, `fov ${await fovOf()}`);
 
+    // ---- TASK 009: grenades (explosive, flash, smoke) ----
+    const grenadeOf = (effect) => cfg.loadout.find((w) => w.kind === 'grenade' && w.effect === effect);
+    const [heCfg, flashCfg, smokeCfg] = [grenadeOf('explosive'), grenadeOf('flash'), grenadeOf('smoke')];
+    /** Presses 4 until `id` is in the hand (4 again picks the next type), then waits for the draw. */
+    const drawGrenade = async (id) => {
+      for (let i = 0; i < 4; i++) {
+        if ((await snap()).weapon?.id === id) break;
+        await page.keyboard.press('Digit4');
+        await waitSnap((want) => window.__TACTICAL_DEBUG__.snapshot().weapon?.slot === 4 && window.__TACTICAL_DEBUG__.snapshot().weapon?.id === want, id, 600);
+      }
+      await sleep(700);
+      return (await snap()).weapon?.id === id;
+    };
+    // Look at the sand a few metres ahead: grenades land there, in view.
+    await page.mouse.move(640, 360);
+    for (let i = 1; i <= 6; i++) await page.mouse.move(640, 360 + i * 20);
+    const heDrawn = await drawGrenade(heCfg.id);
+    const countHud = await waitSnap(() => (document.querySelector('[data-testid="hud-grenade-count"]')?.textContent ?? '') === '×1');
+    check('4 draws the explosive grenade (HUD shows ×1)', heDrawn && countHud, String(await text('hud-weapon-name')));
+    let before = await snap();
+    await rightClick(); // lob: lands a few metres ahead, so the explosion is in the screenshot
+    const thrown = await waitSnap((n) => window.__TACTICAL_DEBUG__.snapshot().grenadesThrown > n, before.grenadesThrown);
+    const exploded = await waitSnap(
+      (n) => window.__TACTICAL_DEBUG__.snapshot().detonations.explosive > n,
+      before.detonations.explosive,
+      heCfg.fireIntervalSeconds * 1000 + 2_000,
+    );
+    await page.screenshot({ path: join(artifactsDir, '10-explosion.png') });
+    check('the grenade is thrown and explodes after its fuse', thrown && exploded, JSON.stringify((await snap()).detonations));
+
+    const flashDrawn = await drawGrenade(flashCfg.id);
+    before = await snap();
+    await rightClick(); // lob: lands a few metres ahead, in view
+    const flashed = await waitSnap(
+      () => Number(document.querySelector('[data-testid="flash-overlay"]')?.getAttribute('data-amount') ?? 0) > 0.9,
+      undefined,
+      flashCfg.fireIntervalSeconds * 1000 + 2_000,
+    );
+    await page.screenshot({ path: join(artifactsDir, '11-flash.png') });
+    s = await snap();
+    check('a flash grenade seen up close turns the screen white', flashDrawn && flashed && s.detonations.flash > before.detonations.flash, `amount ${fmt(s.flashAmount)}`);
+    const recovered = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().flashAmount === 0, undefined, 6_000);
+    check('the blindness wears off', recovered);
+
+    const smokeDrawn = await drawGrenade(smokeCfg.id);
+    before = await snap();
+    await rightClick();
+    const smoked = await waitSnap((n) => window.__TACTICAL_DEBUG__.snapshot().smokes > n, before.smokes, smokeCfg.fireIntervalSeconds * 1000 + 2_000);
+    await sleep(1_500); // the cloud grows
+    await page.screenshot({ path: join(artifactsDir, '12-smoke.png') });
+    check('a smoke grenade makes a cloud once it stops', smokeDrawn && smoked, `smokes ${(await snap()).smokes}`);
+
     // Escape — menu
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 3_000 }).catch(() => {});

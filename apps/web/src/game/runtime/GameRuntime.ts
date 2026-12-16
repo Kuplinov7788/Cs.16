@@ -5,11 +5,14 @@ import {
   DEFAULT_PHYSICS_CONFIG,
   DEFAULT_RENDER_CONFIG,
   DEFAULT_TARGET_CONFIG,
+  GRENADE_OCCLUSION_LIFT_METERS,
+  GRENADE_RELEASE_AHEAD_METERS,
   WEAPONS,
   cloneVec3,
   degToRad,
   horizontalLength,
   isFirearm,
+  isGrenade,
   lerp,
   parseUserSettings,
   quatFromEulerXYZ,
@@ -17,6 +20,9 @@ import {
   trainingLoadout,
   type BulletHit,
   type CombatConfig,
+  type GrenadeDefinition,
+  type GrenadeEffect,
+  type GrenadeSmokeConfig,
   type HitZone,
   type MapDefinition,
   type MouseConfig,
@@ -38,28 +44,43 @@ import {
   createHealthState,
   createMovementState,
   createWeaponsState,
+  explosionDamageAt,
   eyeHeightFor,
+  flashAmount,
+  grenadeDetonates,
   getMapDefinition,
   isAlive,
+  refillGrenade,
   resolveShot,
   resolveStrike,
   scopeFovDeg,
+  smokeRadiusAt,
   stepMovement,
   stepWeapons,
+  viewDirection,
   weaponSpeedScale,
   type HealthState,
   type LookAngles,
   type MapId,
   type MovementContext,
+  type GrenadeThrow,
   type WeaponContext,
   type WeaponsState,
 } from '@tactical/game-logic';
-import { FixedTimestep, PhysicsWorld, type CharacterBody, type HitboxHandle } from '@tactical/game-physics';
+import {
+  CollisionGroups,
+  FixedTimestep,
+  PhysicsWorld,
+  type CharacterBody,
+  type HitboxHandle,
+  type ProjectileHandle,
+} from '@tactical/game-physics';
 import {
   LOCAL_PLAYER_ID,
   type CameraPose,
   type DebugConfig,
   type DebugSnapshot,
+  type DetonationEvent,
   type HudSnapshot,
   type ImpactMark,
   type InputSource,
@@ -90,6 +111,8 @@ export interface GameRuntimeOptions {
   readonly onKill?: (event: KillEvent) => void;
   readonly combat?: CombatConfig;
   readonly targetConfig?: TargetConfig;
+  /** Training: a thrown grenade comes back once it has gone off (default true). */
+  readonly refillGrenades?: boolean;
 }
 
 const DEFAULT_SPREAD_SEED = 1;
@@ -98,10 +121,30 @@ const DEFAULT_SPREAD_SEED = 1;
 interface TargetRuntime {
   readonly spawn: TargetSpawn;
   readonly hitboxes: readonly HitboxHandle[];
+  /** World centre of the chest hitbox: where explosions aim (D-033). */
+  readonly chest: Vec3;
   health: HealthState;
   hits: number;
   lastHitTick: number | null;
   diedTick: number | null;
+}
+
+/** A grenade in the air or rolling: physics projectile plus the last two tick positions (interpolation). */
+interface ThrownGrenade {
+  readonly seq: number;
+  readonly weaponId: WeaponId;
+  readonly def: GrenadeDefinition;
+  readonly handle: ProjectileHandle;
+  readonly thrownTick: number;
+  prev: Vec3;
+  cur: Vec3;
+}
+
+interface SmokeCloud {
+  readonly seq: number;
+  readonly config: GrenadeSmokeConfig;
+  readonly point: Vec3;
+  readonly tick: number;
 }
 
 interface LastHit {
@@ -140,6 +183,15 @@ export class GameRuntime {
   private strikes = 0;
   /** Metres walked on the ground (viewmodel bob). */
   private walkDistance = 0;
+  private readonly thrown: ThrownGrenade[] = [];
+  private grenadesThrown = 0;
+  private readonly detonationEvents: DetonationEvent[] = [];
+  private detonationCount = 0;
+  private readonly detonationsByEffect: Record<GrenadeEffect, number> = { explosive: 0, flash: 0, smoke: 0 };
+  private readonly smokes: SmokeCloud[] = [];
+  /** Flash blindness of the player: when it started and how long it lasts, s. */
+  private blindStartTick: number | null = null;
+  private blindSeconds = 0;
   private readonly combat: CombatConfig;
   private readonly targetConfig: TargetConfig;
   private readonly targets = new Map<string, TargetRuntime>();
@@ -224,6 +276,7 @@ export class GameRuntime {
     this.state = stepMovement(this.state, input, this.character, this.ctx, dt, speedScale);
     this.respawnTargets(); // before the step, so re-enabled hitboxes are in this tick's queries
     this.physics.step();
+    this.updateGrenades();
 
     // Weapons after movement: shots start at this tick's eye position.
     const feet = this.state.position;
@@ -253,6 +306,7 @@ export class GameRuntime {
       if (hit) this.recordImpact(hit);
       if (hit) this.damageTarget(hit, damage, shot.armorPenetration, shot.weaponId);
     }
+    for (const t of result.throws) this.throwGrenade(t);
     for (const strike of result.strikes) {
       this.strikes++;
       this.lastAttackTick = this.tickCount;
@@ -277,6 +331,7 @@ export class GameRuntime {
     this.look = { yaw: this.spawn.yaw, pitch: 0 };
     this.weapons = createWeaponsState(this.loadout, this.weaponCtx.weapons);
     this.lastAttackTick = null;
+    this.blindStartTick = null;
     this.stepper.reset();
     this.respawnCount++;
   }
@@ -330,6 +385,40 @@ export class GameRuntime {
     out.speedRatio = Math.min(1, speed / this.ctx.movement.runSpeed);
     out.grounded = this.state.grounded;
     return out;
+  }
+
+  /** Calls `visit` for every grenade in the air or rolling, at its interpolated position (no allocation). */
+  forEachGrenade(visit: (seq: number, effect: GrenadeEffect, x: number, y: number, z: number) => void): void {
+    const a = this.alpha;
+    for (const g of this.thrown) {
+      visit(g.seq, g.def.effect, lerp(g.prev.x, g.cur.x, a), lerp(g.prev.y, g.cur.y, a), lerp(g.prev.z, g.cur.z, a));
+    }
+  }
+
+  /** Recent grenade detonations (ring buffer) and a counter that changes whenever one is added. */
+  getDetonations(): { readonly version: number; readonly events: readonly DetonationEvent[] } {
+    return { version: this.detonationCount, events: this.detonationEvents };
+  }
+
+  /** Seconds since a detonation (interpolated). */
+  detonationAge(event: DetonationEvent): number {
+    return this.ageSince(event.tick);
+  }
+
+  /** Calls `visit` for every smoke cloud with its current radius (grows, holds, thins out). */
+  forEachSmoke(visit: (seq: number, point: Vec3, radius: number) => void): void {
+    for (const cloud of this.smokes) {
+      const radius = smokeRadiusAt(cloud.config, this.ageSince(cloud.tick));
+      if (radius > 0) visit(cloud.seq, cloud.point, radius);
+    }
+  }
+
+  /** Flash blindness now, 0 … 1: full white, fading out over the last `flashFadeSeconds`. */
+  getFlashAmount(): number {
+    if (this.blindStartTick === null) return 0;
+    const remaining = this.blindSeconds - this.ageSince(this.blindStartTick);
+    if (remaining <= 0) return 0;
+    return Math.min(1, remaining / Math.min(DEFAULT_RENDER_CONFIG.flashFadeSeconds, this.blindSeconds));
   }
 
   /** Recent bullet impacts (ring buffer) and a counter that changes whenever one is added. */
@@ -391,9 +480,15 @@ export class GameRuntime {
       loadout: this.loadout.map((id) => {
         const w = this.weaponCtx.weapons[id];
         const common = { id: w.id, name: w.name, kind: w.kind, slot: w.slot };
+        const none = { magazineSize: 0, reserveAmmo: 0, reloadSeconds: 0, scopeFovs: [], lightRange: 0, lightDamage: 0, heavyDamage: 0 };
+        if (isGrenade(w)) {
+          const fuse = w.detonation.kind === 'timer' ? w.detonation.seconds : w.detonation.maxSeconds;
+          return { ...common, ...none, fireIntervalSeconds: fuse, effect: w.effect, maxCarry: w.maxCarry };
+        }
         if (!isFirearm(w)) {
           const melee = { magazineSize: 0, reserveAmmo: 0, reloadSeconds: 0, fireIntervalSeconds: w.light.intervalSeconds, scopeFovs: [] };
-          return { ...common, ...melee, lightRange: w.light.rangeMeters, lightDamage: w.light.damage, heavyDamage: w.heavy.damage };
+          const strikes = { lightRange: w.light.rangeMeters, lightDamage: w.light.damage, heavyDamage: w.heavy.damage };
+          return { ...common, ...melee, ...strikes, effect: null, maxCarry: 0 };
         }
         return {
           ...common,
@@ -405,6 +500,8 @@ export class GameRuntime {
           lightRange: 0,
           lightDamage: 0,
           heavyDamage: 0,
+          effect: null,
+          maxCarry: 0,
         };
       }),
       walkSpeed: movement.walkSpeed,
@@ -446,6 +543,12 @@ export class GameRuntime {
       impacts: this.impactCount,
       fov: this.targetFov(),
       strikes: this.strikes,
+      grenades: { ...this.weapons.grenades },
+      grenadesThrown: this.grenadesThrown,
+      grenadesInFlight: this.thrown.length,
+      detonations: { ...this.detonationsByEffect },
+      smokes: this.smokes.length,
+      flashAmount: this.getFlashAmount(),
     };
   }
 
@@ -481,6 +584,9 @@ export class GameRuntime {
         const r = rotateVec3ByQuat(local, rotation);
         return { x: spawn.position.x + r.x, y: spawn.position.y + r.y, z: spawn.position.z + r.z };
       };
+      const chestBox = this.targetConfig.hitboxes
+        .filter((b) => b.zone === 'chest')
+        .reduce((a, b) => (b.halfExtents.x * b.halfExtents.y * b.halfExtents.z > a.halfExtents.x * a.halfExtents.y * a.halfExtents.z ? b : a));
       const hitboxes = this.targetConfig.hitboxes.map((zoneBox) =>
         this.physics.createHitbox({
           targetId: spawn.id,
@@ -498,6 +604,7 @@ export class GameRuntime {
       this.targets.set(spawn.id, {
         spawn,
         hitboxes,
+        chest: toWorld(chestBox.center),
         health: createHealthState(this.combat, spawn.armor ?? 0, spawn.helmet ?? false),
         hits: 0,
         lastHitTick: null,
@@ -521,6 +628,82 @@ export class GameRuntime {
       target.diedTick = null;
       for (const hitbox of target.hitboxes) hitbox.setEnabled(true);
     }
+  }
+
+  /** Spawns a thrown grenade a little in front of the eye (never inside a wall) with the player's velocity added. */
+  private throwGrenade(t: GrenadeThrow): void {
+    const def = this.weaponCtx.weapons[t.weaponId];
+    if (!isGrenade(def)) return;
+    const d = t.direction;
+    const wall = this.physics.raycast(t.origin, d, GRENADE_RELEASE_AHEAD_METERS, { groups: CollisionGroups.worldQuery });
+    const ahead = wall ? Math.max(0, wall.distance - def.projectileRadius - 0.02) : GRENADE_RELEASE_AHEAD_METERS;
+    const position = { x: t.origin.x + d.x * ahead, y: t.origin.y + d.y * ahead, z: t.origin.z + d.z * ahead };
+    const v = this.state.velocity;
+    const k = def.inheritVelocity;
+    const velocity = { x: d.x * t.speed + v.x * k, y: d.y * t.speed + v.y * k, z: d.z * t.speed + v.z * k };
+    const handle = this.physics.createProjectile({ position, velocity, radius: def.projectileRadius });
+    this.grenadesThrown++;
+    this.thrown.push({ seq: this.grenadesThrown, weaponId: t.weaponId, def, handle, thrownTick: this.tickCount, prev: position, cur: position });
+    this.lastAttackTick = this.tickCount;
+    this.lastAttackHeavy = t.lob;
+  }
+
+  /** After the physics step: moves grenades on, sets off the ones whose time has come, retires old smoke. */
+  private updateGrenades(): void {
+    const dt = this.physics.fixedDelta;
+    for (let i = this.thrown.length - 1; i >= 0; i--) {
+      const g = this.thrown[i]!;
+      g.prev = g.cur;
+      g.cur = g.handle.position();
+      const v = g.handle.velocity();
+      const age = (this.tickCount - g.thrownTick) * dt;
+      const lost = g.cur.y < this.map.killY;
+      if (!lost && !grenadeDetonates(g.def.detonation, age, Math.hypot(v.x, v.y, v.z))) continue;
+      g.handle.dispose();
+      this.thrown.splice(i, 1);
+      if (!lost) this.detonate(g);
+      if (this.options.refillGrenades ?? true) this.weapons = refillGrenade(this.weapons, g.weaponId, this.weaponCtx.weapons);
+    }
+    for (let i = this.smokes.length - 1; i >= 0; i--) {
+      const cloud = this.smokes[i]!;
+      if ((this.tickCount - cloud.tick) * dt >= cloud.config.durationSeconds) this.smokes.splice(i, 1);
+    }
+  }
+
+  private detonate(g: ThrownGrenade): void {
+    const { def } = g;
+    const point = g.cur;
+    const event: DetonationEvent = { seq: this.detonationCount + 1, effect: def.effect, point, tick: this.tickCount };
+    const capacity = DEFAULT_RENDER_CONFIG.maxExplosionEffects;
+    if (this.detonationEvents.length < capacity) this.detonationEvents.push(event);
+    else this.detonationEvents[this.detonationCount % capacity] = event;
+    this.detonationCount++;
+    this.detonationsByEffect[def.effect]++;
+    const source = { x: point.x, y: point.y + GRENADE_OCCLUSION_LIFT_METERS, z: point.z };
+    if (def.explosion) {
+      for (const target of this.targets.values()) {
+        if (!isAlive(target.health)) continue;
+        const distance = Math.hypot(target.chest.x - point.x, target.chest.y - point.y, target.chest.z - point.z);
+        const damage = explosionDamageAt(def.explosion, distance);
+        if (damage <= 0 || !this.physics.lineOfSight(source, target.chest)) continue; // walls stop the blast
+        const hit: BulletHit = { point: target.chest, normal: { x: 0, y: 1, z: 0 }, distance, surface: null, targetId: target.spawn.id, zone: 'chest' };
+        this.damageTarget(hit, damage, def.armorPenetration, g.weaponId);
+      }
+    }
+    if (def.flash) {
+      const feet = this.state.position;
+      const eye = { x: feet.x, y: feet.y + eyeHeightFor(this.state.crouchAmount, this.physics.config), z: feet.z };
+      if (this.physics.lineOfSight(source, eye)) {
+        const view = viewDirection(this.look.yaw + this.weapons.recoil.yaw, this.look.pitch + this.weapons.recoil.pitch);
+        const seconds = flashAmount(def.flash, eye, view, source) * def.flash.maxBlindSeconds;
+        const remaining = this.blindStartTick === null ? 0 : this.blindSeconds - (this.tickCount - this.blindStartTick) * this.physics.fixedDelta;
+        if (seconds > remaining) {
+          this.blindStartTick = this.tickCount;
+          this.blindSeconds = seconds;
+        }
+      }
+    }
+    if (def.smoke) this.smokes.push({ seq: event.seq, config: def.smoke, point, tick: this.tickCount });
   }
 
   private recordImpact(hit: BulletHit): void {
@@ -590,7 +773,7 @@ export class GameRuntime {
 
   private weaponHud(): Pick<
     HudSnapshot,
-    'weaponName' | 'weaponSlot' | 'magazine' | 'reserve' | 'reloading' | 'usesAmmo' | 'scoped'
+    'weaponName' | 'weaponSlot' | 'magazine' | 'reserve' | 'reloading' | 'usesAmmo' | 'scoped' | 'grenadeCount'
   > {
     const id = activeWeaponId(this.weapons);
     const ammo = id ? this.weapons.ammo[id] : undefined;
@@ -602,6 +785,7 @@ export class GameRuntime {
       reloading: this.weapons.reloadRemaining > 0,
       usesAmmo: id !== null && isFirearm(this.weaponCtx.weapons[id]),
       scoped: this.weapons.zoomLevel > 0,
+      grenadeCount: id !== null && isGrenade(this.weaponCtx.weapons[id]) ? (this.weapons.grenades[id] ?? 0) : null,
     };
   }
 
