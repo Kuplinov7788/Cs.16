@@ -126,3 +126,57 @@ describe('match rounds (TASK 010, D-034)', () => {
     expect(s).toMatchObject({ phase: 'matchEnd', score: [2, 2], winner: null, round: 4 });
   });
 });
+
+describe('match rounds with the bomb (TASK 011, D-035)', () => {
+  const BOMB_RULES: MatchRulesConfig = { ...RULES, bombSeconds: 1 };
+  const live = () => run(createMatchState(BOMB_RULES, DT), ticksFor(BOMB_RULES.freezeSeconds, DT), BOTH.alive, BOMB_RULES).state;
+  const step = (s: MatchState, alive: Record<Team, number>, bomb: 'planted' | 'defused' | null) =>
+    stepMatch(s, { alive, bomb }, BOMB_RULES, DT);
+  const plant = (s: MatchState) => step(s, BOTH.alive, 'planted');
+
+  it('a plant replaces the round timer with the fuse, even on the last tick of the round', () => {
+    const lastTick = run(live(), ticksFor(BOMB_RULES.roundSeconds, DT) - 1, BOTH.alive, BOMB_RULES).state;
+    expect(lastTick).toMatchObject({ phase: 'live', ticksLeft: 1 });
+    const r = plant(lastTick);
+    expect(r.state).toMatchObject({ phase: 'planted', ticksLeft: ticksFor(BOMB_RULES.bombSeconds, DT), score: [0, 0] });
+    expect(r.events).toEqual([{ type: 'bombPlanted' }]);
+  });
+
+  it('after the plant the attackers dying does not matter; the fuse running out wins it for the attack', () => {
+    let s = plant(live()).state;
+    const fuse = ticksFor(BOMB_RULES.bombSeconds, DT);
+    for (let i = 0; i < fuse - 1; i++) s = step(s, { attack: 0, defense: 5 }, 'planted').state;
+    expect(s).toMatchObject({ phase: 'planted', ticksLeft: 1 });
+    const r = step(s, { attack: 0, defense: 5 }, 'planted');
+    expect(r.state.phase).toBe('roundEnd');
+    expect(r.state.score).toEqual([1, 0]);
+    expect(r.events).toEqual([{ type: 'roundEnd', result: { round: 1, winner: 'attack', winnerSquad: 0, reason: 'detonation' } }]);
+  });
+
+  it('a defuse wins it for the defense, before the fuse and before the defense being wiped out on the same tick', () => {
+    let s = plant(live()).state;
+    for (let i = 0; i < ticksFor(BOMB_RULES.bombSeconds, DT) - 1; i++) s = step(s, BOTH.alive, 'planted').state;
+    const r = step(s, { attack: 5, defense: 0 }, 'defused');
+    expect(r.state.lastResult).toEqual({ round: 1, winner: 'defense', winnerSquad: 1, reason: 'defuse' });
+    expect(r.state.score).toEqual([0, 1]);
+  });
+
+  it('wiping out the defense after the plant wins it for the attack at once', () => {
+    const r = step(plant(live()).state, { attack: 1, defense: 0 }, 'planted');
+    expect(r.state.lastResult).toMatchObject({ winner: 'attack', reason: 'elimination' });
+  });
+
+  it('a plant on the tick the defense is wiped out is an elimination win; the planter dying on it still plants', () => {
+    expect(step(live(), { attack: 1, defense: 0 }, 'planted').state.lastResult).toMatchObject({
+      winner: 'attack',
+      reason: 'elimination',
+    });
+    expect(step(live(), { attack: 0, defense: 3 }, 'planted').state.phase).toBe('planted');
+  });
+
+  it('the bomb is ignored outside the live round: no plant in the freeze time, no defuse before a plant', () => {
+    const frozen = createMatchState(BOMB_RULES, DT);
+    expect(step(frozen, BOTH.alive, 'planted').state.phase).toBe('freeze');
+    expect(step(live(), BOTH.alive, 'defused').state.phase).toBe('live');
+  });
+});

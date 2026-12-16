@@ -4,6 +4,7 @@ import {
   DEFAULT_MOVEMENT_CONFIG,
   DEFAULT_PHYSICS_CONFIG,
   EMPTY_WEAPON_INPUT,
+  ROUNDS_BOMB,
   TRAINING_LOADOUT,
   WEAPONS,
   degToRad,
@@ -21,6 +22,8 @@ import {
   resolveShot,
   explosionDamageAt,
   flashAmount,
+  giveWeapon,
+  removeWeapon,
   grenadeDetonates,
   refillGrenade,
   resolveStrike,
@@ -568,5 +571,62 @@ describe('grenades (TASK 009, D-033)', () => {
     expect(grenadeDetonates(rest, rest.minSeconds, rest.restSpeed + 1)).toBe(false); // still rolling
     expect(grenadeDetonates(rest, rest.minSeconds, rest.restSpeed)).toBe(true);
     expect(grenadeDetonates(rest, rest.maxSeconds, 50)).toBe(true);
+  });
+});
+
+describe('the bomb in slot 5 (TASK 011, D-035)', () => {
+  const withBomb = (): WeaponsState => createWeaponsState([...TRAINING_LOADOUT, ROUNDS_BOMB], WEAPONS);
+  const BOMB = WEAPONS[ROUNDS_BOMB];
+
+  it('is carried in slot 5 without ammo; 5 draws it, it fires nothing and does not slow the player', () => {
+    const s = withBomb();
+    expect(s.slots[5]).toBe(ROUNDS_BOMB);
+    expect(s.ammo[ROUNDS_BOMB]).toBeUndefined();
+    const held = step(s, input({ selectSlot: 5 })).state;
+    expect(activeWeaponId(held)).toBe(ROUNDS_BOMB);
+    expect(held.deployRemaining).toBeCloseTo(BOMB.deploySeconds);
+    let state = held;
+    for (let i = 0; i < 64; i++) {
+      const r = step(state, input({ attack: true, attackPressed: true, attack2: true, attack2Pressed: true, reloadPressed: true }));
+      expect(r.shots.length + r.strikes.length + r.throws.length).toBe(0);
+      state = r.state;
+    }
+    expect(state.deployRemaining).toBe(0);
+    expect(activeWeaponId(state)).toBe(ROUNDS_BOMB);
+    expect(weaponSpeedScale(state, WEAPONS)).toBe(BOMB.moveSpeedMultiplier);
+  });
+
+  it('taking it from the hands draws the previous weapon; taken from the belt it changes nothing else', () => {
+    const pistolThenBomb = step(step(withBomb(), input({ selectSlot: 2 })).state, input({ selectSlot: 5 })).state;
+    expect(pistolThenBomb.previous).toBe(2);
+    const gone = removeWeapon(pistolThenBomb, 5, WEAPONS);
+    expect(gone.slots[5]).toBeUndefined();
+    expect(gone.active).toBe(2);
+    expect(gone.previous).toBeNull();
+    expect(gone.deployRemaining).toBeCloseTo(PISTOL.deploySeconds);
+    const s = withBomb();
+    const belt = removeWeapon(s, 5, WEAPONS);
+    expect(belt.active).toBe(1);
+    expect(belt.slots[5]).toBeUndefined();
+    expect(belt.deployRemaining).toBe(s.deployRemaining);
+    expect(removeWeapon(belt, 5, WEAPONS)).toBe(belt);
+    // Pressing 5 with no bomb does nothing.
+    expect(step(belt, input({ selectSlot: 5 })).state.active).toBe(1);
+  });
+
+  it('without a previous weapon the lowest slot is drawn; a weapon given back goes to its slot undrawn', () => {
+    const only = step(withBomb(), input({ selectSlot: 5 })).state;
+    const noPrev = removeWeapon({ ...only, previous: null }, 5, WEAPONS);
+    expect(noPrev.active).toBe(1);
+    const back = giveWeapon(noPrev, ROUNDS_BOMB, WEAPONS);
+    expect(back.slots[5]).toBe(ROUNDS_BOMB);
+    expect(back.active).toBe(1);
+    expect(giveWeapon(back, ROUNDS_BOMB, WEAPONS)).toBe(back);
+    // Empty hands: the given weapon is drawn; a firearm comes loaded.
+    const empty = createWeaponsState([], WEAPONS);
+    const rifle = giveWeapon(empty, 'lochin_ar7', WEAPONS);
+    expect(rifle.active).toBe(1);
+    expect(rifle.ammo.lochin_ar7).toEqual({ magazine: RIFLE.magazineSize, reserve: RIFLE.reserveAmmo });
+    expect(giveWeapon(empty, 'guldurak_he', WEAPONS)).toBe(empty);
   });
 });

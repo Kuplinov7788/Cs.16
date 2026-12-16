@@ -1,5 +1,6 @@
 import {
   degToRad,
+  isBomb,
   isFirearm,
   isGrenade,
   type FirearmDefinition,
@@ -186,6 +187,62 @@ export const refillGrenade = (
     grenades: { ...state.grenades, [id]: count },
     slots: keepSelected ? state.slots : { ...state.slots, [GRENADE_SLOT]: id },
   };
+};
+
+/** The lowest occupied slot other than `except` (what to draw when a weapon goes away). */
+const lowestSlot = (slots: WeaponsState['slots'], except: WeaponSlot | null): WeaponSlot | null =>
+  (Object.keys(slots).map(Number) as WeaponSlot[]).filter((s) => s !== except && slots[s]).sort((a, b) => a - b)[0] ?? null;
+
+/**
+ * Takes the weapon in `slot` away (the bomb planted or dropped, D-035). If it was in the hands, the previous weapon
+ * (or the lowest slot) is drawn.
+ */
+export const removeWeapon = (
+  state: WeaponsState,
+  slot: WeaponSlot,
+  weapons: Readonly<Record<WeaponId, WeaponDefinition>>,
+): WeaponsState => {
+  const id = state.slots[slot];
+  if (!id) return state;
+  const slots = { ...state.slots };
+  delete slots[slot];
+  const ammo = { ...state.ammo };
+  delete ammo[id];
+  const previous = state.previous === slot ? null : state.previous;
+  if (state.active !== slot) return { ...state, slots, ammo, previous };
+  const active = previous !== null && slots[previous] ? previous : lowestSlot(slots, slot);
+  return {
+    ...state,
+    slots,
+    ammo,
+    active,
+    previous: null,
+    deployRemaining: active === null ? 0 : weapons[slots[active]!].deploySeconds,
+    grip: 0,
+    cooldown: 0,
+    reloadRemaining: 0,
+    burstShots: 0,
+    recoil: NO_RECOIL,
+    zoomLevel: 0,
+    rezoomLevel: 0,
+  };
+};
+
+/**
+ * Puts a weapon into its (empty) slot without drawing it (the bomb picked up, D-035); firearms come loaded.
+ * With nothing in the hands it is drawn. A taken slot or a grenade (use `refillGrenade`) changes nothing.
+ */
+export const giveWeapon = (
+  state: WeaponsState,
+  id: WeaponId,
+  weapons: Readonly<Record<WeaponId, WeaponDefinition>>,
+): WeaponsState => {
+  const def = weapons[id];
+  if (isGrenade(def) || state.slots[def.slot]) return state;
+  const slots = { ...state.slots, [def.slot]: id };
+  const ammo = isFirearm(def) ? { ...state.ammo, [id]: { magazine: def.magazineSize, reserve: def.reserveAmmo } } : state.ammo;
+  if (state.active !== null) return { ...state, slots, ammo };
+  return { ...state, slots, ammo, active: def.slot, deployRemaining: def.deploySeconds };
 };
 
 /** Movement speed multiplier of the active weapon (1 without a weapon), slower while scoped. */
@@ -428,6 +485,28 @@ export const stepWeapons = (
   if (isGrenade(definition)) {
     const switched = { ...state, grip };
     return stepGrenade(switched, { active, previous, deployRemaining: deploy, slots }, weaponId, definition, input, aim, cooldown, ctx);
+  }
+  if (isBomb(definition)) {
+    // The bomb is only held here: planting and dropping are rules of the round (rules/bomb.ts).
+    return {
+      state: {
+        ...state,
+        slots,
+        active,
+        previous,
+        deployRemaining: deploy,
+        grip: 0,
+        cooldown: 0,
+        reloadRemaining: 0,
+        burstShots: 0,
+        recoil: NO_RECOIL,
+        zoomLevel: 0,
+        rezoomLevel: 0,
+      },
+      shots: [],
+      strikes: [],
+      throws: [],
+    };
   }
   if (!isFirearm(definition)) {
     return stepMelee({ ...state, slots, grip: 0 }, { active, previous, deployRemaining: deploy }, weaponId, definition, input, aim, cooldown);

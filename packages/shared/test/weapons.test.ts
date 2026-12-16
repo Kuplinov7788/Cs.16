@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_KEY_BINDINGS,
   EMPTY_WEAPON_INPUT,
+  ROUNDS_BOMB,
   TRAINING_LOADOUT,
   TRAINING_GRENADES,
   TRAINING_PRIMARIES,
   WEAPON_IDS,
   WEAPONS,
+  isBomb,
   isFirearm,
   isGrenade,
   isTrainingPrimary,
@@ -101,11 +103,29 @@ describe('weapon catalogue', () => {
     expect(validateWeaponDefinition(badSmoke)).toEqual(['tuman_sg: detonation needs 0 <= minSeconds < maxSeconds and restSpeed > 0']);
   });
 
+  it('the bomb (D-035): slot 5, not in the training loadout, the validator catches mistakes', () => {
+    const bomb = WEAPONS[ROUNDS_BOMB];
+    expect(isBomb(bomb) && bomb.slot).toBe(5);
+    expect(isGrenade(bomb) || isFirearm(bomb)).toBe(false);
+    expect(TRAINING_LOADOUT).not.toContain(ROUNDS_BOMB);
+    expect(bomb.kitDefuseSeconds).toBeLessThan(bomb.defuseSeconds);
+    const broken: WeaponDefinition = { ...bomb, slot: 4, plantSeconds: 0, kitDefuseSeconds: 12, dropSpeed: -1 };
+    expect(validateWeaponDefinition(broken)).toEqual([
+      'zilzila_z1: plantSeconds must be > 0',
+      'zilzila_z1: kitDefuseSeconds must be below defuseSeconds',
+      'zilzila_z1: pickupDelaySeconds and dropSpeed must be >= 0',
+      'zilzila_z1: the bomb belongs in slot 5',
+    ]);
+  });
+
   it('fire is bound to the left mouse button, the scope to the right one, slots to the digit row', () => {
     expect(DEFAULT_KEY_BINDINGS.attack).toContain(mouseButtonCode(0));
     expect(DEFAULT_KEY_BINDINGS.attack2).toEqual([mouseButtonCode(2)]);
     expect(EMPTY_WEAPON_INPUT.attack2Pressed).toBe(false);
     expect(DEFAULT_KEY_BINDINGS.slot1).toEqual(['Digit1']);
     expect(DEFAULT_KEY_BINDINGS.reload).toEqual(['KeyR']);
+    expect(DEFAULT_KEY_BINDINGS.slot5).toEqual(['Digit5']);
+    expect(DEFAULT_KEY_BINDINGS.drop).toEqual(['KeyG']);
+    expect(EMPTY_WEAPON_INPUT.dropPressed).toBe(false);
   });
 });

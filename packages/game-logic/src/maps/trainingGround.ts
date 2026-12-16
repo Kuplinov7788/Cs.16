@@ -181,6 +181,9 @@ export const TRAINING_GROUND: MapDefinition = {
     { id: 'target-mid', position: { x: 0, y: 0, z: -18 }, yaw: Math.PI, armor: 100, helmet: true },
     { id: 'target-far', position: { x: -2.5, y: 0, z: -22 }, yaw: Math.PI, armor: 100 },
   ],
+  // Bomb site west of the shooting lane (D-035): open ground, reached from the spawn around the crates and the
+  // cover wall. The box reaches below the floor, so feet standing on the sand are inside it.
+  bombsites: [{ id: 'A', center: { x: -7, y: 1, z: -19 }, size: { x: 6, y: 3, z: 6 } }],
   environment: {
     skyColor: '#9cc3e4',
     fogColor: '#d9c9a3',
@@ -205,4 +208,6 @@ export const TRAINING_GROUND_LANDMARKS = {
   /** Target straight ahead of spawn #0. */
   targetAhead: { id: 'target-mid', position: { x: 0, y: 0, z: -18 } },
   northWallInnerZ: -HALF,
+  /** Centre of bombsite A on the ground. */
+  bombsiteA: { x: -7, y: 0, z: -19 },
 } as const;

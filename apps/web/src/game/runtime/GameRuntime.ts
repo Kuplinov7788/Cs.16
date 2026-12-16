@@ -12,6 +12,7 @@ import {
   cloneVec3,
   degToRad,
   horizontalLength,
+  isBomb,
   isFirearm,
   isGrenade,
   lerp,
@@ -596,6 +597,7 @@ export class GameRuntime {
           const fuse = w.detonation.kind === 'timer' ? w.detonation.seconds : w.detonation.maxSeconds;
           return { ...common, ...none, fireIntervalSeconds: fuse, effect: w.effect, maxCarry: w.maxCarry };
         }
+        if (isBomb(w)) return { ...common, ...none, fireIntervalSeconds: 0, effect: null, maxCarry: 0 };
         if (!isFirearm(w)) {
           const melee = { magazineSize: 0, reserveAmmo: 0, reloadSeconds: 0, fireIntervalSeconds: w.light.intervalSeconds, scopeFovs: [] };
           const strikes = { lightRange: w.light.rangeMeters, lightDamage: w.light.damage, heavyDamage: w.heavy.damage };

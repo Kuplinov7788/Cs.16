@@ -149,12 +149,48 @@ export interface GrenadeDefinition extends WeaponBase {
   readonly smoke?: GrenadeSmokeConfig;
 }
 
-export type WeaponDefinition = FirearmDefinition | MeleeDefinition | GrenadeDefinition;
+/**
+ * The attackers' bomb (slot 5, D-035): held with the primary button inside a bombsite it is planted; then the
+ * round timer becomes its fuse (`MatchRulesConfig.bombSeconds`). Defenders defuse it by holding "use" next to it.
+ */
+export interface BombDefinition extends WeaponBase {
+  readonly kind: 'bomb';
+  readonly category: 'bomb';
+  /** Holding the primary button this long (on the ground, inside a site) plants it; letting go starts over. */
+  readonly plantSeconds: number;
+  /** Defuse time without / with a defuse kit (the kit comes with the buy menu, TASK 012). */
+  readonly defuseSeconds: number;
+  readonly kitDefuseSeconds: number;
+  /** A defender's feet must be this close to the bomb to defuse it, m. */
+  readonly defuseRangeMeters: number;
+  /** Damage by distance from the bomb, linear to 0 at the radius; walls do not stop it (D-035). */
+  readonly explosion: GrenadeExplosionConfig;
+  /** A dropped bomb is picked up by an attacker whose feet come this close, m. */
+  readonly pickupRadius: number;
+  /** The one who dropped it cannot pick it up again for this long, s (it would stick to their feet). */
+  readonly pickupDelaySeconds: number;
+  /** Dropping tosses it forward at this speed (plus the player's velocity), m/s. */
+  readonly dropSpeed: number;
+  /** Physics radius of the dropped bomb, m. */
+  readonly projectileRadius: number;
+}
+
+export type WeaponDefinition = FirearmDefinition | MeleeDefinition | GrenadeDefinition | BombDefinition;
 
 export const isFirearm = (w: WeaponDefinition): w is FirearmDefinition => w.kind === 'firearm';
 export const isGrenade = (w: WeaponDefinition): w is GrenadeDefinition => w.kind === 'grenade';
+export const isBomb = (w: WeaponDefinition): w is BombDefinition => w.kind === 'bomb';
 
-export const WEAPON_IDS = ['lochin_ar7', 'burgut_sr1', 'qalqon_p9', 'tig_knife', 'guldurak_he', 'chaqin_fb', 'tuman_sg'] as const;
+export const WEAPON_IDS = [
+  'lochin_ar7',
+  'burgut_sr1',
+  'qalqon_p9',
+  'tig_knife',
+  'guldurak_he',
+  'chaqin_fb',
+  'tuman_sg',
+  'zilzila_z1',
+] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
 
 export const isWeaponId = (value: unknown): value is WeaponId =>
@@ -333,7 +369,30 @@ export const WEAPONS = Object.freeze({
     detonation: { kind: 'rest', minSeconds: 1, maxSeconds: 6, restSpeed: 0.4 },
     smoke: { radius: 3.6, durationSeconds: 15, growSeconds: 1.2 },
   },
+  zilzila_z1: {
+    kind: 'bomb',
+    id: 'zilzila_z1',
+    name: 'Zilzila Z-1',
+    slot: 5,
+    category: 'bomb',
+    deploySeconds: 0.75,
+    moveSpeedMultiplier: 1,
+    armorPenetration: 0.5, // armor softens the blast like an HE grenade's (D-029); near the bomb it kills anyway
+    price: 0,
+    plantSeconds: 3,
+    defuseSeconds: 10,
+    kitDefuseSeconds: 5,
+    defuseRangeMeters: 1.5,
+    explosion: { damage: 500, radius: 18 },
+    pickupRadius: 1,
+    pickupDelaySeconds: 1,
+    dropSpeed: 4,
+    projectileRadius: 0.1,
+  },
 } as const satisfies Record<WeaponId, WeaponDefinition>);
+
+/** The bomb the attackers get in rounds on a map with bombsites (D-035). */
+export const ROUNDS_BOMB = 'zilzila_z1' satisfies WeaponId;
 
 /** A thrown grenade leaves the hand this far in front of the eye (less if a wall is closer), m. */
 export const GRENADE_RELEASE_AHEAD_METERS = 0.3;
@@ -408,10 +467,30 @@ const validateGrenade = (w: GrenadeDefinition): string[] => {
   return problems;
 };
 
+const validateBomb = (w: BombDefinition): string[] => {
+  const problems: string[] = [];
+  const positive: [string, number][] = [
+    ['plantSeconds', w.plantSeconds],
+    ['defuseSeconds', w.defuseSeconds],
+    ['kitDefuseSeconds', w.kitDefuseSeconds],
+    ['defuseRangeMeters', w.defuseRangeMeters],
+    ['explosion.damage', w.explosion.damage],
+    ['explosion.radius', w.explosion.radius],
+    ['pickupRadius', w.pickupRadius],
+    ['projectileRadius', w.projectileRadius],
+  ];
+  for (const [name, value] of positive) if (!(value > 0) || !Number.isFinite(value)) problems.push(`${w.id}: ${name} must be > 0`);
+  if (!(w.kitDefuseSeconds < w.defuseSeconds)) problems.push(`${w.id}: kitDefuseSeconds must be below defuseSeconds`);
+  if (!(w.pickupDelaySeconds >= 0) || !(w.dropSpeed >= 0)) problems.push(`${w.id}: pickupDelaySeconds and dropSpeed must be >= 0`);
+  if (w.slot !== 5) problems.push(`${w.id}: the bomb belongs in slot 5`);
+  return problems;
+};
+
 /** Returns a list of problems (empty = valid). Run in tests for the whole catalogue. */
 export const validateWeaponDefinition = (w: WeaponDefinition): string[] => {
   if (w.kind === 'melee') return [...validateBase(w), ...validateMelee(w)];
   if (w.kind === 'grenade') return [...validateBase(w), ...validateGrenade(w)];
+  if (w.kind === 'bomb') return [...validateBase(w), ...validateBomb(w)];
   const problems: string[] = validateBase(w);
   const positive: [string, number][] = [
     ['damage', w.damage],

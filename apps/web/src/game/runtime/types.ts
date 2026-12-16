@@ -179,7 +179,7 @@ export interface HudSnapshot {
 export interface DebugWeaponConfig {
   readonly id: string;
   readonly name: string;
-  readonly kind: 'firearm' | 'melee' | 'grenade';
+  readonly kind: 'firearm' | 'melee' | 'grenade' | 'bomb';
   readonly slot: WeaponSlot;
   /** Firearms only (0 for melee weapons). */
   readonly magazineSize: number;

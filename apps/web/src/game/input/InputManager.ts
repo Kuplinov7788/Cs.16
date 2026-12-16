@@ -37,7 +37,7 @@ const SLOT_BY_ACTION: Partial<Record<ControlAction, WeaponSlot>> = {
 };
 const SLOT_ACTIONS = Object.keys(SLOT_BY_ACTION) as ControlAction[];
 /** Actions whose press (not only hold) matters; only these are recorded as edges. */
-const EDGE_ACTIONS: ReadonlySet<ControlAction> = new Set<ControlAction>(['jump', 'attack', 'attack2', 'reload', 'lastWeapon', ...SLOT_ACTIONS]);
+const EDGE_ACTIONS: ReadonlySet<ControlAction> = new Set<ControlAction>(['jump', 'attack', 'attack2', 'reload', 'lastWeapon', 'drop', ...SLOT_ACTIONS]);
 
 export class InputManager implements InputSource {
   private readonly bindings: KeyBindings;
@@ -164,6 +164,7 @@ export class InputManager implements InputSource {
       reloadPressed: this.consumeEdge('reload'),
       selectSlot,
       lastWeaponPressed: this.consumeEdge('lastWeapon'),
+      dropPressed: this.consumeEdge('drop'),
     };
   }
 

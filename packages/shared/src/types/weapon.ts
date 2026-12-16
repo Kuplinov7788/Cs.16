@@ -23,6 +23,8 @@ export interface WeaponInput {
   readonly selectSlot: WeaponSlot | null;
   /** "Previous weapon" key pressed since the previous tick. */
   readonly lastWeaponPressed: boolean;
+  /** "Drop" key pressed since the previous tick (only the bomb can be dropped so far, D-035). */
+  readonly dropPressed: boolean;
 }
 
 export const EMPTY_WEAPON_INPUT: WeaponInput = Object.freeze({
@@ -33,4 +35,5 @@ export const EMPTY_WEAPON_INPUT: WeaponInput = Object.freeze({
   reloadPressed: false,
   selectSlot: null,
   lastWeaponPressed: false,
+  dropPressed: false,
 });

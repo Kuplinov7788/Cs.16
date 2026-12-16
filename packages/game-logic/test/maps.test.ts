@@ -30,6 +30,45 @@ describe('maps', () => {
   });
 });
 
+describe('bombsites (D-035)', () => {
+  it('the training map has site A on open ground', () => {
+    const map = getMapDefinition('training');
+    expect(map.bombsites?.map((s) => s.id)).toEqual(['A']);
+    const site = map.bombsites![0]!;
+    // Feet standing on the floor are inside; nothing solid stands in the box.
+    expect(site.center.y - site.size.y / 2).toBeLessThan(0);
+    expect(site.center.y + site.size.y / 2).toBeGreaterThan(0);
+    for (const solid of map.solids) {
+      if (solid.id === 'ground' || solid.collision === false) continue;
+      const overlaps = (['x', 'y', 'z'] as const).every(
+        (a) => Math.abs(solid.center[a] - site.center[a]) < (solid.size[a] + site.size[a]) / 2,
+      );
+      expect(overlaps, solid.id).toBe(false);
+    }
+  });
+
+  it('validator rejects duplicate, empty, flat and lost bombsites', () => {
+    const map = getMapDefinition('training');
+    const box = { center: { x: 0, y: 1, z: 0 }, size: { x: 4, y: 3, z: 4 } };
+    const problems = validateMapDefinition({
+      ...map,
+      bombsites: [
+        { id: 'A', ...box },
+        { id: 'A', ...box },
+        { id: '', ...box },
+        { id: 'flat', center: box.center, size: { x: 4, y: 0, z: 4 } },
+        { id: 'lost', center: { x: 0, y: -40, z: 0 }, size: box.size },
+      ],
+    });
+    expect(problems).toEqual([
+      'bombsite id "A" is empty or duplicate',
+      'bombsite id "" is empty or duplicate',
+      'bombsite "flat" must have a finite center and a positive size',
+      'bombsite "lost" is below killY',
+    ]);
+  });
+});
+
 describe('training map stairs', () => {
   it('uses visual steps with an invisible clip ramp', () => {
     const map = getMapDefinition('training');

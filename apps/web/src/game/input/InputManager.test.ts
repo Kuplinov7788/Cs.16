@@ -151,6 +151,11 @@ describe('InputManager weapon input (TASK 006)', () => {
     window.dispatchEvent(key('keydown', 'KeyQ'));
     expect(input.sampleWeapon()).toMatchObject({ lastWeaponPressed: true });
     expect(input.sampleWeapon()).toMatchObject({ lastWeaponPressed: false });
+    window.dispatchEvent(key('keydown', 'Digit5'));
+    window.dispatchEvent(key('keydown', 'KeyG'));
+    expect(input.sampleWeapon()).toMatchObject({ selectSlot: 5, dropPressed: true });
+    window.dispatchEvent(key('keydown', 'KeyG', true));
+    expect(input.sampleWeapon()).toMatchObject({ dropPressed: false });
   });
 
   it('losing the pointer lock releases held buttons and drops queued presses', async () => {

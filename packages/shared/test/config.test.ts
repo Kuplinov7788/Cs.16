@@ -96,6 +96,7 @@ describe('match rules (D-017, D-034)', () => {
     expect(roundsToWin(DEFAULT_MATCH_RULES)).toBe(8);
     expect(roundsToWin({ ...DEFAULT_MATCH_RULES, maxRounds: 30 })).toBe(16);
     expect(TARGET_ROUNDS_RULES.swapSides).toBe(false);
+    expect(DEFAULT_MATCH_RULES.bombSeconds).toBeGreaterThan(DEFAULT_MATCH_RULES.freezeSeconds);
   });
 
   it('rejects broken timings and formats', () => {
@@ -105,11 +106,13 @@ describe('match rules (D-017, D-034)', () => {
       roundSeconds: Number.NaN,
       maxRounds: 2.5,
       halftimeAfterRound: 15,
+      bombSeconds: -1,
     });
     expect(bad).toEqual(
       expect.arrayContaining([
         'freezeSeconds must be > 0',
         'roundSeconds must be > 0',
+        'bombSeconds must be > 0',
         'maxRounds must be a positive integer',
         'halftimeAfterRound must be an integer from 1 to maxRounds - 1',
       ]),

@@ -58,5 +58,15 @@ export const validateMapDefinition = (map: MapDefinition, combat: CombatConfig =
       if (inside) problems.push(`target "${target.id}" is inside solid "${solid.id}"`);
     }
   }
+  const siteIds = new Set<string>();
+  for (const site of map.bombsites ?? []) {
+    if (site.id === '' || siteIds.has(site.id)) problems.push(`bombsite id "${site.id}" is empty or duplicate`);
+    siteIds.add(site.id);
+    if (!isFiniteVec3(site.center) || !isFiniteVec3(site.size) || site.size.x <= 0 || site.size.y <= 0 || site.size.z <= 0) {
+      problems.push(`bombsite "${site.id}" must have a finite center and a positive size`);
+      continue;
+    }
+    if (site.center.y + site.size.y / 2 <= map.killY) problems.push(`bombsite "${site.id}" is below killY`);
+  }
   return problems;
 };

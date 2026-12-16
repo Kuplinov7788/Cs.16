@@ -27,6 +27,10 @@ const GLOVE = '#3a3128';
 const SLEEVE = '#5e5a3c';
 const BLADE = '#b9bec4';
 const LENS = '#1c3a4a';
+const CHARGE = '#3d4030';
+const STRAP = '#2a2620';
+const DISPLAY = '#6fae5a';
+const WIRE = '#a8322b';
 
 /** Gloved hands and sleeves: shared by every model (left hand position differs per weapon). */
 const arms = (leftHandZ: number, leftHandY = -0.03): ViewmodelPart[] => [
@@ -113,6 +117,23 @@ export const VIEWMODELS = {
       { name: 'sleeve-r', color: SLEEVE, size: [0.085, 0.085, 0.28], center: [0.04, -0.09, 0.2] },
     ],
   },
+  /** Zilzila Z-1: a strapped charge with a keypad and a small green display, held in both hands (D-035). */
+  bomb: {
+    offset: [0.14, -0.19, -0.5],
+    muzzle: null,
+    parts: [
+      { name: 'body', color: CHARGE, size: [0.2, 0.075, 0.13], center: [0, 0, -0.02] },
+      { name: 'strap-l', color: STRAP, size: [0.014, 0.08, 0.135], center: [-0.065, 0, -0.02] },
+      { name: 'strap-r', color: STRAP, size: [0.014, 0.08, 0.135], center: [0.065, 0, -0.02] },
+      { name: 'keypad', color: STEEL_LIGHT, size: [0.07, 0.01, 0.05], center: [0.025, 0.042, -0.01] },
+      { name: 'display', color: DISPLAY, size: [0.06, 0.008, 0.022], center: [-0.045, 0.042, -0.045] },
+      { name: 'wire', color: WIRE, size: [0.008, 0.008, 0.11], center: [-0.085, 0.035, -0.02] },
+      { name: 'hand-r', color: GLOVE, size: [0.07, 0.07, 0.09], center: [0.09, -0.04, 0.03] },
+      { name: 'sleeve-r', color: SLEEVE, size: [0.085, 0.085, 0.3], center: [0.11, -0.09, 0.2] },
+      { name: 'hand-l', color: GLOVE, size: [0.07, 0.07, 0.09], center: [-0.09, -0.04, 0.03] },
+      { name: 'sleeve-l', color: SLEEVE, size: [0.085, 0.085, 0.3], center: [-0.12, -0.09, 0.2] },
+    ],
+  },
 } as const satisfies Record<string, ViewmodelDefinition>;
 
 export type ViewmodelKind = keyof typeof VIEWMODELS;
@@ -124,6 +145,7 @@ export const VIEWMODEL_FOR_CATEGORY = {
   sniper: 'sniper',
   knife: 'knife',
   grenade: 'grenade',
+  bomb: 'bomb',
 } as const satisfies Record<string, ViewmodelKind>;
 
 /** Inputs of the weapon model animation (a subset of the runtime's `ViewmodelState`). */

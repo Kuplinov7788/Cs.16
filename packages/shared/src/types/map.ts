@@ -57,6 +57,18 @@ export interface TargetSpawn {
   readonly helmet?: boolean;
 }
 
+/**
+ * Where the attackers may plant the bomb (D-035): an axis-aligned box. A player is on the site when the feet point
+ * is inside it, so the box must reach a little below the floor.
+ */
+export interface Bombsite {
+  /** Shown to players ("A", "B"). */
+  readonly id: string;
+  readonly center: Vec3;
+  /** Full size, metres. */
+  readonly size: Vec3;
+}
+
 export interface MapDefinition {
   readonly id: string;
   readonly name: string;
@@ -67,4 +79,6 @@ export interface MapDefinition {
   readonly environment: MapEnvironment;
   /** Shooting targets for the training mode (optional). */
   readonly targets?: readonly TargetSpawn[];
+  /** Bomb sites (rounds with the bomb need at least one). */
+  readonly bombsites?: readonly Bombsite[];
 }
