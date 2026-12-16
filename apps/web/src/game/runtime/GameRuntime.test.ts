@@ -8,6 +8,7 @@ import {
   DEFAULT_RENDER_CONFIG,
   DEFAULT_USER_SETTINGS,
   EMPTY_MOVEMENT_INPUT,
+  ROUNDS_BOMB,
   TARGET_ROUNDS_RULES,
   EMPTY_WEAPON_INPUT,
   WEAPONS,
@@ -26,7 +27,7 @@ import {
   getMapDefinition,
 } from '@tactical/game-logic';
 import { GameRuntime, type GameRuntimeOptions } from './GameRuntime';
-import { createViewmodelState, type CameraPose, type HudSnapshot, type InputSource, type KillEvent, type TargetHitEvent } from './types';
+import { LOCAL_PLAYER_ID, createBombPose, createViewmodelState, type CameraPose, type HudSnapshot, type InputSource, type KillEvent, type TargetHitEvent } from './types';
 
 const TICK = 1 / DEFAULT_PHYSICS_CONFIG.tickRate;
 const R = DEFAULT_PHYSICS_CONFIG.character.radius;
@@ -899,3 +900,173 @@ describe('GameRuntime: rounds against the targets (TASK 010, D-034)', () => {
     expect(s.grenadesInFlight).toBe(0);
   });
 });
+
+describe('GameRuntime: the bomb (TASK 011, D-035)', () => {
+  const BOMB = WEAPONS[ROUNDS_BOMB];
+  const rules = (r: Partial<typeof TARGET_ROUNDS_RULES>) => ({ ...TARGET_ROUNDS_RULES, ...r });
+  /** Live round, the player on site A with the bomb drawn. */
+  const onSite = async (r: Partial<typeof TARGET_ROUNDS_RULES>, hud?: (h: HudSnapshot) => void, extra: Partial<GameRuntimeOptions> = {}) => {
+    const ctx = await setup(hud, { mode: 'rounds', rules: rules({ freezeSeconds: 0.2, ...r }), ...extra });
+    ctx.run(0.2);
+    ctx.rt.teleport(L.bombsiteA);
+    ctx.input.tap({ selectSlot: 5 });
+    ctx.run(BOMB.deploySeconds + 0.1);
+    return ctx;
+  };
+
+  it('in rounds the player carries the bomb in slot 5; free practice has none', async () => {
+    const { rt } = await setup(undefined, { mode: 'rounds' });
+    expect(rt.getDebugSnapshot().bomb).toMatchObject({ status: 'carried', holderId: LOCAL_PLAYER_ID, position: null, plantProgress: 0 });
+    expect(rt.getDebugConfig()).toMatchObject({ bombsites: [{ id: 'A' }], bomb: { id: ROUNDS_BOMB, slot: 5, plantSeconds: BOMB.plantSeconds, fuseSeconds: TARGET_ROUNDS_RULES.bombSeconds } });
+    rt.dispose();
+    const practice = await setup();
+    expect(practice.rt.getDebugSnapshot().bomb).toBeNull();
+    expect(practice.rt.getDebugConfig().bomb).toBeNull();
+    practice.input.tap({ selectSlot: 5 });
+    expect(practice.run(0.1).weapon?.slot).toBe(1); // slot 5 is empty
+  });
+
+  it('holding the button on the site plants it in plantSeconds, the player held still; then the fuse runs', async () => {
+    const huds: HudSnapshot[] = [];
+    const { rt, input, run } = await onSite({ bombSeconds: 30 }, (h) => huds.push(h));
+    expect(run(0).weapon?.id).toBe(ROUNDS_BOMB);
+    const start = rt.getDebugSnapshot().position;
+    input.hold = { forward: 1 };
+    input.weaponHold = { attack: true };
+    input.tap({ attackPressed: true });
+    let s = run(BOMB.plantSeconds - 0.1);
+    expect(s.bomb).toMatchObject({ status: 'carried' });
+    expect(s.bomb!.plantProgress).toBeGreaterThan(0.9);
+    expect(horizontalLength({ x: s.position.x - start.x, y: 0, z: s.position.z - start.z })).toBeLessThan(0.01); // held still
+    expect(huds.at(-1)?.round?.bomb).toMatchObject({ carried: true, onSite: 'A' });
+    expect(huds.at(-1)?.round?.bomb?.plantProgress).toBeGreaterThan(0); // pushed when planting started
+    s = run(0.1 + TICK);
+    expect(s.bomb).toMatchObject({ status: 'planted', holderId: null, siteId: 'A' });
+    expect(s.bomb!.position!.x).toBeCloseTo(start.x, 1);
+    expect(s.bomb!.position!.y).toBeLessThan(0.05); // on the ground
+    expect(s.match).toMatchObject({ phase: 'planted' });
+    expect(s.match!.secondsLeft).toBeGreaterThan(29.9);
+    expect(s.weapon?.id).toBe('lochin_ar7'); // the bomb left the hands: the previous weapon is drawn
+    expect(huds.at(-1)?.round).toMatchObject({ phase: 'planted', bomb: { status: 'planted', carried: false, siteId: 'A' } });
+    expect(rt.getBombPose(createBombPose())).toMatchObject({ visible: true, planted: true });
+    input.weaponHold = {};
+    s = run(0.5);
+    expect(s.position.z).toBeLessThan(start.z - 1); // free to move again
+  });
+
+  it('letting go starts over; off a site or in the freeze time the button does nothing and the player can walk', async () => {
+    const { rt, input, run } = await onSite({ freezeSeconds: 2 });
+    // Still in the freeze time (1.35 s of 2 s gone): nothing happens.
+    input.weaponHold = { attack: true };
+    let s = run(0.3);
+    expect(s.match?.phase).toBe('freeze');
+    expect(s.bomb!.plantProgress).toBe(0);
+    s = run(1);
+    expect(s.match?.phase).toBe('live');
+    expect(s.bomb!.plantProgress).toBeGreaterThan(0);
+    input.weaponHold = {};
+    expect(run(TICK).bomb!.plantProgress).toBe(0);
+    // Off the site: holding the button neither plants nor holds the player still.
+    rt.teleport(L.spawn);
+    run(0.2);
+    input.weaponHold = { attack: true };
+    input.hold = { forward: 1 };
+    s = run(BOMB.plantSeconds + 0.5);
+    expect(s.bomb).toMatchObject({ status: 'carried', plantProgress: 0 });
+    expect(s.position.z).toBeLessThan(L.spawn.z - 3);
+  });
+
+  it('the fuse running out wins the round with a blast that downs the targets; the next round brings the bomb back', async () => {
+    const kills: KillEvent[] = [];
+    const { rt, input, run } = await onSite({ bombSeconds: 1, roundEndSeconds: 1 }, undefined, { onKill: (k) => kills.push(k) });
+    input.weaponHold = { attack: true };
+    run(BOMB.plantSeconds + 0.1);
+    input.weaponHold = {};
+    const detonationsBefore = rt.getDetonations().version;
+    let s = run(1);
+    expect(s.match).toMatchObject({ phase: 'roundEnd', score: [1, 0], lastResult: { winner: 'attack', reason: 'detonation' } });
+    expect(s.bomb?.status).toBe('exploded');
+    const { version, events } = rt.getDetonations();
+    expect(version).toBe(detonationsBefore + 1);
+    expect(events.at(-1)).toMatchObject({ effect: 'explosive', bomb: true });
+    expect(s.detonations.explosive).toBe(0); // grenade statistics stay apart
+    // Every target is within the blast radius of site A (walls do not stop it).
+    const site = rt.getDebugConfig().bombsites[0]!;
+    for (const t of getMapDefinition('training').targets!) {
+      expect(Math.hypot(t.position.x - site.center.x, t.position.z - site.center.z)).toBeLessThan(BOMB.explosion.radius * 0.7);
+    }
+    expect(Object.values(s.targets).every((t) => !t.alive)).toBe(true);
+    expect(kills.map((k) => k.weaponId)).toEqual([ROUNDS_BOMB, ROUNDS_BOMB, ROUNDS_BOMB]);
+    expect(rt.getBombPose(createBombPose()).visible).toBe(false);
+    s = run(1 + TICK);
+    expect(s.match).toMatchObject({ phase: 'freeze', round: 2 });
+    expect(s.bomb).toMatchObject({ status: 'carried', holderId: LOCAL_PLAYER_ID });
+    input.tap({ selectSlot: 5 });
+    expect(run(0.1).weapon?.id).toBe(ROUNDS_BOMB);
+  });
+
+  it('downing the targets after the plant wins at once, before the fuse', async () => {
+    const { rt, input, run } = await onSite({ bombSeconds: 30 });
+    input.weaponHold = { attack: true };
+    run(BOMB.plantSeconds + 0.1);
+    input.weaponHold = {};
+    rt.teleport({ x: 0, y: 0, z: -8 });
+    run(0.3);
+    for (const [id, head] of Object.entries(rt.getDebugConfig().targetHeads)) {
+      for (let i = 0; i < 4 && rt.getDebugSnapshot().targets[id]?.alive; i++) {
+        aimAt(rt, input, head);
+        input.tap({ attackPressed: true });
+        run(0.6);
+      }
+    }
+    const s = rt.getDebugSnapshot();
+    expect(s.match).toMatchObject({ phase: 'roundEnd', lastResult: { winner: 'attack', reason: 'elimination' } });
+    expect(s.bomb?.status).toBe('planted'); // it never went off
+  });
+
+  it('G drops it along the view; the dropper picks it up by walking over it once pickupDelaySeconds have passed', async () => {
+    const huds: HudSnapshot[] = [];
+    const { rt, input, run } = await onSite({}, (h) => huds.push(h));
+    aimAt(rt, input, { x: L.bombsiteA.x, y: 0, z: L.bombsiteA.z - 3 }); // look down and ahead
+    input.tap({ dropPressed: true });
+    let s = run(TICK);
+    expect(s.bomb).toMatchObject({ status: 'dropped', holderId: LOCAL_PLAYER_ID });
+    expect(s.weapon?.id).toBe('lochin_ar7');
+    expect(huds.at(-1)?.round?.bomb).toMatchObject({ status: 'dropped', carried: false });
+    s = run(1.5); // it lands and comes to rest in front of the player
+    const lying = s.bomb!.position!;
+    expect(lying.y).toBeLessThan(0.3);
+    expect(lying.z).toBeLessThan(s.position.z - 0.3);
+    expect(rt.getBombPose(createBombPose())).toMatchObject({ visible: true, planted: false });
+    // Walk onto it.
+    rt.teleport({ x: lying.x, y: 0, z: lying.z + 0.3 });
+    s = run(TICK * 2);
+    expect(s.bomb).toMatchObject({ status: 'carried', holderId: LOCAL_PLAYER_ID, position: null });
+    expect(s.weapon?.id).toBe('lochin_ar7'); // picked up into slot 5, not drawn
+    input.tap({ selectSlot: 5 });
+    expect(run(0.1).weapon?.id).toBe(ROUNDS_BOMB);
+  });
+
+  it('the dropper standing on it cannot pick it up before pickupDelaySeconds', async () => {
+    const { rt, input, run } = await onSite({});
+    aimAt(rt, input, { x: L.bombsiteA.x, y: -5, z: L.bombsiteA.z }); // straight down: it lands at the feet
+    input.tap({ dropPressed: true });
+    let s = run(BOMB.pickupDelaySeconds - 0.1);
+    expect(s.bomb?.status).toBe('dropped');
+    expect(distanceTo(s.bomb!.position!, s.position)).toBeLessThan(BOMB.pickupRadius);
+    s = run(0.2);
+    expect(s.bomb?.status).toBe('carried');
+  });
+
+  it('a respawn or a new primary keeps the bomb in slot 5', async () => {
+    const { rt, input, run } = await setup(undefined, { mode: 'rounds', rules: rules({ freezeSeconds: 0.2 }) });
+    rt.respawn();
+    input.tap({ selectSlot: 5 });
+    expect(run(0.1).weapon?.id).toBe(ROUNDS_BOMB);
+    rt.setSettings({ ...DEFAULT_USER_SETTINGS, trainingPrimary: 'burgut_sr1' });
+    input.tap({ selectSlot: 5 });
+    expect(run(0.1).weapon?.id).toBe(ROUNDS_BOMB);
+  });
+});
+
+const distanceTo = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);

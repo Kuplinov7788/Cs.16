@@ -8,6 +8,7 @@ import {
   GRENADE_OCCLUSION_LIFT_METERS,
   TARGET_ROUNDS_RULES,
   GRENADE_RELEASE_AHEAD_METERS,
+  ROUNDS_BOMB,
   WEAPONS,
   cloneVec3,
   degToRad,
@@ -17,9 +18,12 @@ import {
   isGrenade,
   lerp,
   parseUserSettings,
+  distanceVec3,
   quatFromEulerXYZ,
   rotateVec3ByQuat,
   trainingLoadout,
+  type BombDefinition,
+  type Bombsite,
   type BulletHit,
   type CombatConfig,
   type GrenadeDefinition,
@@ -45,6 +49,18 @@ import {
 import {
   activeWeaponId,
   applyDamage,
+  bombMatchInput,
+  bombsiteAt,
+  canPickUpBomb,
+  createBombState,
+  dropBomb,
+  explodeBomb,
+  giveWeapon,
+  moveDroppedBomb,
+  pickUpBomb,
+  plantTicksFor,
+  removeWeapon,
+  stepPlant,
   applyLookDelta,
   createHealthState,
   createMatchState,
@@ -67,6 +83,7 @@ import {
   teamOfSquad,
   viewDirection,
   weaponSpeedScale,
+  type BombState,
   type HealthState,
   type LookAngles,
   type MapId,
@@ -86,6 +103,8 @@ import {
 } from '@tactical/game-physics';
 import {
   LOCAL_PLAYER_ID,
+  type BombHud,
+  type BombPose,
   type CameraPose,
   type DebugConfig,
   type DebugSnapshot,
@@ -171,6 +190,13 @@ interface ThrownGrenade {
   cur: Vec3;
 }
 
+/** A dropped bomb: physics projectile plus the last two tick positions (interpolation). */
+interface DroppedBomb {
+  readonly handle: ProjectileHandle;
+  prev: Vec3;
+  cur: Vec3;
+}
+
 interface SmokeCloud {
   readonly seq: number;
   readonly config: GrenadeSmokeConfig;
@@ -229,6 +255,11 @@ export class GameRuntime {
   private readonly rules: MatchRulesConfig;
   /** Rounds mode only (null in free practice). */
   private match: MatchState | null = null;
+  /** Rounds on a map with bombsites: the bomb item; null otherwise (D-035). */
+  private readonly bombDef: BombDefinition | null;
+  /** This round's bomb (null without one, or while the player defends). */
+  private bomb: BombState | null = null;
+  private droppedBomb: DroppedBomb | null = null;
   private readonly impactMarks: ImpactMark[] = [];
   private impactCount = 0;
   private shotsFired = 0;
@@ -280,12 +311,19 @@ export class GameRuntime {
       movement: this.ctx.movement,
       seed: options.seed ?? DEFAULT_SPREAD_SEED,
     };
-    this.weapons = createWeaponsState(this.loadout, this.weaponCtx.weapons);
     this.rules = options.rules ?? TARGET_ROUNDS_RULES;
+    const bombDef = this.weaponCtx.weapons[ROUNDS_BOMB] as WeaponDefinition | undefined;
+    this.bombDef = this.mode === 'rounds' && this.bombsites.length > 0 && bombDef && isBomb(bombDef) ? bombDef : null;
     if (this.mode === 'rounds') {
       if (this.targets.size === 0) throw new Error(`Map "${this.map.id}" has no targets to play rounds against`);
       this.match = createMatchState(this.rules, physics.fixedDelta);
+      this.armBomb();
     }
+    this.weapons = this.freshWeapons();
+  }
+
+  private get bombsites(): readonly Bombsite[] {
+    return this.map.bombsites ?? [];
   }
 
   get mode(): GameMode {
@@ -323,8 +361,9 @@ export class GameRuntime {
     const frozen = this.match?.phase === 'freeze';
     const sampledMove = this.options.input.sampleMovement(this.look.yaw);
     const sampledWeapon = this.options.input.sampleWeapon();
-    const input = frozen ? holdStill(sampledMove) : sampledMove;
     const weaponInput = frozen ? holdFire(sampledWeapon) : sampledWeapon;
+    // Planting holds the player still, like the freeze time (D-035).
+    const input = frozen || this.wantsToPlant(weaponInput) ? holdStill(sampledMove) : sampledMove;
     this.previousPosition = this.state.position;
     this.previousCrouch = this.state.crouchAmount;
     const speedScale = weaponSpeedScale(this.weapons, this.weaponCtx.weapons);
@@ -369,9 +408,10 @@ export class GameRuntime {
       const { hit, damage } = resolveStrike(strike, this.physics, query); // a knife leaves no bullet hole
       if (hit) this.damageTarget(hit, damage, strike.armorPenetration, strike.weaponId);
     }
+    const bombChanged = this.stepBomb(weaponInput, dt);
     const roundChanged = this.stepRound(dt);
-    // Scope overlay and round banners without the 10 Hz delay.
-    if (zoomChanged || roundChanged) this.options.onHudUpdate?.(this.getHudSnapshot());
+    // Scope overlay, round banners and the bomb without the 10 Hz delay.
+    if (zoomChanged || roundChanged || bombChanged) this.options.onHudUpdate?.(this.getHudSnapshot());
 
     this.tickCount++;
     if (this.state.position.y < this.map.killY) this.respawn();
@@ -391,10 +431,118 @@ export class GameRuntime {
     this.previousPosition = cloneVec3(this.spawn.position);
     this.previousCrouch = 0;
     this.look = { yaw: this.spawn.yaw, pitch: 0 };
-    this.weapons = createWeaponsState(this.loadout, this.weaponCtx.weapons);
+    this.weapons = this.freshWeapons();
     this.lastAttackTick = null;
     this.blindStartTick = null;
     this.stepper.reset();
+  }
+
+  /** The loadout at a (re)spawn, plus the bomb while the player carries it. */
+  private freshWeapons(): WeaponsState {
+    const weapons = createWeaponsState(this.loadout, this.weaponCtx.weapons);
+    return this.carriesBomb() ? giveWeapon(weapons, ROUNDS_BOMB, this.weaponCtx.weapons) : weapons;
+  }
+
+  private carriesBomb(): boolean {
+    return this.bomb?.status === 'carried' && this.bomb.holderId === LOCAL_PLAYER_ID;
+  }
+
+  /** Start of a round: the player gets the bomb while attacking (single player: the only attacker). */
+  private armBomb(): void {
+    this.disposeDroppedBomb();
+    const attacking = this.match !== null && teamOfSquad(PLAYER_SQUAD, this.match) === 'attack';
+    this.bomb = this.bombDef && attacking ? createBombState(LOCAL_PLAYER_ID) : null;
+  }
+
+  private disposeDroppedBomb(): void {
+    this.droppedBomb?.handle.dispose();
+    this.droppedBomb = null;
+  }
+
+  /** The player holds the drawn bomb and the button, on the ground on a site, in a live round. */
+  private wantsToPlant(weaponInput: WeaponInput): boolean {
+    return (
+      this.carriesBomb() &&
+      this.match?.phase === 'live' &&
+      weaponInput.attack &&
+      activeWeaponId(this.weapons) === ROUNDS_BOMB &&
+      this.weapons.deployRemaining === 0 &&
+      this.state.grounded &&
+      bombsiteAt(this.bombsites, this.state.position) !== null
+    );
+  }
+
+  /**
+   * Rounds with the bomb: drop it (G), plant it, a dropped one rolling and being picked up by walking over it.
+   * Returns true when the HUD should know at once (planting starts or stops, planted, dropped, picked up).
+   */
+  private stepBomb(weaponInput: WeaponInput, dt: number): boolean {
+    const def = this.bombDef;
+    const bomb = this.bomb;
+    if (!def || !bomb) return false;
+    if (this.carriesBomb()) {
+      const holding = activeWeaponId(this.weapons) === ROUNDS_BOMB;
+      if (weaponInput.dropPressed && holding) {
+        this.dropCarriedBomb(def);
+        return true;
+      }
+      const plant = { holding: holding && this.weapons.deployRemaining === 0 && weaponInput.attack, grounded: this.state.grounded, feet: this.state.position, allowed: this.match?.phase === 'live' };
+      const { state, done } = stepPlant(bomb, plant, this.bombsites, def, dt);
+      this.bomb = state;
+      if (done) this.weapons = removeWeapon(this.weapons, def.slot, this.weaponCtx.weapons);
+      return done || bomb.plantTicks > 0 !== state.plantTicks > 0;
+    }
+    const dropped = this.droppedBomb;
+    if (bomb.status !== 'dropped' || !dropped) return false;
+    dropped.prev = dropped.cur;
+    dropped.cur = dropped.handle.position();
+    // Out of the world (should not happen on a closed map): back to whoever dropped it.
+    const lost = dropped.cur.y < this.map.killY;
+    this.bomb = moveDroppedBomb(bomb, dropped.cur);
+    if (!lost && !canPickUpBomb(this.bomb, LOCAL_PLAYER_ID, this.state.position, this.tickCount, def, dt)) return false;
+    this.disposeDroppedBomb();
+    this.bomb = pickUpBomb(this.bomb, LOCAL_PLAYER_ID);
+    this.weapons = giveWeapon(this.weapons, ROUNDS_BOMB, this.weaponCtx.weapons);
+    return true;
+  }
+
+  /** Tosses the bomb along the view (like a grenade, slower), with the player's velocity. */
+  private dropCarriedBomb(def: BombDefinition): void {
+    const feet = this.state.position;
+    const eye = { x: feet.x, y: feet.y + eyeHeightFor(this.state.crouchAmount, this.physics.config), z: feet.z };
+    const d = viewDirection(this.look.yaw, this.look.pitch);
+    const position = this.releasePoint(eye, d, def.projectileRadius);
+    const v = this.state.velocity;
+    const velocity = { x: d.x * def.dropSpeed + v.x, y: d.y * def.dropSpeed + v.y, z: d.z * def.dropSpeed + v.z };
+    const handle = this.physics.createProjectile({ position, velocity, radius: def.projectileRadius });
+    this.droppedBomb = { handle, prev: position, cur: position };
+    this.bomb = dropBomb(this.bomb!, position, this.tickCount);
+    this.weapons = removeWeapon(this.weapons, def.slot, this.weaponCtx.weapons);
+  }
+
+  /** A point a little in front of the eye along `d`, never inside a wall (thrown grenades, the dropped bomb). */
+  private releasePoint(eye: Vec3, d: Vec3, radius: number): Vec3 {
+    const wall = this.physics.raycast(eye, d, GRENADE_RELEASE_AHEAD_METERS, { groups: CollisionGroups.worldQuery });
+    const ahead = wall ? Math.max(0, wall.distance - radius - 0.02) : GRENADE_RELEASE_AHEAD_METERS;
+    return { x: eye.x + d.x * ahead, y: eye.y + d.y * ahead, z: eye.z + d.z * ahead };
+  }
+
+  /** The fuse ran out: a big blast at the bomb that walls do not stop (D-035); the round is already decided. */
+  private detonateBomb(): void {
+    const def = this.bombDef;
+    const bomb = this.bomb;
+    if (!def || bomb?.status !== 'planted' || !bomb.position) return;
+    this.bomb = explodeBomb(bomb);
+    const point = bomb.position;
+    this.pushDetonation('explosive', point, true);
+    for (const target of this.targets.values()) {
+      if (!isAlive(target.health)) continue;
+      const distance = distanceVec3(target.chest, point);
+      const damage = explosionDamageAt(def.explosion, distance);
+      if (damage <= 0) continue;
+      const hit: BulletHit = { point: target.chest, normal: { x: 0, y: 1, z: 0 }, distance, surface: null, targetId: target.spawn.id, zone: 'chest' };
+      this.damageTarget(hit, damage, def.armorPenetration, ROUNDS_BOMB);
+    }
   }
 
   /**
@@ -408,14 +556,21 @@ export class GameRuntime {
     for (const t of this.targets.values()) if (isAlive(t.health)) targetsAlive++;
     const playerTeam = teamOfSquad(PLAYER_SQUAD, match);
     const alive = playerTeam === 'attack' ? { attack: 1, defense: targetsAlive } : { attack: targetsAlive, defense: 1 };
-    const { state, events } = stepMatch(match, { alive }, this.rules, dt);
+    const { state, events } = stepMatch(match, { alive, bomb: bombMatchInput(this.bomb) }, this.rules, dt);
     this.match = state;
-    if (events.some((e) => e.type === 'roundStart')) this.resetRound();
+    for (const event of events) {
+      if (event.type === 'roundEnd' && event.result.reason === 'detonation') this.detonateBomb();
+      if (event.type === 'roundStart') this.resetRound();
+    }
     return state.phase !== match.phase || state.round !== match.round;
   }
 
-  /** A new round: the player back on the spawn with fresh weapons, every target up, no grenades or smoke left. */
+  /**
+   * A new round: the bomb back to the attacker, the player on the spawn with fresh weapons, every target up, no
+   * grenades or smoke left.
+   */
   private resetRound(): void {
+    this.armBomb();
     this.placeAtSpawn();
     for (const target of this.targets.values()) {
       target.health = createHealthState(this.combat, target.spawn.armor ?? 0, target.spawn.helmet ?? false);
@@ -471,6 +626,7 @@ export class GameRuntime {
     out.heavyAttack = this.lastAttackHeavy;
     out.recoilPitch = w.recoil.pitch;
     out.scoped = w.zoomLevel > 0;
+    out.plant = this.bomb && this.bombDef && this.bomb.plantTicks > 0 ? this.bomb.plantTicks / plantTicksFor(this.bombDef, this.physics.fixedDelta) : null;
     const speed = horizontalLength(this.state.velocity);
     out.walkDistance = this.walkDistance + (this.state.grounded ? speed * this.alpha * this.physics.fixedDelta : 0);
     out.speedRatio = Math.min(1, speed / this.ctx.movement.runSpeed);
@@ -484,6 +640,33 @@ export class GameRuntime {
     for (const g of this.thrown) {
       visit(g.seq, g.def.effect, lerp(g.prev.x, g.cur.x, a), lerp(g.prev.y, g.cur.y, a), lerp(g.prev.z, g.cur.z, a));
     }
+  }
+
+  /** Where the bomb lies (interpolated while it rolls) and its fuse, for the world model. */
+  getBombPose(out: BombPose): BombPose {
+    const bomb = this.bomb;
+    out.visible = false;
+    out.planted = false;
+    out.fuseLeft = null;
+    out.fuseSeconds = this.rules.bombSeconds;
+    if (!bomb) return out;
+    if (bomb.status === 'dropped' && this.droppedBomb) {
+      const { prev, cur } = this.droppedBomb;
+      out.x = lerp(prev.x, cur.x, this.alpha);
+      out.y = lerp(prev.y, cur.y, this.alpha);
+      out.z = lerp(prev.z, cur.z, this.alpha);
+      out.visible = true;
+    } else if ((bomb.status === 'planted' || bomb.status === 'defused') && bomb.position) {
+      out.x = bomb.position.x;
+      out.y = bomb.position.y;
+      out.z = bomb.position.z;
+      out.visible = true;
+      out.planted = true;
+      if (bomb.status === 'planted' && this.match?.phase === 'planted') {
+        out.fuseLeft = Math.max(0, this.match.ticksLeft - this.alpha) * this.physics.fixedDelta;
+      }
+    }
+    return out;
   }
 
   /** Recent grenade detonations (ring buffer) and a counter that changes whenever one is added. */
@@ -570,6 +753,21 @@ export class GameRuntime {
       lastReason: last?.reason ?? null,
       lastRoundWon: last ? last.winnerSquad === PLAYER_SQUAD : null,
       matchResult: m.phase !== 'matchEnd' ? null : m.winner === null ? 'draw' : m.winner === PLAYER_SQUAD ? 'win' : 'loss',
+      bomb: this.bombHud(),
+    };
+  }
+
+  private bombHud(): BombHud | null {
+    const bomb = this.bomb;
+    const def = this.bombDef;
+    if (!bomb || !def) return null;
+    const carried = this.carriesBomb();
+    return {
+      status: bomb.status,
+      carried,
+      siteId: bomb.siteId,
+      onSite: carried ? (bombsiteAt(this.bombsites, this.state.position)?.id ?? null) : null,
+      plantProgress: bomb.plantTicks > 0 ? bomb.plantTicks / plantTicksFor(def, this.physics.fixedDelta) : null,
     };
   }
 
@@ -629,6 +827,18 @@ export class GameRuntime {
       mode: this.mode,
       rules: this.match ? this.rules : null,
       targetHeads: Object.fromEntries([...this.targets].map(([id, t]) => [id, cloneVec3(t.head)])),
+      bombsites: this.bombsites,
+      bomb: this.bombDef
+        ? {
+            id: this.bombDef.id as WeaponId,
+            slot: this.bombDef.slot,
+            plantSeconds: this.bombDef.plantSeconds,
+            fuseSeconds: this.rules.bombSeconds,
+            explosionRadius: this.bombDef.explosion.radius,
+            pickupRadius: this.bombDef.pickupRadius,
+            pickupDelaySeconds: this.bombDef.pickupDelaySeconds,
+          }
+        : null,
     };
   }
 
@@ -679,6 +889,16 @@ export class GameRuntime {
             winner: this.match.winner,
           }
         : null,
+      bomb:
+        this.bomb && this.bombDef
+          ? {
+              status: this.bomb.status,
+              holderId: this.bomb.holderId,
+              position: this.bomb.position ? cloneVec3(this.bomb.position) : null,
+              siteId: this.bomb.siteId,
+              plantProgress: this.bomb.plantTicks / plantTicksFor(this.bombDef, this.physics.fixedDelta),
+            }
+          : null,
     };
   }
 
@@ -688,7 +908,7 @@ export class GameRuntime {
     // The training primary takes effect at once (fresh weapons, as at a respawn) unless a fixed loadout was given.
     if (!this.options.loadout && this.settings.trainingPrimary !== previous) {
       this.loadout = trainingLoadout(this.settings.trainingPrimary);
-      this.weapons = createWeaponsState(this.loadout, this.weaponCtx.weapons);
+      this.weapons = this.freshWeapons();
       this.lastAttackTick = null;
     }
   }
@@ -701,6 +921,7 @@ export class GameRuntime {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.disposeDroppedBomb();
     this.character.dispose();
     this.physics.dispose();
   }
@@ -769,9 +990,7 @@ export class GameRuntime {
     const def = this.weaponCtx.weapons[t.weaponId];
     if (!isGrenade(def)) return;
     const d = t.direction;
-    const wall = this.physics.raycast(t.origin, d, GRENADE_RELEASE_AHEAD_METERS, { groups: CollisionGroups.worldQuery });
-    const ahead = wall ? Math.max(0, wall.distance - def.projectileRadius - 0.02) : GRENADE_RELEASE_AHEAD_METERS;
-    const position = { x: t.origin.x + d.x * ahead, y: t.origin.y + d.y * ahead, z: t.origin.z + d.z * ahead };
+    const position = this.releasePoint(t.origin, d, def.projectileRadius);
     const v = this.state.velocity;
     const k = def.inheritVelocity;
     const velocity = { x: d.x * t.speed + v.x * k, y: d.y * t.speed + v.y * k, z: d.z * t.speed + v.z * k };
@@ -807,11 +1026,7 @@ export class GameRuntime {
   private detonate(g: ThrownGrenade): void {
     const { def } = g;
     const point = g.cur;
-    const event: DetonationEvent = { seq: this.detonationCount + 1, effect: def.effect, point, tick: this.tickCount };
-    const capacity = DEFAULT_RENDER_CONFIG.maxExplosionEffects;
-    if (this.detonationEvents.length < capacity) this.detonationEvents.push(event);
-    else this.detonationEvents[this.detonationCount % capacity] = event;
-    this.detonationCount++;
+    const event = this.pushDetonation(def.effect, point, false);
     this.detonationsByEffect[def.effect]++;
     const source = { x: point.x, y: point.y + GRENADE_OCCLUSION_LIFT_METERS, z: point.z };
     if (def.explosion) {
@@ -838,6 +1053,16 @@ export class GameRuntime {
       }
     }
     if (def.smoke) this.smokes.push({ seq: event.seq, config: def.smoke, point, tick: this.tickCount });
+  }
+
+  /** Keeps a detonation for the explosion effect (ring buffer). */
+  private pushDetonation(effect: GrenadeEffect, point: Vec3, bomb: boolean): DetonationEvent {
+    const event: DetonationEvent = { seq: this.detonationCount + 1, effect, point, tick: this.tickCount, bomb };
+    const capacity = DEFAULT_RENDER_CONFIG.maxExplosionEffects;
+    if (this.detonationEvents.length < capacity) this.detonationEvents.push(event);
+    else this.detonationEvents[this.detonationCount % capacity] = event;
+    this.detonationCount++;
+    return event;
   }
 
   private recordImpact(hit: BulletHit): void {

@@ -1,5 +1,6 @@
-import type { MatchPhase, RoundEndReason, RoundResult } from '@tactical/game-logic';
+import type { BombStatus, MatchPhase, RoundEndReason, RoundResult } from '@tactical/game-logic';
 import type {
+  Bombsite,
   HitZone,
   MatchRulesConfig,
   MovementInput,
@@ -21,6 +22,19 @@ export type GameMode = 'training' | 'rounds';
 export const GAME_MODES: readonly GameMode[] = ['training', 'rounds'];
 
 /** Round panel of the HUD, from the player's point of view (rounds mode only). */
+/** The bomb as the HUD shows it (rounds on a map with bombsites, D-035). */
+export interface BombHud {
+  readonly status: BombStatus;
+  /** The player carries it. */
+  readonly carried: boolean;
+  /** Site it was planted on. */
+  readonly siteId: string | null;
+  /** Site the player stands on while carrying it (the plant hint). */
+  readonly onSite: string | null;
+  /** Plant progress 0 … 1 while the button is held on a site, otherwise null. */
+  readonly plantProgress: number | null;
+}
+
 export interface RoundHud {
   readonly phase: MatchPhase;
   readonly round: number;
@@ -36,6 +50,8 @@ export interface RoundHud {
   readonly lastRoundWon: boolean | null;
   /** Once the match is over. */
   readonly matchResult: 'win' | 'loss' | 'draw' | null;
+  /** Null without a bomb this round (no bombsites, or the player defends). */
+  readonly bomb: BombHud | null;
 }
 
 /** A grenade going off, kept for the explosion effect (ring buffer, see `GameRuntime.getDetonations`). */
@@ -44,7 +60,25 @@ export interface DetonationEvent {
   readonly effect: GrenadeEffect;
   readonly point: Vec3;
   readonly tick: number;
+  /** The bomb going off (a much bigger fireball, D-035). */
+  readonly bomb: boolean;
 }
+
+/** Where the bomb lies in the world, for its model (written into a reused object, no allocation). */
+export interface BombPose {
+  /** On the ground (dropped or planted); false while carried or after it went off. */
+  visible: boolean;
+  x: number;
+  y: number;
+  z: number;
+  /** Planted (the light blinks) or defused. */
+  planted: boolean;
+  /** Fuse left and its full length, s, while it ticks; null otherwise. */
+  fuseLeft: number | null;
+  fuseSeconds: number;
+}
+
+export const createBombPose = (): BombPose => ({ visible: false, x: 0, y: 0, z: 0, planted: false, fuseLeft: null, fuseSeconds: 1 });
 
 /** Anything that can feed player input into the runtime (keyboard/mouse, scripted tests, network replay). */
 export interface InputSource {
@@ -123,6 +157,8 @@ export interface ViewmodelState {
   recoilPitch: number;
   /** Looking through the scope: the model is hidden. */
   scoped: boolean;
+  /** Bomb plant progress 0 → 1 while planting, otherwise null. */
+  plant: number | null;
   /** Metres walked on the ground (interpolated): phase of the walking bob. */
   walkDistance: number;
   /** Horizontal speed / run speed, 0 … 1. */
@@ -139,6 +175,7 @@ export const createViewmodelState = (): ViewmodelState => ({
   heavyAttack: false,
   recoilPitch: 0,
   scoped: false,
+  plant: null,
   walkDistance: 0,
   speedRatio: 0,
   grounded: true,
@@ -215,6 +252,18 @@ export interface DebugConfig {
   readonly rules: MatchRulesConfig | null;
   /** World centre of each target's head hitbox (e2e aims at it). */
   readonly targetHeads: Readonly<Record<string, Vec3>>;
+  /** Bomb sites of the map (D-035). */
+  readonly bombsites: readonly Bombsite[];
+  /** The round's bomb, when rounds are played with one. */
+  readonly bomb: {
+    readonly id: WeaponId;
+    readonly slot: WeaponSlot;
+    readonly plantSeconds: number;
+    readonly fuseSeconds: number;
+    readonly explosionRadius: number;
+    readonly pickupRadius: number;
+    readonly pickupDelaySeconds: number;
+  } | null;
 }
 
 /** Read-only state exposed to the `?debug=1` hook and e2e tests. */
@@ -264,6 +313,14 @@ export interface DebugSnapshot {
     readonly playerTeam: Team;
     readonly lastResult: RoundResult | null;
     readonly winner: 0 | 1 | null;
+  } | null;
+  /** The round's bomb (D-035); null without one. */
+  readonly bomb: {
+    readonly status: BombStatus;
+    readonly holderId: string | null;
+    readonly position: Vec3 | null;
+    readonly siteId: string | null;
+    readonly plantProgress: number;
   } | null;
   readonly recoilPitch: number;
   readonly shotsFired: number;
