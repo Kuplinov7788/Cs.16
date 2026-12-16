@@ -1,5 +1,5 @@
 import { DEFAULT_COMBAT_CONFIG, type BulletHit, type CombatConfig, type HitscanWorld } from '@tactical/shared';
-import type { ShotRequest } from './stepWeapons.ts';
+import type { MeleeStrike, ShotRequest } from './stepWeapons.ts';
 
 export interface ShotResult {
   readonly shot: ShotRequest;
@@ -29,4 +29,17 @@ export const resolveShot = (shot: ShotRequest, world: HitscanWorld, options: Res
   const combat = options.combat ?? DEFAULT_COMBAT_CONFIG;
   const multiplier = hit.zone ? combat.zoneMultipliers[hit.zone] : 1;
   return { shot, hit, damage: damageAtDistance(shot.damage, shot.falloffPer10m, hit.distance) * multiplier };
+};
+
+export interface StrikeResult {
+  readonly strike: MeleeStrike;
+  readonly hit: BulletHit | null;
+  /** The strike's fixed damage if it hit a body (no falloff, no hit-zone multiplier: D-030), else 0. */
+  readonly damage: number;
+}
+
+/** Traces one melee strike: a short ray from the eye; armor still applies by the zone that was hit. */
+export const resolveStrike = (strike: MeleeStrike, world: HitscanWorld, options: ResolveShotOptions = {}): StrikeResult => {
+  const hit = world.castBullet(strike.origin, strike.direction, strike.rangeMeters, options.ignoreTargetId);
+  return { strike, hit, damage: hit?.targetId ? strike.damage : 0 };
 };

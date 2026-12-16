@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { DEFAULT_MOUSE_CONFIG } from './mouse.ts';
+import { TRAINING_PRIMARIES } from './weapons.ts';
 
 /** User-adjustable settings. Persisted on the client, so every value is validated (D-013). */
 export const userSettingsSchema = z.object({
@@ -9,6 +10,8 @@ export const userSettingsSchema = z.object({
     .min(DEFAULT_MOUSE_CONFIG.minSensitivity)
     .max(DEFAULT_MOUSE_CONFIG.maxSensitivity),
   invertY: z.boolean(),
+  /** Primary weapon in the training mode (TASK 008). */
+  trainingPrimary: z.enum(TRAINING_PRIMARIES),
 });
 
 export type UserSettings = z.infer<typeof userSettingsSchema>;
@@ -16,6 +19,7 @@ export type UserSettings = z.infer<typeof userSettingsSchema>;
 export const DEFAULT_USER_SETTINGS: UserSettings = Object.freeze({
   mouseSensitivity: DEFAULT_MOUSE_CONFIG.defaultSensitivity,
   invertY: false,
+  trainingPrimary: 'lochin_ar7',
 });
 
 /**
@@ -31,5 +35,7 @@ export const parseUserSettings = (raw: unknown): UserSettings => {
   if (sensitivity.success) result.mouseSensitivity = sensitivity.data;
   const invertY = shape.invertY.safeParse(record['invertY']);
   if (invertY.success) result.invertY = invertY.data;
+  const primary = shape.trainingPrimary.safeParse(record['trainingPrimary']);
+  if (primary.success) result.trainingPrimary = primary.data;
   return result;
 };

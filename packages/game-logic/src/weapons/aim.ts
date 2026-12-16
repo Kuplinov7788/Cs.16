@@ -1,4 +1,4 @@
-import { clamp, degToRad, type MovementConfig, type Vec3, type WeaponDefinition } from '@tactical/shared';
+import { clamp, degToRad, type FirearmDefinition, type MovementConfig, type Vec3 } from '@tactical/shared';
 
 /** Where and how the shooter is aiming during this tick. */
 export interface AimState {
@@ -34,11 +34,15 @@ export const deviatedDirection = (yaw: number, pitch: number, right: number, up:
   return { x: d.x / len, y: d.y / len, z: d.z / len };
 };
 
-/** Radius of the inaccuracy cone, radians: base + movement + air, scaled while crouched. */
-export const inaccuracyFor = (weapon: WeaponDefinition, aim: AimState, movement: MovementConfig): number => {
+/**
+ * Radius of the inaccuracy cone, radians: base + movement + air (+ the unscoped penalty of a scoped weapon
+ * fired without its scope), scaled while crouched.
+ */
+export const inaccuracyFor = (weapon: FirearmDefinition, aim: AimState, movement: MovementConfig, scoped = false): number => {
   const { spread } = weapon;
   const moving = clamp(aim.horizontalSpeed / movement.runSpeed, 0, 1);
   let deg = spread.baseDeg + spread.movingDeg * moving + (aim.grounded ? 0 : spread.airDeg);
+  if (weapon.scope && !scoped) deg += weapon.scope.unscopedSpreadDeg;
   if (aim.crouched) deg *= spread.crouchMultiplier;
   return degToRad(deg);
 };

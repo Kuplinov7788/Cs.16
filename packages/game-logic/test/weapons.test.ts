@@ -19,10 +19,13 @@ import {
   damageAtDistance,
   inaccuracyFor,
   resolveShot,
+  resolveStrike,
+  scopeFovDeg,
   stepWeapons,
   viewDirection,
   weaponSpeedScale,
   type AimState,
+  type MeleeStrike,
   type ShotRequest,
   type WeaponsState,
 } from '../src/index.ts';
@@ -209,7 +212,7 @@ describe('stepWeapons — switching', () => {
 
   it('selecting an empty slot or the active one changes nothing', () => {
     const s = fresh();
-    for (const slot of [1, 3, 5] as const) {
+    for (const slot of [1, 4, 5] as const) {
       const r = stepWeapons(s, input({ selectSlot: slot }), aim, ctx, DT).state;
       expect(r.active).toBe(1);
       expect(r.deployRemaining).toBe(0);
@@ -279,5 +282,149 @@ describe('resolveShot', () => {
   it('shots carry the weapon armor penetration', () => {
     const { shots } = stepWeapons(fresh(), input({ attackPressed: true }), aim, ctx, DT);
     expect(shots[0]?.armorPenetration).toBe(RIFLE.armorPenetration);
+  });
+});
+
+const SNIPER = WEAPONS.burgut_sr1;
+const KNIFE = WEAPONS.tig_knife;
+const sniperState = (): WeaponsState => createWeaponsState(['burgut_sr1', 'qalqon_p9', 'tig_knife'], WEAPONS);
+const step = (s: WeaponsState, i: WeaponInput = input(), a: AimState = aim) => stepWeapons(s, i, a, ctx, DT);
+
+describe('scope (TASK 008, D-030)', () => {
+  it('the secondary button cycles unscoped → 40° → 15° → unscoped; the rifle has no scope', () => {
+    let s = sniperState();
+    const fovs: (number | null)[] = [scopeFovDeg(s, WEAPONS)];
+    for (let i = 0; i < 3; i++) {
+      s = step(s, input({ attack2Pressed: true, attack2: true })).state;
+      fovs.push(scopeFovDeg(s, WEAPONS));
+    }
+    expect(fovs).toEqual([null, 40, 15, null]);
+    const rifle = step(fresh(), input({ attack2Pressed: true })).state;
+    expect(rifle.zoomLevel).toBe(0);
+    expect(scopeFovDeg(rifle, WEAPONS)).toBeNull();
+  });
+
+  it('holding the button does not cycle; scoping waits for the draw and reload', () => {
+    let s = sniperState();
+    s = step(s, input({ attack2Pressed: true, attack2: true })).state;
+    s = run(s, 0.5, () => input({ attack2: true })).state;
+    expect(s.zoomLevel).toBe(1);
+    const drawing = step(step(sniperState(), input({ selectSlot: 3 })).state, input({ selectSlot: 1 })).state;
+    expect(drawing.deployRemaining).toBeGreaterThan(0);
+    expect(step(drawing, input({ attack2Pressed: true })).state.zoomLevel).toBe(0);
+  });
+
+  it('scoped shots are accurate, unscoped ones get the penalty; scoping slows the player', () => {
+    const def = SNIPER;
+    expect(inaccuracyFor(def, aim, DEFAULT_MOVEMENT_CONFIG, true)).toBeCloseTo(degToRad(def.spread.baseDeg));
+    expect(inaccuracyFor(def, aim, DEFAULT_MOVEMENT_CONFIG, false)).toBeCloseTo(
+      degToRad(def.spread.baseDeg + def.scope.unscopedSpreadDeg),
+    );
+    // A weapon without a scope is not penalised.
+    expect(inaccuracyFor(RIFLE, aim, DEFAULT_MOVEMENT_CONFIG, false)).toBeCloseTo(degToRad(RIFLE.spread.baseDeg));
+    const s = sniperState();
+    expect(weaponSpeedScale(s, WEAPONS)).toBeCloseTo(def.moveSpeedMultiplier);
+    const scoped = step(s, input({ attack2Pressed: true })).state;
+    expect(weaponSpeedScale(scoped, WEAPONS)).toBeCloseTo(def.moveSpeedMultiplier * def.scope.scopedSpeedMultiplier);
+  });
+
+  it('bolt action: a scoped shot drops the scope until the next round is chambered, then it returns', () => {
+    let s = step(sniperState(), input({ attack2Pressed: true })).state;
+    s = step(s, input({ attack2Pressed: true })).state; // 15°
+    const fired = step(s, input({ attack: true, attackPressed: true }));
+    expect(fired.shots).toHaveLength(1);
+    expect(fired.state.zoomLevel).toBe(0);
+    expect(fired.state.rezoomLevel).toBe(2);
+    const during = run(fired.state, SNIPER.fireIntervalSeconds - 0.1, () => input()).state;
+    expect(during.zoomLevel).toBe(0);
+    const after = run(during, 0.15, () => input()).state;
+    expect(after.zoomLevel).toBe(2);
+    expect(after.rezoomLevel).toBe(0);
+  });
+
+  it('a secondary press during the bolt cancels the return; the last round does not re-zoom', () => {
+    let s = step(sniperState(), input({ attack2Pressed: true })).state;
+    s = step(s, input({ attack: true, attackPressed: true })).state;
+    s = step(s, input({ attack2Pressed: true })).state;
+    expect(s.rezoomLevel).toBe(0);
+    expect(run(s, SNIPER.fireIntervalSeconds, () => input()).state.zoomLevel).toBe(0);
+
+    let last = step(sniperState(), input({ attack2Pressed: true })).state;
+    last = { ...last, ammo: { ...last.ammo, burgut_sr1: { magazine: 1, reserve: 0 } } };
+    last = step(last, input({ attack: true, attackPressed: true })).state;
+    expect(run(last, SNIPER.fireIntervalSeconds + 0.1, () => input()).state.zoomLevel).toBe(0);
+  });
+
+  it('switching weapons and reloading drop the scope', () => {
+    const scoped = step(sniperState(), input({ attack2Pressed: true })).state;
+    const switched = step(scoped, input({ selectSlot: 2 })).state;
+    expect(switched.zoomLevel).toBe(0);
+    expect(step(switched, input({ lastWeaponPressed: true })).state.zoomLevel).toBe(0);
+    const partial = { ...scoped, ammo: { ...scoped.ammo, burgut_sr1: { magazine: 3, reserve: 20 } } };
+    const reloading = step(partial, input({ reloadPressed: true })).state;
+    expect(reloading.reloadRemaining).toBeGreaterThan(0);
+    expect(reloading.zoomLevel).toBe(0);
+    expect(step(reloading, input({ attack2Pressed: true })).state.zoomLevel).toBe(0);
+  });
+});
+
+describe('knife (TASK 008, D-030)', () => {
+  const knifeState = (): WeaponsState => step(fresh(), input({ selectSlot: 3 })).state;
+  const ready = () => run(knifeState(), KNIFE.deploySeconds + DT, () => input()).state;
+  const strikesOf = (state: WeaponsState, seconds: number, inputFor: (tick: number) => WeaponInput) => {
+    let s = state;
+    const strikes: { tick: number; strike: MeleeStrike }[] = [];
+    for (let i = 0; i < Math.round(seconds / DT); i++) {
+      const r = step(s, inputFor(i));
+      s = r.state;
+      expect(r.shots).toHaveLength(0);
+      for (const strike of r.strikes) strikes.push({ tick: i, strike });
+    }
+    return { state: s, strikes };
+  };
+
+  it('is in slot 3 of the training loadout, has no ammo and does not slow the player', () => {
+    const s = knifeState();
+    expect(activeWeaponId(s)).toBe('tig_knife');
+    expect(s.ammo.tig_knife).toBeUndefined();
+    expect(weaponSpeedScale(s, WEAPONS)).toBe(1);
+    expect(s.deployRemaining).toBeCloseTo(KNIFE.deploySeconds);
+  });
+
+  it('holding the primary button slashes at its interval along the view; nothing during the draw', () => {
+    expect(strikesOf(knifeState(), KNIFE.deploySeconds - 0.05, () => input({ attack: true })).strikes).toHaveLength(0);
+    const { strikes } = strikesOf(ready(), 1, () => input({ attack: true }));
+    const every = Math.ceil(KNIFE.light.intervalSeconds / DT); // 0.45 s → 29 ticks
+    expect(strikes.map((x) => x.tick)).toEqual([0, every, 2 * every]);
+    const first = strikes[0]!.strike;
+    expect(first).toMatchObject({ weaponId: 'tig_knife', damage: KNIFE.light.damage, rangeMeters: KNIFE.light.rangeMeters, heavy: false });
+    expect(angleBetween(first.direction, viewDirection(aim.yaw, aim.pitch))).toBeLessThan(1e-9);
+  });
+
+  it('the secondary button stabs (heavy, slower); the primary wins when both are held', () => {
+    const heavy = strikesOf(ready(), 1.5, () => input({ attack2: true }));
+    expect(heavy.strikes[0]!.strike).toMatchObject({ damage: KNIFE.heavy.damage, rangeMeters: KNIFE.heavy.rangeMeters, heavy: true });
+    expect(heavy.strikes[1]!.tick - heavy.strikes[0]!.tick).toBe(Math.ceil(KNIFE.heavy.intervalSeconds / DT));
+    const both = step(ready(), input({ attack: true, attack2: true }));
+    expect(both.strikes[0]!.heavy).toBe(false);
+  });
+
+  it('a strike hits only within reach, with fixed damage (no falloff, no zone multiplier)', () => {
+    const strike = step(ready(), input({ attackPressed: true })).strikes[0]!;
+    const calls: number[] = [];
+    const hit: BulletHit = { point: { x: 0, y: 1.6, z: -1 }, normal: { x: 0, y: 0, z: 1 }, distance: 1, surface: null, targetId: 'dummy', zone: 'head' };
+    const world: HitscanWorld = { castBullet: (_o, _d, max) => (calls.push(max), hit) };
+    expect(resolveStrike(strike, world).damage).toBe(KNIFE.light.damage);
+    expect(calls).toEqual([KNIFE.light.rangeMeters]);
+    const wall: HitscanWorld = { castBullet: () => ({ ...hit, targetId: null, zone: null }) };
+    expect(resolveStrike(strike, wall).damage).toBe(0);
+    expect(resolveStrike(strike, { castBullet: () => null }).hit).toBeNull();
+  });
+
+  it('switching away and back to the knife restarts the draw', () => {
+    const s = step(ready(), input({ selectSlot: 1 })).state;
+    const back = step(run(s, 1, () => input()).state, input({ selectSlot: 3 })).state;
+    expect(back.deployRemaining).toBeCloseTo(KNIFE.deploySeconds);
+    expect(step(back, input({ attackPressed: true })).strikes).toHaveLength(0);
   });
 });

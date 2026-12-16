@@ -63,10 +63,12 @@ describe('parseUserSettings', () => {
     expect(parseUserSettings({ mouseSensitivity: 2.5, invertY: 'yes' })).toEqual({
       mouseSensitivity: 2.5,
       invertY: false,
+      trainingPrimary: 'lochin_ar7',
     });
     expect(parseUserSettings({ mouseSensitivity: 999, invertY: true })).toEqual({
       mouseSensitivity: DEFAULT_USER_SETTINGS.mouseSensitivity,
       invertY: true,
+      trainingPrimary: 'lochin_ar7',
     });
     expect(parseUserSettings({ mouseSensitivity: Number.NaN, invertY: true }).mouseSensitivity).toBe(
       DEFAULT_USER_SETTINGS.mouseSensitivity,
@@ -75,6 +77,8 @@ describe('parseUserSettings', () => {
 
   it('does not let extra keys through', () => {
     const parsed = parseUserSettings({ mouseSensitivity: 1, invertY: false, __proto__: { evil: true }, extra: 1 });
-    expect(Object.keys(parsed).sort()).toEqual(['invertY', 'mouseSensitivity']);
+    expect(Object.keys(parsed).sort()).toEqual(['invertY', 'mouseSensitivity', 'trainingPrimary']);
+    expect(parseUserSettings({ trainingPrimary: 'burgut_sr1' }).trainingPrimary).toBe('burgut_sr1');
+    expect(parseUserSettings({ trainingPrimary: 'tig_knife' }).trainingPrimary).toBe('lochin_ar7'); // not a primary
   });
 });

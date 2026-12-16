@@ -25,17 +25,43 @@ export interface WeaponRecoilConfig {
   readonly maxYawDeg: number;
 }
 
-export interface WeaponDefinition {
+/**
+ * Zoom scope (D-030). The secondary button cycles unscoped → each level → unscoped. Scoping is blocked while
+ * reloading or drawing; switching weapons or reloading drops it.
+ */
+export interface WeaponScopeConfig {
+  /** Field of view per zoom level, degrees (mouse sensitivity scales with the zoom). */
+  readonly fovLevels: readonly number[];
+  /** Inaccuracy added when firing without the scope, degrees (a sniper rifle is wild unscoped). */
+  readonly unscopedSpreadDeg: number;
+  /** Movement speed multiplier while scoped, on top of `moveSpeedMultiplier`. */
+  readonly scopedSpeedMultiplier: number;
+  /** Bolt action: the scope drops after a shot and comes back when the next round is chambered. */
+  readonly rezoomAfterShot: boolean;
+}
+
+/** Properties every weapon has. */
+interface WeaponBase {
   readonly id: string;
   /** Display name (original, D-009). */
   readonly name: string;
   readonly slot: WeaponSlot;
-  readonly category: 'rifle' | 'pistol';
+  /** Time to draw the weapon after switching before it can be used, s. */
+  readonly deploySeconds: number;
+  /** Movement speed multiplier while this weapon is active (1 = unarmed speed). */
+  readonly moveSpeedMultiplier: number;
+  /** Share of the damage that reaches health through armor or a helmet, (0, 1] (D-029). */
+  readonly armorPenetration: number;
+  /** Price in the buy menu (Phase 3). */
+  readonly price: number;
+}
+
+export interface FirearmDefinition extends WeaponBase {
+  readonly kind: 'firearm';
+  readonly category: 'rifle' | 'pistol' | 'sniper';
   readonly fireMode: FireMode;
   /** Damage of one bullet at point-blank range, before the hit-zone multiplier and armor (D-029). */
   readonly damage: number;
-  /** Share of the damage that reaches health through armor or a helmet, (0, 1] (D-029). */
-  readonly armorPenetration: number;
   /** Damage multiplier per 10 m of distance (1 = no falloff). */
   readonly falloffPer10m: number;
   /** Maximum bullet distance, m. */
@@ -46,25 +72,43 @@ export interface WeaponDefinition {
   /** Spare rounds carried at spawn / purchase. */
   readonly reserveAmmo: number;
   readonly reloadSeconds: number;
-  /** Time to draw the weapon after switching before it can fire, s. */
-  readonly deploySeconds: number;
-  /** Movement speed multiplier while this weapon is active (1 = unarmed speed). */
-  readonly moveSpeedMultiplier: number;
-  /** Price in the buy menu (Phase 3). */
-  readonly price: number;
   readonly spread: WeaponSpreadConfig;
   readonly recoil: WeaponRecoilConfig;
+  readonly scope?: WeaponScopeConfig;
 }
 
-export const WEAPON_IDS = ['lochin_ar7', 'qalqon_p9'] as const;
+/** One melee strike: a short ray from the eye; no falloff and no hit-zone multiplier (D-030). */
+export interface MeleeAttackConfig {
+  readonly damage: number;
+  /** Reach from the eye, m. */
+  readonly rangeMeters: number;
+  /** Time until the next strike, s. */
+  readonly intervalSeconds: number;
+}
+
+export interface MeleeDefinition extends WeaponBase {
+  readonly kind: 'melee';
+  readonly category: 'knife';
+  /** Primary button: quick slash (repeats while held). */
+  readonly light: MeleeAttackConfig;
+  /** Secondary button: slow, strong stab. */
+  readonly heavy: MeleeAttackConfig;
+}
+
+export type WeaponDefinition = FirearmDefinition | MeleeDefinition;
+
+export const isFirearm = (w: WeaponDefinition): w is FirearmDefinition => w.kind === 'firearm';
+
+export const WEAPON_IDS = ['lochin_ar7', 'burgut_sr1', 'qalqon_p9', 'tig_knife'] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
 
 export const isWeaponId = (value: unknown): value is WeaponId =>
   typeof value === 'string' && (WEAPON_IDS as readonly string[]).includes(value);
 
-/** Weapon catalogue. Values are original tuning for this game (D-009, D-028). */
-export const WEAPONS: Readonly<Record<WeaponId, WeaponDefinition>> = Object.freeze({
+/** Weapon catalogue. Values are original tuning for this game (D-009, D-028, D-030). */
+export const WEAPONS = Object.freeze({
   lochin_ar7: {
+    kind: 'firearm',
     id: 'lochin_ar7',
     name: 'Lochin AR-7',
     slot: 1,
@@ -103,7 +147,36 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDefinition>> = Object.free
       maxYawDeg: 2,
     },
   },
+  burgut_sr1: {
+    kind: 'firearm',
+    id: 'burgut_sr1',
+    name: 'Burgut SR-1',
+    slot: 1,
+    category: 'sniper',
+    fireMode: 'semi',
+    damage: 115,
+    armorPenetration: 0.97,
+    falloffPer10m: 0.99,
+    rangeMeters: 250,
+    fireIntervalSeconds: 1.45, // bolt action
+    magazineSize: 5,
+    reserveAmmo: 20,
+    reloadSeconds: 3.6,
+    deploySeconds: 1.1,
+    moveSpeedMultiplier: 0.8,
+    price: 4600,
+    spread: { baseDeg: 0.02, movingDeg: 6, airDeg: 12, crouchMultiplier: 0.8 },
+    recoil: {
+      pattern: [[2.2, 0]],
+      loopFrom: 0,
+      recoveryDegPerSecond: 6,
+      maxPitchDeg: 4,
+      maxYawDeg: 0.5,
+    },
+    scope: { fovLevels: [40, 15], unscopedSpreadDeg: 4, scopedSpeedMultiplier: 0.6, rezoomAfterShot: true },
+  },
   qalqon_p9: {
+    kind: 'firearm',
     id: 'qalqon_p9',
     name: 'Qalqon P-9',
     slot: 2,
@@ -129,28 +202,68 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDefinition>> = Object.free
       maxYawDeg: 1,
     },
   },
-});
+  tig_knife: {
+    kind: 'melee',
+    id: 'tig_knife',
+    name: "Tig'",
+    slot: 3,
+    category: 'knife',
+    deploySeconds: 0.4,
+    moveSpeedMultiplier: 1,
+    armorPenetration: 0.85,
+    price: 0,
+    light: { damage: 40, rangeMeters: 1.6, intervalSeconds: 0.45 },
+    heavy: { damage: 70, rangeMeters: 1.3, intervalSeconds: 1.1 },
+  },
+} as const satisfies Record<WeaponId, WeaponDefinition>);
 
-/** Weapons every player has in the training mode (no buy menu yet). */
-export const TRAINING_LOADOUT: readonly WeaponId[] = Object.freeze(['lochin_ar7', 'qalqon_p9']);
+/** Primary weapons offered in the training mode (slot 1). */
+export const TRAINING_PRIMARIES = Object.freeze(['lochin_ar7', 'burgut_sr1'] as const);
+export type TrainingPrimary = (typeof TRAINING_PRIMARIES)[number];
+
+export const isTrainingPrimary = (value: unknown): value is TrainingPrimary =>
+  typeof value === 'string' && (TRAINING_PRIMARIES as readonly string[]).includes(value);
+
+/** Training loadout (no buy menu yet): the chosen primary, the pistol and the knife. */
+export const trainingLoadout = (primary: TrainingPrimary = 'lochin_ar7'): readonly WeaponId[] =>
+  Object.freeze([primary, 'qalqon_p9', 'tig_knife']);
+
+/** Default training loadout. */
+export const TRAINING_LOADOUT: readonly WeaponId[] = trainingLoadout();
+
+const validateMelee = (w: MeleeDefinition): string[] => {
+  const problems: string[] = [];
+  for (const [name, attack] of [['light', w.light], ['heavy', w.heavy]] as const) {
+    for (const [field, value] of Object.entries(attack)) {
+      if (!(value > 0) || !Number.isFinite(value)) problems.push(`${w.id}: ${name}.${field} must be > 0`);
+    }
+  }
+  return problems;
+};
+
+const validateBase = (w: WeaponDefinition): string[] => {
+  const problems: string[] = [];
+  if (!(w.moveSpeedMultiplier > 0) || !Number.isFinite(w.moveSpeedMultiplier)) problems.push(`${w.id}: moveSpeedMultiplier must be > 0`);
+  if (!(w.deploySeconds >= 0) || !(w.price >= 0)) problems.push(`${w.id}: deploySeconds and price must be >= 0`);
+  if (!(w.armorPenetration > 0 && w.armorPenetration <= 1)) problems.push(`${w.id}: armorPenetration must be in (0, 1]`);
+  return problems;
+};
 
 /** Returns a list of problems (empty = valid). Run in tests for the whole catalogue. */
 export const validateWeaponDefinition = (w: WeaponDefinition): string[] => {
-  const problems: string[] = [];
+  if (w.kind === 'melee') return [...validateBase(w), ...validateMelee(w)];
+  const problems: string[] = validateBase(w);
   const positive: [string, number][] = [
     ['damage', w.damage],
     ['rangeMeters', w.rangeMeters],
     ['fireIntervalSeconds', w.fireIntervalSeconds],
     ['magazineSize', w.magazineSize],
     ['reloadSeconds', w.reloadSeconds],
-    ['moveSpeedMultiplier', w.moveSpeedMultiplier],
     ['recoil.recoveryDegPerSecond', w.recoil.recoveryDegPerSecond],
   ];
   for (const [name, value] of positive) if (!(value > 0) || !Number.isFinite(value)) problems.push(`${w.id}: ${name} must be > 0`);
   const nonNegative: [string, number][] = [
     ['reserveAmmo', w.reserveAmmo],
-    ['deploySeconds', w.deploySeconds],
-    ['price', w.price],
     ['spread.baseDeg', w.spread.baseDeg],
     ['spread.movingDeg', w.spread.movingDeg],
     ['spread.airDeg', w.spread.airDeg],
@@ -160,9 +273,15 @@ export const validateWeaponDefinition = (w: WeaponDefinition): string[] => {
   for (const [name, value] of nonNegative) if (!(value >= 0) || !Number.isFinite(value)) problems.push(`${w.id}: ${name} must be >= 0`);
   if (!Number.isInteger(w.magazineSize) || !Number.isInteger(w.reserveAmmo)) problems.push(`${w.id}: ammo must be integer`);
   if (!(w.falloffPer10m > 0 && w.falloffPer10m <= 1)) problems.push(`${w.id}: falloffPer10m must be in (0, 1]`);
-  if (!(w.armorPenetration > 0 && w.armorPenetration <= 1)) problems.push(`${w.id}: armorPenetration must be in (0, 1]`);
   if (!(w.spread.crouchMultiplier > 0 && w.spread.crouchMultiplier <= 1)) problems.push(`${w.id}: crouchMultiplier must be in (0, 1]`);
   if (w.recoil.pattern.length === 0) problems.push(`${w.id}: recoil pattern is empty`);
   if (!(w.recoil.loopFrom >= 0 && w.recoil.loopFrom < w.recoil.pattern.length)) problems.push(`${w.id}: recoil.loopFrom out of range`);
+  if (w.scope) {
+    const { fovLevels, unscopedSpreadDeg, scopedSpeedMultiplier } = w.scope;
+    if (fovLevels.length === 0 || fovLevels.some((f) => !(f > 0 && f < 180))) problems.push(`${w.id}: scope.fovLevels must be in (0, 180)`);
+    if (fovLevels.some((f, i) => i > 0 && !(f < fovLevels[i - 1]!))) problems.push(`${w.id}: scope.fovLevels must zoom in step by step`);
+    if (!(unscopedSpreadDeg >= 0)) problems.push(`${w.id}: scope.unscopedSpreadDeg must be >= 0`);
+    if (!(scopedSpeedMultiplier > 0 && scopedSpeedMultiplier <= 1)) problems.push(`${w.id}: scope.scopedSpeedMultiplier must be in (0, 1]`);
+  }
   return problems;
 };

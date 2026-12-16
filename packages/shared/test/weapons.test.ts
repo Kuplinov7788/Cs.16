@@ -3,12 +3,17 @@ import {
   DEFAULT_KEY_BINDINGS,
   EMPTY_WEAPON_INPUT,
   TRAINING_LOADOUT,
+  TRAINING_PRIMARIES,
   WEAPON_IDS,
   WEAPONS,
+  isFirearm,
+  isTrainingPrimary,
   isWeaponId,
   isWeaponSlot,
   mouseButtonCode,
+  trainingLoadout,
   validateWeaponDefinition,
+  type WeaponDefinition,
 } from '@tactical/shared';
 
 describe('weapon catalogue', () => {
@@ -24,9 +29,41 @@ describe('weapon catalogue', () => {
     expect(validateWeaponDefinition(broken).length).toBe(3);
   });
 
-  it('the training loadout has at most one weapon per slot', () => {
-    const slots = TRAINING_LOADOUT.map((id) => WEAPONS[id].slot);
-    expect(new Set(slots).size).toBe(slots.length);
+  it('the validator checks the scope and melee strikes (TASK 008)', () => {
+    const sniper = WEAPONS.burgut_sr1;
+    const badScope = { ...sniper, scope: { ...sniper.scope, fovLevels: [15, 40], scopedSpeedMultiplier: 0 } };
+    expect(validateWeaponDefinition(badScope)).toEqual([
+      'burgut_sr1: scope.fovLevels must zoom in step by step',
+      'burgut_sr1: scope.scopedSpeedMultiplier must be in (0, 1]',
+    ]);
+    const knife = WEAPONS.tig_knife;
+    const badKnife: WeaponDefinition = { ...knife, heavy: { ...knife.heavy, rangeMeters: 0 }, armorPenetration: 2 };
+    expect(validateWeaponDefinition(badKnife)).toEqual([
+      'tig_knife: armorPenetration must be in (0, 1]',
+      'tig_knife: heavy.rangeMeters must be > 0',
+    ]);
+  });
+
+  it('training loadouts: one weapon per slot, a primary of choice, pistol and knife', () => {
+    for (const primary of TRAINING_PRIMARIES) {
+      const loadout = trainingLoadout(primary);
+      const slots = loadout.map((id) => WEAPONS[id].slot);
+      expect(new Set(slots).size).toBe(slots.length);
+      expect(loadout).toEqual([primary, 'qalqon_p9', 'tig_knife']);
+      expect(WEAPONS[primary].slot).toBe(1);
+    }
+    expect(TRAINING_LOADOUT).toEqual(trainingLoadout('lochin_ar7'));
+    expect(isTrainingPrimary('burgut_sr1')).toBe(true);
+    expect(isTrainingPrimary('qalqon_p9')).toBe(false);
+  });
+
+  it('the sniper rifle: bolt action, scope with two levels, wild without the scope; the knife is melee', () => {
+    const sniper = WEAPONS.burgut_sr1;
+    expect(isFirearm(sniper) && sniper.fireMode).toBe('semi');
+    expect(sniper.scope.fovLevels.length).toBe(2);
+    expect(sniper.scope.unscopedSpreadDeg).toBeGreaterThan(10 * sniper.spread.baseDeg);
+    expect(isFirearm(WEAPONS.tig_knife)).toBe(false);
+    expect(WEAPONS.tig_knife.heavy.damage).toBeGreaterThan(WEAPONS.tig_knife.light.damage);
   });
 
   it('weapons slow the player down, the pistol less than the rifle', () => {
@@ -42,8 +79,10 @@ describe('weapon catalogue', () => {
     expect(EMPTY_WEAPON_INPUT.selectSlot).toBeNull();
   });
 
-  it('fire is bound to the left mouse button, slots to the digit row', () => {
+  it('fire is bound to the left mouse button, the scope to the right one, slots to the digit row', () => {
     expect(DEFAULT_KEY_BINDINGS.attack).toContain(mouseButtonCode(0));
+    expect(DEFAULT_KEY_BINDINGS.attack2).toEqual([mouseButtonCode(2)]);
+    expect(EMPTY_WEAPON_INPUT.attack2Pressed).toBe(false);
     expect(DEFAULT_KEY_BINDINGS.slot1).toEqual(['Digit1']);
     expect(DEFAULT_KEY_BINDINGS.reload).toEqual(['KeyR']);
   });

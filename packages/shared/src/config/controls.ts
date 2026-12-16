@@ -8,6 +8,7 @@ export const CONTROL_ACTIONS = [
   'sprint',
   'crouch',
   'attack',
+  'attack2',
   'reload',
   'slot1',
   'slot2',
@@ -35,6 +36,7 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = Object.freeze({
   // KeyC is an alternative: Ctrl+W cannot be blocked by web pages outside fullscreen keyboard lock (D-010).
   crouch: Object.freeze(['ControlLeft', 'ControlRight', 'KeyC']),
   attack: Object.freeze(['Mouse0']),
+  attack2: Object.freeze(['Mouse2']),
   reload: Object.freeze(['KeyR']),
   slot1: Object.freeze(['Digit1']),
   slot2: Object.freeze(['Digit2']),
