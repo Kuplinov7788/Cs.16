@@ -3,14 +3,14 @@
 > Loyihaning **hozirgi holati** uchun yagona manba. Har sessiya oxirida yangilanadi.
 > Eski sessiyalar tarixi pastdagi "Sessiyalar tarixi" bo'limida saqlanadi (o'chirilmaydi).
 
-## Hozirgi holat (2026-12-15, S-003 yakuni)
+## Hozirgi holat (2026-12-16, S-004 yakuni)
 
-- **Versiya:** 0.2.0 — single-player harakat/fizika + qurollar (otish, ammo, reload, almashtirish, mashq nishonlari).
-- **Faza:** Phase 2 (Weapons & combat). Bo'linish tasdiqlangan (2026-12-15): TASK 006 ✅ · 007 hitbox/HP/armor/o'lim/kill feed ·
+- **Versiya:** 0.3.0 — single-player harakat/fizika + qurollar + zarar modeli (hitbox zonalari, HP/zirh, nishon o'limi, kill feed).
+- **Faza:** Phase 2 (Weapons & combat). Bo'linish tasdiqlangan (2026-12-15): TASK 006 ✅ · 007 ✅ ·
   008 scope/pichoq/qurol modeli · 009 granatalar.
 - **Ochiq (TASK 005 qoldig'i):** BR-003 (autostep hitch), BR-008 (server uchun packages yuklash — qaror), BR-015 (nonce'li CSP),
   BR-016 (tooling). Tafsilot: `bug-report.md` → "Ochiq".
-- **Keyingi:** TASK 007 (`next-session.md`).
+- **Keyingi:** TASK 008 (`next-session.md`).
 - **Repo:** `~/Desktop/counter 1.6`, git `main`, remote yo'q.
 
 ### Nima ishlaydi (dalil: `qlindi.md` Q-003…Q-007)
@@ -26,14 +26,18 @@
 - **Qurollar (D-028):** Lochin AR-7 (avtomat, slot 1) va Qalqon P-9 (to'pponcha, slot 2); chap tugma — otish, R — reload, 1–5 — slot,
   Q — oldingi qurol; spread (harakat/havo/cho'kish), recoil pattern + tiklanish, deploy vaqti, qurol bilan sekinroq yurish.
 - 3 ta mashq nishoni (hitbox + player clip, tekkanda chaqnaydi), devor/yerdagi o'q izlari.
-- Physics API: `castBullet` (hitscan), `createHitbox`, `createPlayerClip`, `createProjectile` (granata, CCD), `createSensorBox` (bombsite/buy zone).
+- **Zarar modeli (D-029):** zonalar bosh ×4 / ko'krak ×1 / qorin ×1.25 / oyoq ×0.75; HP 100; tana zirhi + dubulg'a, qurol
+  `armorPenetration`. Nishonlar: yaqin — zirhsiz, o'rta — zirh + dubulg'a, uzoq — zirh; o'lsa orqaga yiqiladi, o'q o'tib ketadi,
+  3 s dan keyin turadi. HUD: zona, nishon HP/zirh, kill feed (5 ta, 5 s), hit marker turlari.
+- Physics API: `castBullet` (hitscan, `ignoreTargetId`), `createHitbox` (zona, `setEnabled`), `createPlayerClip`, `createProjectile` (granata, CCD), `createSensorBox` (bombsite/buy zone).
 
 ### Nima YO'Q (hali qilinmagan)
-Bosh/tana/oyoq hitbox'lari, HP/armor/o'lim, kill feed, scope, pichoq, first-person qurol modeli, granatalar, bomba, raundlar, iqtisod, jamoalar, bot AI, multiplayer (game-server), DB/Prisma,
+O'yinchining HP/o'limi va spectator kamera (zarar manbai yo'q — Phase 5), harakatlanuvchi hitbox'lar (o'yinchi/bot), scope, pichoq,
+first-person qurol modeli, granatalar, bomba, raundlar, iqtisod, jamoalar, bot AI, multiplayer (game-server), DB/Prisma,
 akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebinding UI, crouch-jump.
 
-### Tekshiruv (oxirgi ishga tushirish: 2026-12-15)
-`check:boundaries` ✅ (90 fayl) · `typecheck` ✅ · `test` ✅ 143/143 · `lint` ✅ · `build` ✅ · `test:e2e` ✅ 46/46 · `test:e2e:dev` ✅ 46/46.
+### Tekshiruv (oxirgi ishga tushirish: 2026-12-16)
+`check:boundaries` ✅ (98 fayl) · `typecheck` ✅ · `test` ✅ 180/180 · `lint` ✅ · `build` ✅ · `test:e2e` ✅ 53/53 · `test:e2e:dev` ✅ 53/53.
 
 ## Loyiha qisqacha
 - Brauzerda ishlaydigan 3D tactical FPS, 5v5, bomba qo'yish/zararsizlantirish, pul iqtisodi, 15 raund, bot AI,
@@ -45,17 +49,19 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 ## Kod xaritasi (qayerda nima)
 | Joy | Mazmun |
 |---|---|
-| `packages/shared/src/config/` | **Barcha** tuning qiymatlari: movement, physics, controls, mouse, render, weapons, targets, settings (Zod) |
+| `packages/shared/src/config/` | **Barcha** tuning qiymatlari: movement, physics, controls, mouse, render, weapons, combat, targets (zona hitbox'lari), settings (Zod) |
+| `packages/game-logic/src/combat/health.ts` | `HealthState`, `applyDamage` (zona × zirh/dubulg'a, o'lim) — sof funksiya |
 | `packages/game-logic/src/movement/stepMovement.ts` | Harakat modeli (sof funksiya, client + kelajakda server) |
 | `packages/game-logic/src/weapons/` | `stepWeapons` (otish/ammo/reload/almashtirish/recoil), `resolveShot`, spread, deterministik hash |
 | `packages/game-logic/src/maps/trainingGround.ts` | Xarita ma'lumoti + `TRAINING_GROUND_LANDMARKS` (testlar uchun) |
 | `packages/game-physics/src/PhysicsWorld.ts` | Rapier world, map colliderlar, query/projectile/sensor API |
 | `packages/game-physics/src/CharacterBody.ts` | KCC capsule, stance, surface probe |
-| `apps/web/src/game/runtime/GameRuntime.ts` | O'yin sikli (fixed 64 Hz), qurollar, nishonlar, o'q izlari, kamera (interpolatsiya + recoil), HUD snapshot |
+| `apps/web/src/game/runtime/GameRuntime.ts` | O'yin sikli (fixed 64 Hz), qurollar, nishonlar (HP/zirh, o'lim, respawn), o'q izlari, kamera (interpolatsiya + recoil), HUD snapshot |
 | `apps/web/src/game/input/InputManager.ts` | Klaviatura/sichqoncha (tugmalar `Mouse<n>`), edge'lar, Pointer Lock |
-| `apps/web/src/components/game/` | R3F: `GameShell`, `GameCanvas`, `MapView`, `Lighting`, `FirstPersonCamera`, `TargetsView`, `ImpactMarks` |
+| `apps/web/src/components/game/` | R3F: `GameShell`, `GameCanvas`, `MapView`, `Lighting`, `FirstPersonCamera`, `TargetsView` (yiqilish), `ImpactMarks` |
+| `apps/web/src/game/render/targetModel.ts` | Nishon maketi zonalar bo'yicha (zirh/dubulg'a), yiqilish pivoti va `targetFallAmount` |
 | `apps/web/src/game/runtime/movementPhysics.test.ts` | game-logic + real Rapier integratsiya testlari (qiyalik, ship) |
-| `apps/web/e2e/smoke.mjs` | Brauzer smoke test (`?debug=1` hook orqali), 46 tekshiruv |
+| `apps/web/e2e/smoke.mjs` | Brauzer smoke test (`?debug=1` hook orqali), 53 tekshiruv |
 
 ## Muhim tuzoqlar (keyingi AI uchun)
 - **Rapier query'lar faqat `step()` dan keyin yangi geometriyani ko'radi** → yangi collider'dan keyin `refreshQueries()` (D-022).
@@ -73,6 +79,12 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 - `InputManager` edge'lari faqat `EDGE_ACTIONS` uchun yoziladi; sichqoncha tugmasi faqat pointer lock'da (qulflovchi klik otmaydi).
 - Komponent fayllaridan komponent bo'lmagan narsa eksport qilma (Fast Refresh) — ma'lumotni `game/render/*.ts` ga chiqar.
 - `Color.set('#hex')` allaqachon chiziqli fazoga o'tkazadi — vertex rang uchun `convertSRGBToLinear()` qo'shma.
+- **Zarar (D-029):** `damageAtDistance` yaxlitlamaydi; yaxlitlash faqat `applyDamage` da (zirhdan keyin). Zona multiplikatori zirhdan oldin.
+- **Hitbox o'chirish:** `collider.setEnabled(false)` nur query'ga faqat keyingi `step()` da ta'sir qiladi — `castBullet` predicate bilan
+  darhol filtrlaydi; yoqilgan hitbox esa keyingi step'da qaytadi (runtime'da respawn step'dan oldin).
+- **Spawn'dan qaraganda** 1.2 m `cover-wall` uzoq nishonlarning qorni/oyog'ini to'sadi — testda zonani nishonga olishdan oldin yaqinlash.
+- Yangi harakatlanuvchi soya tashlovchi — `gl.shadowMap.needsUpdate = true` faqat harakat kadrlarida (`TargetsView` namunasi).
+- Kill feed/hit marker hodisalari store'ga darhol (10 Hz snapshot'ni kutmaydi); `GameShell` mount'da `hudStore.reset()`.
 
 ## Muhim fayllar
 | Fayl | Nima uchun |
@@ -81,7 +93,7 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 | `task.md` | Barcha vazifalar (checkbox) |
 | `qlindi.md` | Bajarilgan ishlar jurnali (dalil bilan) |
 | `architecture.md` | Modullar, import yo'nalishlari, protokol, xavfsizlik, dependency jadvali |
-| `decisions.md` | Qarorlar D-001 … D-028 |
+| `decisions.md` | Qarorlar D-001 … D-029 |
 | `bug-report.md` | Audit natijalari va ochiq muammolar |
 | `next-session.md` | Keyingi qadam |
 
@@ -92,3 +104,5 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
   flaky e2e (BR-019) tuzatildi; 0.1.1; testlar 88 → 99, e2e 32 → 36. Ochiq: BR-003, 008, 015 (nonce), 016.
 - **S-003 (2026-12-15):** Phase 2 bo'linishi tasdiqlandi → TASK 006 (qurol tizimi asosi): config, sof `stepWeapons`, hitscan,
   `PLAYER_CLIP`, nishonlar, HUD, o'q izlari; 143 test, e2e 46/46; 0.2.0.
+- **S-004 (2026-12-16):** "ishni davom et" → TASK 007 (D-029): hitbox zonalari, `applyDamage` (HP/zirh/dubulg'a), nishon o'limi va
+  respawn, kill feed, yiqilish animatsiyasi; 180 test, e2e 53/53; 0.3.0.

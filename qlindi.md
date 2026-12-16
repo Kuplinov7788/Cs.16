@@ -179,3 +179,49 @@
 - **Avtomatik tekshirilmagan:** real sichqoncha bilan recoil hissi va qurol balansi (o'yin sinovida sozlanadi), turli brauzerlar.
 - **Ma'lum cheklovlar (D-028):** o'q boshlanishi tick pozitsiyasida (kamera interpolatsiyalangan, ≤ 1 tick); first-person qurol modeli va
   otish ovozi/muzzle flash yo'q (TASK 008); nishon bitta hitbox (TASK 007 da bosh/tana/oyoq).
+
+## S-004 · 2026-12-16 · TASK 007 — hitbox zonalari, HP/zirh, nishon o'limi, kill feed (0.3.0)
+
+### Q-017 — Boshlash asosi
+- Foydalanuvchi: **"ishni davom et"**. `next-session.md` dagi keyingi vazifa — TASK 007 (Phase 2 bo'linishi S-003 da tasdiqlangan).
+- Boshlang'ich holat: `npm run verify` ✅ (boundaries 90 fayl, test 143/143, build). Reja `task.md` 007.1–007.6; qaror D-029.
+- Texnik tanlovlar (o'zim qildim, D-029 da asoslangan): 4 zona (qorin — janr standarti, zirh qamrovi uchun kerak); o'yinchi
+  o'limi + spectator kamera Phase 5 ga (hozir o'yinchiga zarar beradigan manba yo'q — MASTER_PROMPT §4.7).
+
+### Q-018 — Bajarilgan ishlar (dalil bilan)
+| Qadam | Nima | Dalil | Commit |
+|---|---|---|---|
+| 007.1 | `shared`: `HitZone`, `DEFAULT_COMBAT_CONFIG` + validator, `armorPenetration` (AR-7 0.77, P-9 0.52), nishon zonalari maketi (`validateZoneBoxes`), `respawnSeconds` 3, `TargetSpawn.armor/helmet`, render config (yiqilish/kill feed vaqtlari) | shared testlar 19 → 27 | `a8a240e` |
+| 007.2 | `game-logic/combat`: `createHealthState`, `isZoneProtected`, `applyDamage`; `resolveShot` zona multiplikatori + `ignoreTargetId`; xarita zirhni tekshiradi; nishonlar: yaqin — zirhsiz, o'rta — zirh + dubulg'a, uzoq — zirh | game-logic 49 → 64 (zirh sinishi, dubulg'a, oyoq, o'lim bir marta, invariantlar 200 zarbada, balans) | `a8a240e` |
+| 007.3 | `game-physics`: hitbox `zone`, `setEnabled`, nur predicate'i (o'chirilgan hitbox va o'q egasi) | 41 → 45; Rapier probe: `setEnabled(false)` dan keyin step'siz nur hali **tegadi**, step'dan keyin tegmaydi → predicate; mutatsiya: predicate olib tashlansa 2 test qizil | `a8a240e` |
+| 007.4 | Runtime: zonali hitbox'lar (yaw bilan aylantirilgan), HP/zirh, o'lim → hitbox'lar o'chadi, 3 s respawn (step'dan oldin), `onKill`, HUD/debug maydonlari | web 34 → 38 (real Rapier: dubulg'a 1-o'qdan saqlaydi, 2-o'q o'ldiradi, o'q o'lik tanadan o'tib devorga tegadi, respawn ±1 tick, yaqin nishon bitta o'q bilan, ko'krak/qorin/oyoq + zirh); mutatsiya: o'limda hitbox o'chirilmasa 1 test qizil | `a8a240e` |
+| 007.5 | Render: maket zonalar bo'yicha (zirh plitalari, dubulg'a), stand alohida, orqaga yiqilish (pivot yer sathida), respawn'da turish, soya faqat harakatda qayta chiziladi; HUD: zona, nishon HP/zirh qatori, kill feed, hit marker turlari; store testlari | `targetModel.test` 6 (har bo'lak o'z zonasi ichida, 0–90° da yerga kirmaydi), `hudStore.test` 2; web jami 44 | `2a5bd36` |
+| 007.6 | E2E: +7 tekshiruv (boshga tegish + dubulg'a, HUD zona/HP/zirh + headshot marker, 2-o'q o'ldiradi, kill feed matni, kill marker + "yiqildi", respawn, kill feed yo'qoladi) | `test:e2e` 53/53 (3 marta), `test:e2e:dev` 53/53 | `2a5bd36` |
+
+### Q-019 — Yo'l-yo'lakay topilgan va tuzatilgan (commit'dan oldin)
+- **Runtime testi "qorin" o'rniga "ko'krak" ko'rsatdi:** o'q umuman tegmagan, oxirgi hodisa eski edi. Sabab — spawn'dan qaraganda 1.2 m
+  `cover-wall` uzoq nishonning qorni/oyog'ini to'sadi (geometriya bo'yicha hisob: z = −10 da nur balandligi 1.13 m). Test o'yinchini
+  devor oldiga ko'chiradi va har o'q yangi hodisa berganini tekshiradi. O'yin xatosi emas (realistik to'siq).
+- **`task.md` tuzilishi:** Phase 2 umumiy ro'yxati TASK 006 sarlavhasi ostida edi → alohida "Phase 2 — funksiyalar ro'yxati".
+- **`architecture.md` noaniqligi:** §6 da `intersectsShape` mavjud API deb yozilgan edi; kodda yo'q (`grep`: faqat `CharacterBody`
+  ichida Rapier `intersectionWithShape`) → hujjat tuzatildi.
+
+### Q-020 — Vizual va performance tekshiruv (scratch probe, headless Chrome)
+- Yaqindan skrinshotlar (o'yinchi devor oldida): uch nishon — zirhsiz / yashil zirh + dubulg'a / faqat zirh; yaqin nishon boshiga
+  o'q → orqaga yiqildi, stand joyida, soya yotgan holatga o'zgardi; 3 s dan keyin qayta turdi, HUD "100 HP · 0 zirh"; kill feed
+  "Siz · Lochin AR-7 · [bosh] · Yaqin nishon". Konsolda xato yo'q.
+- Draw call/kadr (WebGL `draw*` chaqiruvlari sanaldi): barqaror **35** (S-003 da 31, boshqa usulda o'lchangan; +3 stand mesh [xulosa]),
+  o'q izlaridan keyin 36. Nishon yiqilayotgan 21 kadr (0.35 s) — **67** (soya pass'i), keyin yana 35.
+
+### Q-021 — Yakuniy tekshiruv (2026-12-16)
+| Buyruq | Natija |
+|---|---|
+| `npm run verify` | ✅ exit 0 — boundaries 98 fayl / 8 qoida, typecheck, test, build |
+| `npm run test` | ✅ 180/180 (web 44, shared 27, game-logic 64, game-physics 45) — S-003 da 143 |
+| `npm run lint` | ✅ 0 |
+| `npm run test:e2e` (next start) | ✅ 53/53 (3 marta ketma-ket) |
+| `npm run test:e2e:dev` | ✅ 53/53 |
+| Konsol | 0 error; ma'lum warning faqat `THREE.Clock` (BR-004) |
+- **Avtomatik tekshirilmagan:** balans hissi (dubulg'ali boshga 2 o'q, zirh foydasi) — o'yin sinovida; turli brauzerlar.
+- **E2E cheklovi:** respawn va kill feed muddati brauzerda faqat "bo'ladi / erta emas" darajasida (tekshiruv kech ishga tushadi);
+  aniq vaqt (±1 tick) runtime testida.

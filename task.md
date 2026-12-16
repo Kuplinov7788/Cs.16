@@ -96,17 +96,17 @@
 
 ### TASK 007 — Hitbox zonalari, HP/armor zarar modeli, nishon o'limi/respawn, kill feed
 > Qaror: D-029. O'yinchi o'limi + spectator kamera — o'yinchiga zarar beradigan manba (bot'lar, Phase 5) bilan.
-- [ ] 007.1 `shared`: `HitZone` (bosh/ko'krak/qorin/oyoq), `CombatConfig` (zona multiplikatorlari, zirh qamrovi, zirh narxi),
-      qurol `armorPenetration`, nishon zonalari maketi + respawn vaqti, `TargetSpawn.armor/helmet`; validatorlar va testlar
-- [ ] 007.2 `game-logic`: `HealthState`, `applyDamage` (zona × zirh/dubulg'a, o'lim), `resolveShot` zona multiplikatori va
-      `ignoreTargetId`; xarita validatsiyasi (zirh); unit testlar
-- [ ] 007.3 `game-physics`: zonali hitbox (`zone` natijada), `setEnabled`, `castBullet` o'chirilgan hitbox va o'q egasini
-      o'tkazib yuboradi (darhol, step kutmasdan); real Rapier testlari
-- [ ] 007.4 Runtime: nishonlar HP/zirh bilan, zonali hitbox'lar, o'lim (hitbox o'chadi), respawn taymeri, kill hodisasi,
-      HUD/debug snapshot; integratsiya testlari
-- [ ] 007.5 Render + UI: nishon maketi zonalar bo'yicha (zirh/dubulg'a variantlari), yiqilish/turish animatsiyasi (soya shu
-      paytda yangilanadi), HUD: zona va nishon HP/zirh, kill feed, hit marker turlari; maket testi
-- [ ] 007.6 E2E (boshga tegish, zirh, o'ldirish, kill feed, respawn), hujjatlar, 0.3.0
+- [x] 007.1 `shared`: `HitZone` (bosh/ko'krak/qorin/oyoq), `CombatConfig` (zona multiplikatorlari, zirh qamrovi, zirh narxi),
+      qurol `armorPenetration`, nishon zonalari maketi + respawn vaqti, `TargetSpawn.armor/helmet`; validatorlar va testlar — `a8a240e`
+- [x] 007.2 `game-logic`: `HealthState`, `applyDamage` (zona × zirh/dubulg'a, o'lim), `resolveShot` zona multiplikatori va
+      `ignoreTargetId`; xarita validatsiyasi (zirh); unit testlar — `a8a240e`
+- [x] 007.3 `game-physics`: zonali hitbox (`zone` natijada), `setEnabled`, `castBullet` o'chirilgan hitbox va o'q egasini
+      o'tkazib yuboradi (darhol, step kutmasdan); real Rapier testlari — `a8a240e`
+- [x] 007.4 Runtime: nishonlar HP/zirh bilan, zonali hitbox'lar, o'lim (hitbox o'chadi), respawn taymeri, kill hodisasi,
+      HUD/debug snapshot; integratsiya testlari — `a8a240e`
+- [x] 007.5 Render + UI: nishon maketi zonalar bo'yicha (zirh/dubulg'a variantlari), yiqilish/turish animatsiyasi (soya shu
+      paytda yangilanadi), HUD: zona va nishon HP/zirh, kill feed, hit marker turlari; maket testi — `2a5bd36`
+- [x] 007.6 E2E (boshga tegish, zirh, o'ldirish, kill feed, respawn) — `2a5bd36`; hujjatlar, 0.3.0
 
 ### Phase 2 — funksiyalar ro'yxati
 - [x] Qurol config tizimi (damage, fire rate, spread, recoil, magazine, price, speed modifier) — TASK 006
@@ -115,12 +115,13 @@
 - [x] Reload, ammo, qurol almashtirish (slot 1–5, Q — oldingi qurol) — TASK 006
 - [ ] Pichoq (melee)
 - [ ] Sniper scope (zoom darajalari, sensitivity multiplier, scope overlay)
-- [ ] Hitbox'lar (bosh/tana/oyoq) va zarar multiplikatorlari
-- [ ] HP (100) va armor (kevlar, dubulg'a) zarar modeli
-- [ ] O'lim, spectator kamera
+- [x] Hitbox'lar (bosh/ko'krak/qorin/oyoq) va zarar multiplikatorlari — TASK 007
+- [x] HP (100) va armor (kevlar, dubulg'a) zarar modeli — TASK 007
+- [~] O'lim, spectator kamera — nishonlar o'ladi va qayta turadi (TASK 007); o'yinchi o'limi + spectator kamera — bot'lar bilan (Phase 5)
+- [ ] Harakatlanuvchi hitbox'lar (o'yinchi/bot: har tick poza, cho'kish) — Phase 5
 - [ ] Granatalar: HE (zarar radiusi), flash (ko'rish chizig'i), smoke (hajm, ko'rinishni to'sish)
 - [ ] Granata otish fizikasi (`createProjectile`, sakrash, to'xtash)
-- [ ] Kill feed (UI, hodisa navbati)
+- [x] Kill feed (UI, hodisa navbati) — TASK 007
 - [ ] First-person qurol modeli/animatsiyasi (original low-poly)
 
 ## Phase 3 — Round & game rules

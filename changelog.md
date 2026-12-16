@@ -4,7 +4,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0
 
 ## [Unreleased]
 - TASK 005 qoldig'i: BR-003, BR-008 (qaror), BR-015 (nonce'li CSP), BR-016 — `task.md` 005.11–005.13.
-- Phase 2 davomi: TASK 007 (hitbox'lar, HP/armor, o'lim, kill feed), TASK 008, TASK 009.
+- Phase 2 davomi: TASK 008 (scope, pichoq, first-person qurol modeli), TASK 009 (granatalar).
+
+## [0.3.0] — 2026-12-16
+### Added (TASK 007 — zarar modeli, D-029)
+- Hitbox zonalari: bosh ×4, ko'krak ×1, qorin ×1.25, oyoq ×0.75 (masofa bo'yicha kamayishdan keyin).
+- HP (100) va zirh: tana zirhi ko'krak/qorinni, dubulg'a boshni himoya qiladi; qurolning `armorPenetration` ulushi o'tadi,
+  qolganini zirh yutadi (0.5 ball / zarar), zirh tugasa qisman. Oyoq himoyasiz.
+- Mashq nishonlari "dushman": yaqin — zirhsiz, o'rta — zirh + dubulg'a, uzoq — zirh. O'ladi (orqaga yiqiladi, o'q o'tib ketadi),
+  3 s dan keyin to'liq HP/zirh bilan qayta turadi. Maketda zirh plitalari va dubulg'a ko'rinadi.
+- HUD: "Zarba" qatorida zona, "Nishon" qatorida oxirgi nishonning jonli HP/zirhi ("yiqildi"), kill feed (o'ng yuqori, 5 ta, 5 s,
+  boshga tegsa belgi), hit marker turlari (oq — oddiy, sariq — bosh, qizil — o'ldirish).
+- Physics: hitbox `zone`, `setEnabled`, o'q nuri o'chirilgan hitbox va o'q egasining hitbox'larini darhol o'tkazib yuboradi.
+- Testlar: 143 → 180 (+37), e2e 46 → 53 (+7).
+### Changed
+- `damageAtDistance` endi yaxlitlamaydi (yaxlitlash zirhdan keyin, `applyDamage` da); `TargetHitEvent` zona, zirh zarari va o'lim bilan.
+- Soya xaritasi nishon harakatlanayotgan kadrlarda qayta chiziladi (D-027 kengaytmasi); draw call/kadr 35 (stand alohida mesh).
+- Menyu matnlari v0.3.
 
 ## [0.2.0] — 2026-12-15
 ### Added (TASK 006 — qurol tizimi asosi, D-028)

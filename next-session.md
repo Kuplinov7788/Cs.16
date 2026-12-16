@@ -1,17 +1,20 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-15, S-003 yakuni. Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-16, S-004 yakuni. Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
-**Phase 2 — TASK 007: hitbox'lar (bosh/tana/oyoq), HP/armor zarar modeli, o'lim/respawn, kill feed.**
-Bo'linish foydalanuvchi tomonidan tasdiqlangan (2026-12-15): 006 ✅ · 007 · 008 scope/pichoq/first-person qurol modeli · 009 granatalar.
+**Phase 2 — TASK 008: sniper scope (zoom, sensitivity multiplier, overlay), pichoq (melee), first-person qurol modeli/animatsiyasi.**
+Bo'linish tasdiqlangan (2026-12-15): 006 ✅ · 007 ✅ · 008 · 009 granatalar. Avval `task.md` da 008.x qadamlarga bo'l.
 
-TASK 007 uchun tayyor asos (TASK 006, D-028):
-- `resolveShot` hozir faqat `targetId` bo'yicha zarar beradi → hitbox qismi (`head`/`chest`/`legs`) va multiplikatorlar qo'shiladi.
-- `PhysicsWorld.createHitbox({ targetId, center, halfExtents, rotation })` — statik; o'yinchi/bot uchun harakatlanuvchi hitbox kerak
-  (kinematic yoki har tick `setTranslation`), o'q egasining o'z hitbox'i `castBullet` dan chiqarib tashlanadi.
-- Mashq nishonlari HP/o'lim uchun birinchi "dushman" bo'la oladi (keyin bot'lar, Phase 5).
-- Kill feed — `onTargetHit` kabi runtime hodisasi + HUD navbati.
+TASK 008 uchun tayyor asos:
+- Qurol — faqat ma'lumot (`shared/config/weapons.ts`, validator); snayper miltig'i va pichoq yangi `category` / maydonlar bilan
+  qo'shiladi (scope darajalari, melee masofasi/zarari). Slot 3 — pichoq (konvensiya, `WeaponSlot`).
+- Zarar: `resolveShot` → `applyDamage` (D-029). Pichoq zarbasi — qisqa nur (`castBullet`, kichik `rangeMeters`); hajmli zarba kerak
+  bo'lsa `PhysicsWorld` ga shape query qo'shiladi (hozir yo'q, faqat `CharacterBody.canStand` ichida). Zona va zirh qoidasi bir xil.
+- Scope: `applyLookDelta` sensitivity — zoom'da multiplier; FOV `GameCanvas` kamerasida (render config'ga qo'y); spread scope'da kamayadi.
+- First-person qurol modeli: original low-poly (D-009), soya tashlamasin (statik shadow map, D-027) yoki `needsUpdate` namunasi.
+
+TASK 007 dan qolgan (Phase 5 bilan): o'yinchi HP/o'limi + spectator kamera, harakatlanuvchi hitbox'lar (har tick poza, cho'kish).
 
 TASK 005 qoldig'i (shoshilinch emas):
 - 005.13 BR-016 tooling (Low).
@@ -21,7 +24,7 @@ TASK 005 qoldig'i (shoshilinch emas):
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 143/143 test, e2e 46/46).
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 180/180 test, e2e 53/53).
 3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play`; avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
@@ -40,11 +43,16 @@ TASK 005 qoldig'i (shoshilinch emas):
 - `apps/web/AGENTS.md` — Next.js avtomatik fayli (D-025), o'chirma.
 - Kontent original (D-009): jamoalar Hujumchilar/Himoyachilar, xaritalar original layout, real o'yin nomi/asset'lari ishlatilmaydi.
 - E2E `KNOWN_WARNINGS` faqat `THREE.Clock` (BR-004); yangi warning chiqsa — tekshir, allowlist'ga avtomatik qo'shma.
+- Zarar (D-029): yaxlitlash faqat `applyDamage` da; hitbox `setEnabled` nurga darhol (predicate), boshqa query'ga keyingi step'da.
+- E2E oqimi: 1-o'q o'rta nishon boshiga (dubulg'a → 12 HP), 2-o'q o'ldiradi; keyingi spray o'lik nishondan o'tib devorga tegadi.
+  O'rta nishon zirhi/joyi o'zgarsa — e2e va runtime testlarini qayta ko'r.
 
 ## Avtomatik tekshirilmagan (qo'lda sinash kerak)
 Real sichqoncha hissi (DPI, flick — BR-001), fullscreen + Keyboard Lock (Ctrl+W), turli brauzerlar (Safari/Firefox), past FPS qurilmalar.
 
 ## Tarix
+- **S-003 handoff:** "Phase 2 — TASK 007 (hitbox, HP/armor, o'lim, kill feed)." → S-004 da foydalanuvchi "ishni davom et" dedi,
+  TASK 007 bajarildi (D-029), 0.3.0.
 - **S-002 handoff:** "Phase 2, TASK 006 dan (bo'linish tasdiqlanmagan)." → S-003 da foydalanuvchi bo'linishni tasdiqladi
   ("ok endi keyingilariga o't"), TASK 006 bajarildi, 0.2.0.
 - **S-001 handoff:** "TASK 005 — audit tuzatishlari, foydalanuvchi tasdig'i bilan; keyin Phase 2." → S-002 da foydalanuvchi

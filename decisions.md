@@ -200,3 +200,30 @@
 - **Cheklovlar / keyingi:** o'q boshlanishi tick pozitsiyasidagi ko'z, kamera esa interpolatsiyalangan (≤ 1 tick, yugurishda ~6 sm);
   multiplayer'da o'q egasining o'z hitbox'i chiqarib tashlanadi va bosh/tana/oyoq hitbox'lari bo'ladi — TASK 007.
   Mashq nishoni hozircha bitta hitbox (0.5 × 1.8 × 0.3 m) + player clip; vizual maket hitbox ichida (test).
+
+## D-029 — Zarar modeli: hitbox zonalari, zirh/dubulg'a, nishon o'limi va kill feed
+- **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (TASK 007)
+- **Qaror:**
+  - Zonalar: `head` / `chest` / `stomach` / `legs` (`shared/types/combat.ts`). Multiplikatorlar (`DEFAULT_COMBAT_CONFIG`): bosh ×4,
+    ko'krak ×1, qorin ×1.25, oyoq ×0.75 — masofa bo'yicha kamayishdan keyin, zirhdan oldin qo'llanadi (`resolveShot`).
+  - Zirh (`applyDamage`, `game-logic/combat`, sof funksiya): ko'krak/qorin — tana zirhi, bosh — dubulg'a (zirh > 0 bo'lsa), oyoq —
+    himoyasiz. Himoyalangan zonada sog'liqqa `armorPenetration` ulushi o'tadi (qurol xususiyati: AR-7 0.77, P-9 0.52), qolganini zirh
+    yutadi va har yutilgan zarar uchun 0.5 ball yo'qotadi; zirh yetmasa, faqat to'lay oladigan qismini yutadi. HP butun son, har zarba
+    kamida 1; "yetkazilgan zarar" qolgan HP dan oshmaydi; o'lik tanaga zarba hech narsani o'zgartirmaydi.
+  - Hitbox'lar ma'lumot: `DEFAULT_TARGET_CONFIG.hitboxes` (lokal koordinata, zonalar ustma-ust, oraliqsiz, kesishmaydi — validator);
+    vizual maketning har bo'lagi o'z zonasi hitbox'i ichida (render testi). Player clip alohida, o'zgarmagan.
+  - Physics: hitbox `zone` ni qaytaradi; `setEnabled(false)` (o'lik tana). Rapier query BVH faqat `step()` da yangilanadi
+    (tekshirildi: probe), shuning uchun o'q nuri o'chirilgan hitbox'lar va o'q egasining hitbox'larini (`ignoreTargetId`)
+    filter predicate bilan **darhol** o'tkazib yuboradi.
+  - Mashq nishonlari "dushman" vazifasini bajaradi: HP 100, xaritadagi zirh/dubulg'a (`TargetSpawn.armor/helmet`: yaqin — yo'q,
+    o'rta — zirh + dubulg'a, uzoq — zirh). O'lganda hitbox'lar o'chadi, 3 s dan keyin to'liq HP/zirh bilan turadi (hitbox'lar step'dan
+    oldin yoqiladi). Kill hodisasi (`onKill`) → kill feed (5 ta, 5 s), hit marker turi (oddiy / bosh / o'ldirish).
+  - Render: o'lgan nishon orqaga, yer sathidagi orqa qirra atrofida yiqiladi (yerga kirmaydi — test), respawn'da qayta turadi.
+    D-027 kengaytmasi: soya xaritasi faqat nishon harakatlanayotgan kadrlarda qayta chiziladi (`needsUpdate`).
+- **Sabab:** janr standarti (bosh — xavfli, zirh — iqtisodiy qaror); sof funksiya server va client'da bir xil; zonalar ma'lumot sifatida
+  bo'lgani uchun o'yinchi/bot hitbox'lari ham shu tizimga tushadi.
+- **Rad etilgan:** bitta hitbox + y balandligi bo'yicha zona aniqlash (qiyshiq/cho'kkan tanada noto'g'ri); `collider.setEnabled` ning
+  o'zi (keyingi step'gacha nur hali tegadi); zirhni foiz bilan kamaytirish (zirh ballari tugashi modellashtirilmaydi).
+- **Balans:** AR-7 bilan 36 m dan dubulg'asiz boshga bitta o'q — o'lim, dubulg'ali boshga — 12 HP qoladi (unit test). O'yin sinovida sozlanadi.
+- **Keyingi:** o'yinchi/bot uchun harakatlanuvchi hitbox'lar (har tick poza, cho'kish) va o'yinchi o'limi + spectator kamera — Phase 5
+  (bot'lar, o'yinchiga zarar manbai paydo bo'lganda).
