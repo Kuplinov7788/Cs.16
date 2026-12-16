@@ -1,4 +1,5 @@
 import type { Vec3 } from '../math/vec3';
+import type { HitZone } from './combat';
 import type { SurfaceMaterial } from './map';
 
 /** Result of one bullet ray. */
@@ -10,6 +11,8 @@ export interface BulletHit {
   readonly surface: SurfaceMaterial | null;
   /** Id of the target/hitbox owner that was hit, or null for world geometry. */
   readonly targetId: string | null;
+  /** Body zone of the hitbox that was hit, or null for world geometry. */
+  readonly zone: HitZone | null;
 }
 
 /**
@@ -17,6 +20,9 @@ export interface BulletHit {
  * `CharacterCollider`): game-physics implements it with Rapier, tests with a fake.
  */
 export interface HitscanWorld {
-  /** Closest hit of a bullet ray (world geometry and hitboxes, never movement capsules). */
-  castBullet(origin: Vec3, direction: Vec3, maxDistance: number): BulletHit | null;
+  /**
+   * Closest hit of a bullet ray (world geometry and enabled hitboxes, never movement capsules).
+   * Hitboxes owned by `ignoreTargetId` (the shooter) are passed through.
+   */
+  castBullet(origin: Vec3, direction: Vec3, maxDistance: number, ignoreTargetId?: string): BulletHit | null;
 }

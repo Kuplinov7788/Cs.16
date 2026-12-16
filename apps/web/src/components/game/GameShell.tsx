@@ -41,13 +41,16 @@ export function GameShell() {
     });
     input.attach(container);
     inputRef.current = input;
+    const hud = useHudStore.getState();
+    hud.reset(); // no hit marker or kill feed left over from a previous game
 
     GameRuntime.create({
       mapId: 'training',
       input,
       settings: selectUserSettings(useSettingsStore.getState()),
-      onHudUpdate: (hud) => useHudStore.getState().setHud(hud),
-      onTargetHit: () => useHudStore.getState().registerHit(),
+      onHudUpdate: (snapshot) => hud.setHud(snapshot),
+      onTargetHit: (e) => hud.registerHit(e.killed ? 'kill' : e.zone === 'head' ? 'headshot' : 'hit'),
+      onKill: (e) => hud.pushKill(e, performance.now()),
     })
       .then((rt) => {
         if (cancelled) {

@@ -44,13 +44,17 @@ export interface MapEnvironment {
   readonly shadowExtent: number;
 }
 
-/** Training target (dummy) placement. */
+/** Training target (dummy) placement and protection. */
 export interface TargetSpawn {
   readonly id: string;
   /** Feet position. */
   readonly position: Vec3;
   /** Facing direction, radians (0 = -Z). */
   readonly yaw: number;
+  /** Body armor points (kevlar vest) at every (re)spawn, 0 – `CombatConfig.maxArmor`. Default 0. */
+  readonly armor?: number;
+  /** Wears a helmet (protects the head while armor > 0). Default false; needs armor. */
+  readonly helmet?: boolean;
 }
 
 export interface MapDefinition {

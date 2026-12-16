@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_COMBAT_CONFIG,
   DEFAULT_MOVEMENT_CONFIG,
   DEFAULT_PHYSICS_CONFIG,
   EMPTY_WEAPON_INPUT,
@@ -7,6 +8,7 @@ import {
   WEAPONS,
   degToRad,
   type BulletHit,
+  type HitZone,
   type HitscanWorld,
   type Vec3,
   type WeaponInput,
@@ -221,29 +223,61 @@ describe('resolveShot', () => {
     origin: { x: 0, y: 1.6, z: 0 },
     direction: { x: 0, y: 0, z: -1 },
     damage: 32,
+    armorPenetration: 0.77,
     falloffPer10m: 0.97,
     rangeMeters: 150,
     shotIndex: 0,
   };
-  const worldReturning = (hit: BulletHit | null): HitscanWorld & { calls: number[] } => {
-    const calls: number[] = [];
-    return { calls, castBullet: (_o, _d, max) => (calls.push(max), hit) };
+  const worldReturning = (hit: BulletHit | null) => {
+    const calls: { max: number; ignore: string | undefined }[] = [];
+    const world: HitscanWorld = { castBullet: (_o, _d, max, ignore) => (calls.push({ max, ignore }), hit) };
+    return { world, calls };
   };
+  const targetHit = (zone: HitZone, distance = 20): BulletHit => ({
+    point: { x: 0, y: 1.6, z: -distance },
+    normal: { x: 0, y: 0, z: 1 },
+    distance,
+    surface: null,
+    targetId: 'dummy',
+    zone,
+  });
 
   it('a target hit deals damage with distance falloff; the weapon range limits the ray', () => {
-    const world = worldReturning({ point: { x: 0, y: 1.6, z: -20 }, normal: { x: 0, y: 0, z: 1 }, distance: 20, surface: null, targetId: 'dummy' });
-    const result = resolveShot(shot, world);
-    expect(result.damage).toBe(Math.round(32 * 0.97 ** 2)); // 30
-    expect(world.calls).toEqual([150]);
+    const { world, calls } = worldReturning(targetHit('chest'));
+    expect(resolveShot(shot, world).damage).toBeCloseTo(32 * 0.97 ** 2, 9);
+    expect(calls).toEqual([{ max: 150, ignore: undefined }]);
+  });
+
+  it('the hit zone scales the damage (head ×4, stomach ×1.25, legs ×0.75)', () => {
+    const base = damageAtDistance(32, 0.97, 20);
+    const m = DEFAULT_COMBAT_CONFIG.zoneMultipliers;
+    for (const zone of ['head', 'chest', 'stomach', 'legs'] as const) {
+      expect(resolveShot(shot, worldReturning(targetHit(zone)).world).damage, zone).toBeCloseTo(base * m[zone], 9);
+    }
+    const custom = { ...DEFAULT_COMBAT_CONFIG, zoneMultipliers: { ...m, head: 2 } };
+    expect(resolveShot(shot, worldReturning(targetHit('head')).world, { combat: custom }).damage).toBeCloseTo(base * 2, 9);
+  });
+
+  it("passes the shooter's id so the bullet ignores the shooter's own hitboxes", () => {
+    const { world, calls } = worldReturning(null);
+    resolveShot(shot, world, { ignoreTargetId: 'player' });
+    expect(calls[0]?.ignore).toBe('player');
   });
 
   it('world geometry and misses deal no damage', () => {
-    expect(resolveShot(shot, worldReturning({ point: shot.origin, normal: shot.direction, distance: 3, surface: 'concrete', targetId: null })).damage).toBe(0);
-    expect(resolveShot(shot, worldReturning(null))).toMatchObject({ hit: null, damage: 0 });
+    const wall: BulletHit = { point: shot.origin, normal: shot.direction, distance: 3, surface: 'concrete', targetId: null, zone: null };
+    expect(resolveShot(shot, worldReturning(wall).world).damage).toBe(0);
+    expect(resolveShot(shot, worldReturning(null).world)).toMatchObject({ hit: null, damage: 0 });
   });
 
-  it('damageAtDistance never drops below 1', () => {
+  it('damageAtDistance: full damage up close, exponential falloff with distance', () => {
     expect(damageAtDistance(32, 0.97, 0)).toBe(32);
-    expect(damageAtDistance(5, 0.5, 1000)).toBe(1);
+    expect(damageAtDistance(32, 0.97, -5)).toBe(32);
+    expect(damageAtDistance(32, 0.5, 20)).toBeCloseTo(8, 9);
+  });
+
+  it('shots carry the weapon armor penetration', () => {
+    const { shots } = stepWeapons(fresh(), input({ attackPressed: true }), aim, ctx, DT);
+    expect(shots[0]?.armorPenetration).toBe(RIFLE.armorPenetration);
   });
 });

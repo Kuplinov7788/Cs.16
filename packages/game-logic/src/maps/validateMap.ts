@@ -1,7 +1,7 @@
-import { isFiniteVec3, type MapDefinition } from '@tactical/shared';
+import { DEFAULT_COMBAT_CONFIG, isFiniteVec3, type CombatConfig, type MapDefinition } from '@tactical/shared';
 
 /** Returns a list of human-readable problems (empty = valid). Cheap; run in tests for every map. */
-export const validateMapDefinition = (map: MapDefinition): string[] => {
+export const validateMapDefinition = (map: MapDefinition, combat: CombatConfig = DEFAULT_COMBAT_CONFIG): string[] => {
   const problems: string[] = [];
   const ids = new Set<string>();
   if (map.spawns.length === 0) problems.push('map has no spawn points');
@@ -43,6 +43,11 @@ export const validateMapDefinition = (map: MapDefinition): string[] => {
       continue;
     }
     if (target.position.y <= map.killY) problems.push(`target "${target.id}" is below killY`);
+    const armor = target.armor ?? 0;
+    if (!Number.isInteger(armor) || armor < 0 || armor > combat.maxArmor) {
+      problems.push(`target "${target.id}" armor must be an integer in 0…${combat.maxArmor}`);
+    }
+    if (target.helmet && armor === 0) problems.push(`target "${target.id}" has a helmet without armor`);
     const p = { x: target.position.x, y: target.position.y + 0.1, z: target.position.z };
     for (const solid of map.solids) {
       if (solid.rotation || solid.collision === false) continue;

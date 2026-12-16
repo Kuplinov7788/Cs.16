@@ -1,3 +1,4 @@
+export * from './combat';
 export * from './controls';
 export * from './mouse';
 export * from './movement';

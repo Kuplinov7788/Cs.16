@@ -1,6 +1,7 @@
 export * from './config';
 export * from './math/vec3';
 export * from './types/character';
+export * from './types/combat';
 export * from './types/hitscan';
 export * from './types/input';
 export * from './types/map';

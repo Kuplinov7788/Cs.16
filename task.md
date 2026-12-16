@@ -93,6 +93,22 @@
 - [x] 006.5 Runtime + input: otish tick'da, hit/impact hodisalari, HUD/debug snapshot, kamera recoil; sichqoncha tugmalari; testlar — `4681eae`
 - [x] 006.6 Render + UI: nishon modellari (hit flash), o'q izlari, ammo paneli, hit marker, boshqaruv ro'yxati — `4681eae`
 - [x] 006.7 E2E: otish, ammo, reload, almashtirish, nishonga tegish, devordagi iz (`4681eae`); hujjatlar, 0.2.0
+
+### TASK 007 — Hitbox zonalari, HP/armor zarar modeli, nishon o'limi/respawn, kill feed
+> Qaror: D-029. O'yinchi o'limi + spectator kamera — o'yinchiga zarar beradigan manba (bot'lar, Phase 5) bilan.
+- [ ] 007.1 `shared`: `HitZone` (bosh/ko'krak/qorin/oyoq), `CombatConfig` (zona multiplikatorlari, zirh qamrovi, zirh narxi),
+      qurol `armorPenetration`, nishon zonalari maketi + respawn vaqti, `TargetSpawn.armor/helmet`; validatorlar va testlar
+- [ ] 007.2 `game-logic`: `HealthState`, `applyDamage` (zona × zirh/dubulg'a, o'lim), `resolveShot` zona multiplikatori va
+      `ignoreTargetId`; xarita validatsiyasi (zirh); unit testlar
+- [ ] 007.3 `game-physics`: zonali hitbox (`zone` natijada), `setEnabled`, `castBullet` o'chirilgan hitbox va o'q egasini
+      o'tkazib yuboradi (darhol, step kutmasdan); real Rapier testlari
+- [ ] 007.4 Runtime: nishonlar HP/zirh bilan, zonali hitbox'lar, o'lim (hitbox o'chadi), respawn taymeri, kill hodisasi,
+      HUD/debug snapshot; integratsiya testlari
+- [ ] 007.5 Render + UI: nishon maketi zonalar bo'yicha (zirh/dubulg'a variantlari), yiqilish/turish animatsiyasi (soya shu
+      paytda yangilanadi), HUD: zona va nishon HP/zirh, kill feed, hit marker turlari; maket testi
+- [ ] 007.6 E2E (boshga tegish, zirh, o'ldirish, kill feed, respawn), hujjatlar, 0.3.0
+
+### Phase 2 — funksiyalar ro'yxati
 - [x] Qurol config tizimi (damage, fire rate, spread, recoil, magazine, price, speed modifier) — TASK 006
 - [x] Hitscan otish (`PhysicsWorld.castBullet`, `WORLD | HITBOX`) — TASK 006
 - [x] Recoil pattern + spread (harakat/crouch/havo ta'siri) — TASK 006

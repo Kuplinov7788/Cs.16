@@ -356,17 +356,17 @@ describe('visual-only and clip solids', () => {
 });
 
 describe('hitscan targets (TASK 006)', () => {
-  const dummy = { targetId: 'dummy', center: { x: 0, y: 0.9, z: -10 }, halfExtents: { x: 0.25, y: 0.9, z: 0.15 } };
+  const dummy = { targetId: 'dummy', zone: 'chest' as const, center: { x: 0, y: 0.9, z: -10 }, halfExtents: { x: 0.25, y: 0.9, z: 0.15 } };
 
   it('a bullet ray reports the hitbox owner; world geometry has no target id', async () => {
     const p = await create([box('wall', { x: 0, y: 1, z: -20 }, { x: 6, y: 2, z: 0.4 })]);
     p.createHitbox(dummy);
     p.refreshQueries();
     const hit = p.castBullet({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 100);
-    expect(hit).toMatchObject({ targetId: 'dummy', surface: null });
+    expect(hit).toMatchObject({ targetId: 'dummy', zone: 'chest', surface: null });
     expect(hit!.distance).toBeCloseTo(10 - 0.15, 3);
     const wall = p.castBullet({ x: 2, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 100);
-    expect(wall).toMatchObject({ targetId: null, surface: 'concrete' });
+    expect(wall).toMatchObject({ targetId: null, zone: null, surface: 'concrete' });
     expect(p.castBullet({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 5)).toBeNull(); // out of range
   });
 
@@ -407,5 +407,59 @@ describe('hitscan targets (TASK 006)', () => {
     handle.dispose(); // idempotent
     p.refreshQueries();
     expect(p.castBullet({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 100)).toBeNull();
+  });
+});
+
+describe('hit zones, disabled hitboxes, shooter exclusion (TASK 007)', () => {
+  const ORIGIN = { x: 0, y: 1, z: 0 };
+  const FORWARD = { x: 0, y: 0, z: -1 };
+  /** Two stacked zones of one body 10 m ahead, a wall behind it. */
+  const body = async () => {
+    const p = await create([box('wall', { x: 0, y: 1, z: -20 }, { x: 6, y: 2, z: 0.4 })]);
+    const half = { x: 0.25, y: 0.5, z: 0.15 };
+    const legs = p.createHitbox({ targetId: 'bot', zone: 'legs', center: { x: 0, y: 0.5, z: -10 }, halfExtents: half });
+    const chest = p.createHitbox({ targetId: 'bot', zone: 'chest', center: { x: 0, y: 1.5, z: -10 }, halfExtents: half });
+    p.refreshQueries();
+    return { p, legs, chest };
+  };
+
+  it('reports the zone of the hitbox that was hit', async () => {
+    const { p } = await body();
+    expect(p.castBullet({ x: 0, y: 0.5, z: 0 }, FORWARD, 100)).toMatchObject({ targetId: 'bot', zone: 'legs' });
+    expect(p.castBullet({ x: 0, y: 1.5, z: 0 }, FORWARD, 100)).toMatchObject({ targetId: 'bot', zone: 'chest' });
+  });
+
+  it('a disabled hitbox is passed through at once (no step needed) and is hit again when re-enabled', async () => {
+    const { p, legs, chest } = await body();
+    chest.setEnabled(false);
+    legs.setEnabled(false);
+    expect(chest.enabled).toBe(false);
+    const through = p.castBullet({ x: 0, y: 1.5, z: 0 }, FORWARD, 100);
+    expect(through).toMatchObject({ targetId: null, surface: 'concrete' });
+    expect(through!.distance).toBeCloseTo(19.8, 3);
+    p.step();
+    expect(p.castBullet(ORIGIN, FORWARD, 100)?.targetId).toBeNull();
+    chest.setEnabled(true);
+    p.step(); // a re-enabled collider returns to the query BVH on the next step
+    expect(p.castBullet({ x: 0, y: 1.5, z: 0 }, FORWARD, 100)).toMatchObject({ targetId: 'bot', zone: 'chest' });
+    expect(p.castBullet({ x: 0, y: 0.5, z: 0 }, FORWARD, 100)?.targetId).toBeNull(); // legs still disabled
+  });
+
+  it("the shooter's own hitboxes are ignored, other bodies behind them are still hit", async () => {
+    const { p } = await body();
+    p.createHitbox({ targetId: 'enemy', zone: 'head', center: { x: 0, y: 1.5, z: -15 }, halfExtents: { x: 0.2, y: 0.2, z: 0.2 } });
+    p.refreshQueries();
+    const from = { x: 0, y: 1.5, z: 0 };
+    expect(p.castBullet(from, FORWARD, 100)?.targetId).toBe('bot');
+    expect(p.castBullet(from, FORWARD, 100, 'bot')).toMatchObject({ targetId: 'enemy', zone: 'head' });
+    expect(p.raycast(from, FORWARD, 100, { ignoreTargetId: 'bot' })?.targetId).toBe('enemy');
+  });
+
+  it('setEnabled after dispose is a no-op', async () => {
+    const { p, chest } = await body();
+    chest.dispose();
+    expect(() => chest.setEnabled(false)).not.toThrow();
+    p.refreshQueries();
+    expect(p.castBullet({ x: 0, y: 1.5, z: 0 }, FORWARD, 100)?.targetId).toBeNull();
   });
 });

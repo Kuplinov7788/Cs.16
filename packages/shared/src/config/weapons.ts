@@ -32,8 +32,10 @@ export interface WeaponDefinition {
   readonly slot: WeaponSlot;
   readonly category: 'rifle' | 'pistol';
   readonly fireMode: FireMode;
-  /** Damage of one bullet at point-blank range, before hitbox and armor modifiers (TASK 007). */
+  /** Damage of one bullet at point-blank range, before the hit-zone multiplier and armor (D-029). */
   readonly damage: number;
+  /** Share of the damage that reaches health through armor or a helmet, (0, 1] (D-029). */
+  readonly armorPenetration: number;
   /** Damage multiplier per 10 m of distance (1 = no falloff). */
   readonly falloffPer10m: number;
   /** Maximum bullet distance, m. */
@@ -69,6 +71,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDefinition>> = Object.free
     category: 'rifle',
     fireMode: 'automatic',
     damage: 32,
+    armorPenetration: 0.77,
     falloffPer10m: 0.97,
     rangeMeters: 150,
     fireIntervalSeconds: 0.1, // 600 rounds per minute
@@ -107,6 +110,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDefinition>> = Object.free
     category: 'pistol',
     fireMode: 'semi',
     damage: 26,
+    armorPenetration: 0.52,
     falloffPer10m: 0.92,
     rangeMeters: 80,
     fireIntervalSeconds: 0.16,
@@ -156,6 +160,7 @@ export const validateWeaponDefinition = (w: WeaponDefinition): string[] => {
   for (const [name, value] of nonNegative) if (!(value >= 0) || !Number.isFinite(value)) problems.push(`${w.id}: ${name} must be >= 0`);
   if (!Number.isInteger(w.magazineSize) || !Number.isInteger(w.reserveAmmo)) problems.push(`${w.id}: ammo must be integer`);
   if (!(w.falloffPer10m > 0 && w.falloffPer10m <= 1)) problems.push(`${w.id}: falloffPer10m must be in (0, 1]`);
+  if (!(w.armorPenetration > 0 && w.armorPenetration <= 1)) problems.push(`${w.id}: armorPenetration must be in (0, 1]`);
   if (!(w.spread.crouchMultiplier > 0 && w.spread.crouchMultiplier <= 1)) problems.push(`${w.id}: crouchMultiplier must be in (0, 1]`);
   if (w.recoil.pattern.length === 0) problems.push(`${w.id}: recoil pattern is empty`);
   if (!(w.recoil.loopFrom >= 0 && w.recoil.loopFrom < w.recoil.pattern.length)) problems.push(`${w.id}: recoil.loopFrom out of range`);

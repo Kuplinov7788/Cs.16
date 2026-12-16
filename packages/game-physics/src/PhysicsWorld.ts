@@ -5,6 +5,7 @@ import {
   quatFromEulerXYZ,
   type BulletHit,
   type CharacterPhysicsConfig,
+  type HitZone,
   type HitscanWorld,
   type MapDefinition,
   type PhysicsConfig,
@@ -33,6 +34,12 @@ const DEFAULT_PROJECTILE_ANGULAR_DAMPING = 0.5;
 
 const copyVec = (v: { x: number; y: number; z: number }): Vec3 => ({ x: v.x, y: v.y, z: v.z });
 
+interface HitboxEntry {
+  readonly targetId: string;
+  readonly zone: HitZone;
+  enabled: boolean;
+}
+
 /**
  * Physics world for one match or one local session. React/three independent; runs in the browser
  * and in Node.js (server-authoritative simulation, D-004).
@@ -42,7 +49,7 @@ const copyVec = (v: { x: number; y: number; z: number }): Vec3 => ({ x: v.x, y: 
 export class PhysicsWorld implements HitscanWorld {
   readonly world: World;
   private readonly surfaceByCollider = new Map<number, SurfaceMaterial>();
-  private readonly targetByCollider = new Map<number, string>();
+  private readonly hitboxByCollider = new Map<number, HitboxEntry>();
   private staticBody: RigidBody | null = null;
   private staticColliderHandles: number[] = [];
   private disposed = false;
@@ -150,6 +157,15 @@ export class PhysicsWorld implements HitscanWorld {
     const exclude =
       options.excludeColliderHandle === undefined ? undefined : this.world.getCollider(options.excludeColliderHandle);
     const flags = options.includeSensors ? undefined : this.rapier.QueryFilterFlags.EXCLUDE_SENSORS;
+    // Disabled hitboxes stay in the query BVH until the next step, so they are filtered here (immediately).
+    const ignore = options.ignoreTargetId;
+    const predicate =
+      this.hitboxByCollider.size === 0
+        ? undefined
+        : (collider: Collider): boolean => {
+            const box = this.hitboxByCollider.get(collider.handle);
+            return !box || (box.enabled && box.targetId !== ignore);
+          };
     const hit = this.world.castRayAndGetNormal(
       ray,
       maxDistance,
@@ -157,42 +173,69 @@ export class PhysicsWorld implements HitscanWorld {
       flags,
       options.groups ?? CollisionGroups.bulletQuery,
       exclude ?? undefined,
+      undefined,
+      predicate,
     );
     if (!hit) return null;
     const t = hit.timeOfImpact;
+    const box = this.hitboxByCollider.get(hit.collider.handle);
     return {
       point: { x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t },
       normal: copyVec(hit.normal),
       distance: t,
       colliderHandle: hit.collider.handle,
       surface: this.surfaceOf(hit.collider.handle),
-      targetId: this.targetByCollider.get(hit.collider.handle) ?? null,
+      targetId: box?.targetId ?? null,
+      zone: box?.zone ?? null,
     };
   }
 
-  /** Bullet ray against world geometry and hitboxes (implements `HitscanWorld` for game-logic). */
-  castBullet(origin: Vec3, direction: Vec3, maxDistance: number): BulletHit | null {
-    const hit = this.raycast(origin, direction, maxDistance, { groups: CollisionGroups.bulletQuery });
+  /**
+   * Bullet ray against world geometry and enabled hitboxes (implements `HitscanWorld` for game-logic).
+   * Hitboxes of `ignoreTargetId` (the shooter) are passed through.
+   */
+  castBullet(origin: Vec3, direction: Vec3, maxDistance: number, ignoreTargetId?: string): BulletHit | null {
+    const hit = this.raycast(origin, direction, maxDistance, {
+      groups: CollisionGroups.bulletQuery,
+      ...(ignoreTargetId === undefined ? {} : { ignoreTargetId }),
+    });
     if (!hit) return null;
-    return { point: hit.point, normal: hit.normal, distance: hit.distance, surface: hit.surface, targetId: hit.targetId };
+    return {
+      point: hit.point,
+      normal: hit.normal,
+      distance: hit.distance,
+      surface: hit.surface,
+      targetId: hit.targetId,
+      zone: hit.zone,
+    };
   }
 
   /**
-   * Static damage hitbox reported as `targetId` by bullet rays. Call `refreshQueries()` (or step) before
-   * raycasting against a newly created hitbox.
+   * Static damage hitbox of one body zone, reported as `targetId` + `zone` by bullet rays. Call
+   * `refreshQueries()` (or step) before raycasting against a newly created hitbox.
    */
   createHitbox(options: HitboxOptions): HitboxHandle {
     this.assertAlive();
     const collider = this.createBox(options, CollisionGroups.hitbox);
-    this.targetByCollider.set(collider.handle, options.targetId);
+    const entry: HitboxEntry = { targetId: options.targetId, zone: options.zone, enabled: true };
+    this.hitboxByCollider.set(collider.handle, entry);
     let removed = false;
     return {
       colliderHandle: collider.handle,
       targetId: options.targetId,
+      zone: options.zone,
+      get enabled() {
+        return entry.enabled;
+      },
+      setEnabled: (enabled: boolean) => {
+        if (removed || this.disposed || entry.enabled === enabled) return;
+        entry.enabled = enabled;
+        collider.setEnabled(enabled);
+      },
       dispose: () => {
         if (removed || this.disposed) return;
         removed = true;
-        this.targetByCollider.delete(collider.handle);
+        this.hitboxByCollider.delete(collider.handle);
         this.world.removeCollider(collider, false);
       },
     };
@@ -280,7 +323,7 @@ export class PhysicsWorld implements HitscanWorld {
     if (this.disposed) return;
     this.disposed = true;
     this.surfaceByCollider.clear();
-    this.targetByCollider.clear();
+    this.hitboxByCollider.clear();
     this.staticColliderHandles = [];
     this.staticBody = null;
     this.world.free();

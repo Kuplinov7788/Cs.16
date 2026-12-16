@@ -1,4 +1,5 @@
 import type {
+  HitZone,
   MovementInput,
   Stance,
   SurfaceMaterial,
@@ -26,11 +27,33 @@ export interface ImpactMark {
   readonly onTarget: boolean;
 }
 
+/** Id of the local player in kill events (the single-player runtime has exactly one shooter). */
+export const LOCAL_PLAYER_ID = 'player';
+
 /** Emitted synchronously when a bullet hits a target (hit marker, target flash). */
 export interface TargetHitEvent {
   readonly targetId: string;
+  readonly zone: HitZone;
+  /** Health removed by this hit (after the zone multiplier and armor). */
   readonly damage: number;
+  readonly armorDamage: number;
   readonly distance: number;
+  /** This hit took the target's last health point. */
+  readonly killed: boolean;
+  /** Target's health and armor after the hit. */
+  readonly health: number;
+  readonly armor: number;
+}
+
+/** Emitted synchronously when a body is killed (kill feed). */
+export interface KillEvent {
+  /** Increments with every kill of the session (stable React key). */
+  readonly seq: number;
+  readonly killerId: string;
+  readonly victimId: string;
+  readonly weaponId: WeaponId;
+  readonly headshot: boolean;
+  readonly tick: number;
 }
 
 /** Camera transform for rendering (interpolated between fixed ticks). */
@@ -58,6 +81,11 @@ export interface HudSnapshot {
   /** Last target hit (rounded), or null before the first hit. */
   readonly lastHitDamage: number | null;
   readonly lastHitDistance: number | null;
+  readonly lastHitZone: HitZone | null;
+  /** Current state of the last target hit (it updates when the target respawns), or null. */
+  readonly lastTargetId: string | null;
+  readonly lastTargetHealth: number | null;
+  readonly lastTargetArmor: number | null;
 }
 
 /** Read-only state exposed to the `?debug=1` hook and e2e tests. */
@@ -87,6 +115,11 @@ export interface DebugSnapshot {
   readonly shotsFired: number;
   /** Hits per target id. */
   readonly targetHits: Readonly<Record<string, number>>;
+  /** Health, armor and life of every training target. */
+  readonly targets: Readonly<Record<string, { readonly health: number; readonly armor: number; readonly alive: boolean }>>;
+  readonly lastHitZone: HitZone | null;
+  /** Kills by the local player. */
+  readonly kills: number;
   /** Total bullet impacts recorded (including ones already dropped from the ring buffer). */
   readonly impacts: number;
 }

@@ -1,4 +1,5 @@
 import {
+  DEFAULT_COMBAT_CONFIG,
   DEFAULT_MOUSE_CONFIG,
   DEFAULT_MOVEMENT_CONFIG,
   DEFAULT_PHYSICS_CONFIG,
@@ -11,12 +12,17 @@ import {
   lerp,
   parseUserSettings,
   quatFromEulerXYZ,
+  rotateVec3ByQuat,
+  type CombatConfig,
+  type HitZone,
   type MapDefinition,
   type MouseConfig,
   type MovementConfig,
   type PhysicsConfig,
   type PlayerMovementState,
   type SpawnPoint,
+  type TargetConfig,
+  type TargetSpawn,
   type UserSettings,
   type Vec3,
   type WeaponDefinition,
@@ -24,15 +30,19 @@ import {
 } from '@tactical/shared';
 import {
   activeWeaponId,
+  applyDamage,
   applyLookDelta,
+  createHealthState,
   createMovementState,
   createWeaponsState,
   eyeHeightFor,
   getMapDefinition,
+  isAlive,
   resolveShot,
   stepMovement,
   stepWeapons,
   weaponSpeedScale,
+  type HealthState,
   type LookAngles,
   type MapId,
   type MovementContext,
@@ -40,8 +50,17 @@ import {
   type WeaponContext,
   type WeaponsState,
 } from '@tactical/game-logic';
-import { FixedTimestep, PhysicsWorld, type CharacterBody } from '@tactical/game-physics';
-import type { CameraPose, DebugSnapshot, HudSnapshot, ImpactMark, InputSource, TargetHitEvent } from './types';
+import { FixedTimestep, PhysicsWorld, type CharacterBody, type HitboxHandle } from '@tactical/game-physics';
+import {
+  LOCAL_PLAYER_ID,
+  type CameraPose,
+  type DebugSnapshot,
+  type HudSnapshot,
+  type ImpactMark,
+  type InputSource,
+  type KillEvent,
+  type TargetHitEvent,
+} from './types';
 
 export interface GameRuntimeOptions {
   readonly mapId: MapId;
@@ -61,13 +80,30 @@ export interface GameRuntimeOptions {
   readonly seed?: number;
   /** Called synchronously when a bullet hits a target. */
   readonly onTargetHit?: (event: TargetHitEvent) => void;
+  /** Called synchronously when a target is killed (kill feed). */
+  readonly onKill?: (event: KillEvent) => void;
+  readonly combat?: CombatConfig;
+  readonly targetConfig?: TargetConfig;
 }
 
 const DEFAULT_SPREAD_SEED = 1;
 
-interface TargetStats {
+/** A training target: zone hitboxes, health/armor and its death/respawn ticks (D-029). */
+interface TargetRuntime {
+  readonly spawn: TargetSpawn;
+  readonly hitboxes: readonly HitboxHandle[];
+  health: HealthState;
   hits: number;
-  lastHitTick: number;
+  lastHitTick: number | null;
+  diedTick: number | null;
+  respawnedTick: number | null;
+}
+
+interface LastHit {
+  readonly targetId: string;
+  readonly damage: number;
+  readonly distance: number;
+  readonly zone: HitZone;
 }
 
 const DEFAULT_HUD_INTERVAL = 0.1;
@@ -93,11 +129,14 @@ export class GameRuntime {
   private readonly weaponCtx: WeaponContext;
   private readonly loadout: readonly WeaponId[];
   private weapons: WeaponsState;
-  private readonly targetStats = new Map<string, TargetStats>();
+  private readonly combat: CombatConfig;
+  private readonly targetConfig: TargetConfig;
+  private readonly targets = new Map<string, TargetRuntime>();
   private readonly impactMarks: ImpactMark[] = [];
   private impactCount = 0;
   private shotsFired = 0;
-  private lastHit: { damage: number; distance: number } | null = null;
+  private kills = 0;
+  private lastHit: LastHit | null = null;
   private alpha = 0;
   private tickCount = 0;
   private respawnCount = 0;
@@ -129,6 +168,8 @@ export class GameRuntime {
     this.ctx = { movement: options.movement ?? DEFAULT_MOVEMENT_CONFIG, physics: physics.config };
     this.mouse = options.mouse ?? DEFAULT_MOUSE_CONFIG;
     this.settings = parseUserSettings(options.settings);
+    this.combat = options.combat ?? DEFAULT_COMBAT_CONFIG;
+    this.targetConfig = options.targetConfig ?? DEFAULT_TARGET_CONFIG;
     physics.loadMap(this.map);
     this.createTargets();
     this.character = physics.createCharacter(spawn.position);
@@ -170,6 +211,7 @@ export class GameRuntime {
     this.previousCrouch = this.state.crouchAmount;
     const speedScale = weaponSpeedScale(this.weapons, this.weaponCtx.weapons);
     this.state = stepMovement(this.state, input, this.character, this.ctx, dt, speedScale);
+    this.respawnTargets(); // before the step, so re-enabled hitboxes are in this tick's queries
     this.physics.step();
 
     // Weapons after movement: shots start at this tick's eye position.
@@ -189,7 +231,9 @@ export class GameRuntime {
       dt,
     );
     this.weapons = result.state;
-    for (const shot of result.shots) this.recordShot(resolveShot(shot, this.physics));
+    for (const shot of result.shots) {
+      this.recordShot(resolveShot(shot, this.physics, { combat: this.combat, ignoreTargetId: LOCAL_PLAYER_ID }));
+    }
 
     this.tickCount++;
     if (this.state.position.y < this.map.killY) this.respawn();
@@ -246,8 +290,20 @@ export class GameRuntime {
 
   /** Seconds since `targetId` was last hit (Infinity if never). */
   targetHitAge(targetId: string): number {
-    const stats = this.targetStats.get(targetId);
-    return stats ? (this.tickCount - stats.lastHitTick) * this.physics.fixedDelta : Number.POSITIVE_INFINITY;
+    const tick = this.targets.get(targetId)?.lastHitTick ?? null;
+    return tick === null ? Number.POSITIVE_INFINITY : (this.tickCount - tick) * this.physics.fixedDelta;
+  }
+
+  /** Seconds since `targetId` was killed (interpolated for smooth animation), or null while it is alive. */
+  targetDeathAge(targetId: string): number | null {
+    const tick = this.targets.get(targetId)?.diedTick ?? null;
+    return tick === null ? null : this.ageSince(tick);
+  }
+
+  /** Seconds since `targetId` last stood up again after a death (Infinity if it never died). */
+  targetRespawnAge(targetId: string): number {
+    const tick = this.targets.get(targetId)?.respawnedTick ?? null;
+    return tick === null ? Number.POSITIVE_INFINITY : this.ageSince(tick);
   }
 
   getHudSnapshot(): HudSnapshot {
@@ -258,8 +314,7 @@ export class GameRuntime {
       surface: this.state.surface,
       fps: this.fps,
       ...this.weaponHud(),
-      lastHitDamage: this.lastHit?.damage ?? null,
-      lastHitDistance: this.lastHit ? Math.round(this.lastHit.distance * 10) / 10 : null,
+      ...this.lastHitHud(),
     };
   }
 
@@ -280,7 +335,14 @@ export class GameRuntime {
       weapon: this.weaponDebug(),
       recoilPitch: this.weapons.recoil.pitch,
       shotsFired: this.shotsFired,
-      targetHits: Object.fromEntries([...this.targetStats].map(([id, s]) => [id, s.hits])),
+      targetHits: Object.fromEntries(
+        [...this.targets].filter(([, t]) => t.hits > 0).map(([id, t]) => [id, t.hits]),
+      ),
+      targets: Object.fromEntries(
+        [...this.targets].map(([id, t]) => [id, { health: t.health.health, armor: t.health.armor, alive: isAlive(t.health) }]),
+      ),
+      lastHitZone: this.lastHit?.zone ?? null,
+      kills: this.kills,
       impacts: this.impactCount,
     };
   }
@@ -301,37 +363,119 @@ export class GameRuntime {
     this.physics.dispose();
   }
 
-  /** Static hitbox + player clip for every training target of the map. */
+  /** Zone hitboxes + one player clip for every training target of the map. */
   private createTargets(): void {
-    const { width, height, depth } = DEFAULT_TARGET_CONFIG;
-    for (const target of this.map.targets ?? []) {
-      const box = {
-        center: { x: target.position.x, y: target.position.y + height / 2, z: target.position.z },
-        halfExtents: { x: width / 2, y: height / 2, z: depth / 2 },
-        rotation: quatFromEulerXYZ(0, target.yaw, 0),
+    const { width, height, depth } = this.targetConfig;
+    for (const spawn of this.map.targets ?? []) {
+      const rotation = quatFromEulerXYZ(0, spawn.yaw, 0);
+      const toWorld = (local: Vec3): Vec3 => {
+        const r = rotateVec3ByQuat(local, rotation);
+        return { x: spawn.position.x + r.x, y: spawn.position.y + r.y, z: spawn.position.z + r.z };
       };
-      this.physics.createHitbox({ ...box, targetId: target.id });
-      this.physics.createPlayerClip(box);
+      const hitboxes = this.targetConfig.hitboxes.map((zoneBox) =>
+        this.physics.createHitbox({
+          targetId: spawn.id,
+          zone: zoneBox.zone,
+          center: toWorld(zoneBox.center),
+          halfExtents: zoneBox.halfExtents,
+          rotation,
+        }),
+      );
+      this.physics.createPlayerClip({
+        center: toWorld({ x: 0, y: height / 2, z: 0 }),
+        halfExtents: { x: width / 2, y: height / 2, z: depth / 2 },
+        rotation,
+      });
+      this.targets.set(spawn.id, {
+        spawn,
+        hitboxes,
+        health: createHealthState(this.combat, spawn.armor ?? 0, spawn.helmet ?? false),
+        hits: 0,
+        lastHitTick: null,
+        diedTick: null,
+        respawnedTick: null,
+      });
     }
     this.physics.refreshQueries();
   }
 
+  /** Stands killed targets up again after `respawnSeconds` with full health and their armor. */
+  private respawnTargets(): void {
+    const delayTicks = Math.round(this.targetConfig.respawnSeconds / this.physics.fixedDelta);
+    for (const target of this.targets.values()) {
+      if (target.diedTick === null || this.tickCount - target.diedTick < delayTicks) continue;
+      target.health = createHealthState(this.combat, target.spawn.armor ?? 0, target.spawn.helmet ?? false);
+      target.diedTick = null;
+      target.respawnedTick = this.tickCount;
+      for (const hitbox of target.hitboxes) hitbox.setEnabled(true);
+    }
+  }
+
   private recordShot(result: ShotResult): void {
     this.shotsFired++;
-    const { hit } = result;
+    const { hit, shot } = result;
     if (!hit) return;
     const mark: ImpactMark = { point: hit.point, normal: hit.normal, onTarget: hit.targetId !== null };
     const capacity = DEFAULT_RENDER_CONFIG.maxImpactMarks;
     if (this.impactMarks.length < capacity) this.impactMarks.push(mark);
     else this.impactMarks[this.impactCount % capacity] = mark;
     this.impactCount++;
-    if (hit.targetId === null) return;
-    const stats = this.targetStats.get(hit.targetId) ?? { hits: 0, lastHitTick: 0 };
-    stats.hits++;
-    stats.lastHitTick = this.tickCount;
-    this.targetStats.set(hit.targetId, stats);
-    this.lastHit = { damage: result.damage, distance: hit.distance };
-    this.options.onTargetHit?.({ targetId: hit.targetId, damage: result.damage, distance: hit.distance });
+    const target = hit.targetId === null ? undefined : this.targets.get(hit.targetId);
+    if (!target || !hit.zone) return;
+    const outcome = applyDamage(
+      target.health,
+      { damage: result.damage, zone: hit.zone, armorPenetration: shot.armorPenetration },
+      this.combat,
+    );
+    target.health = outcome.state;
+    target.hits++;
+    target.lastHitTick = this.tickCount;
+    this.lastHit = { targetId: target.spawn.id, damage: outcome.healthDamage, distance: hit.distance, zone: hit.zone };
+    if (outcome.killed) {
+      target.diedTick = this.tickCount;
+      for (const hitbox of target.hitboxes) hitbox.setEnabled(false); // later bullets pass through the body
+      this.kills++;
+    }
+    this.options.onTargetHit?.({
+      targetId: target.spawn.id,
+      zone: hit.zone,
+      damage: outcome.healthDamage,
+      armorDamage: outcome.armorDamage,
+      distance: hit.distance,
+      killed: outcome.killed,
+      health: outcome.state.health,
+      armor: outcome.state.armor,
+    });
+    if (outcome.killed) {
+      this.options.onKill?.({
+        seq: this.kills,
+        killerId: LOCAL_PLAYER_ID,
+        victimId: target.spawn.id,
+        weaponId: shot.weaponId,
+        headshot: hit.zone === 'head',
+        tick: this.tickCount,
+      });
+    }
+  }
+
+  private ageSince(tick: number): number {
+    return Math.max(0, this.tickCount - tick + this.alpha) * this.physics.fixedDelta;
+  }
+
+  private lastHitHud(): Pick<
+    HudSnapshot,
+    'lastHitDamage' | 'lastHitDistance' | 'lastHitZone' | 'lastTargetId' | 'lastTargetHealth' | 'lastTargetArmor'
+  > {
+    const last = this.lastHit;
+    const target = last ? this.targets.get(last.targetId) : undefined;
+    return {
+      lastHitDamage: last?.damage ?? null,
+      lastHitDistance: last ? Math.round(last.distance * 10) / 10 : null,
+      lastHitZone: last?.zone ?? null,
+      lastTargetId: last?.targetId ?? null,
+      lastTargetHealth: target?.health.health ?? null,
+      lastTargetArmor: target?.health.armor ?? null,
+    };
   }
 
   private weaponHud(): Pick<HudSnapshot, 'weaponName' | 'weaponSlot' | 'magazine' | 'reserve' | 'reloading'> {

@@ -176,9 +176,10 @@ export const TRAINING_GROUND: MapDefinition = {
   // Shooting lane behind the cover wall, facing the spawn (yaw π = +Z). The middle one is straight ahead of
   // spawn #0 at eye height (36 m), so a shot fired right after spawning hits it.
   targets: [
+    // Protection differs, so the damage model can be compared in one session (D-029).
     { id: 'target-near', position: { x: 2.5, y: 0, z: -14 }, yaw: Math.PI },
-    { id: 'target-mid', position: { x: 0, y: 0, z: -18 }, yaw: Math.PI },
-    { id: 'target-far', position: { x: -2.5, y: 0, z: -22 }, yaw: Math.PI },
+    { id: 'target-mid', position: { x: 0, y: 0, z: -18 }, yaw: Math.PI, armor: 100, helmet: true },
+    { id: 'target-far', position: { x: -2.5, y: 0, z: -22 }, yaw: Math.PI, armor: 100 },
   ],
   environment: {
     skyColor: '#9cc3e4',

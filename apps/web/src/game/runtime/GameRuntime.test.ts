@@ -1,21 +1,30 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  DEFAULT_COMBAT_CONFIG,
   DEFAULT_MOUSE_CONFIG,
   DEFAULT_MOVEMENT_CONFIG,
   DEFAULT_PHYSICS_CONFIG,
+  DEFAULT_TARGET_CONFIG,
   DEFAULT_USER_SETTINGS,
   EMPTY_MOVEMENT_INPUT,
   EMPTY_WEAPON_INPUT,
   WEAPONS,
   degToRad,
   horizontalLength,
+  type HitZone,
   type MovementInput,
   type Vec3,
   type WeaponInput,
 } from '@tactical/shared';
-import { TRAINING_GROUND_LANDMARKS as L, damageAtDistance, getMapDefinition } from '@tactical/game-logic';
+import {
+  TRAINING_GROUND_LANDMARKS as L,
+  applyDamage,
+  createHealthState,
+  damageAtDistance,
+  getMapDefinition,
+} from '@tactical/game-logic';
 import { GameRuntime, type GameRuntimeOptions } from './GameRuntime';
-import type { CameraPose, HudSnapshot, InputSource, TargetHitEvent } from './types';
+import type { CameraPose, HudSnapshot, InputSource, KillEvent, TargetHitEvent } from './types';
 
 const TICK = 1 / DEFAULT_PHYSICS_CONFIG.tickRate;
 const R = DEFAULT_PHYSICS_CONFIG.character.radius;
@@ -56,6 +65,17 @@ class ScriptedInput implements InputSource {
 
 /** Yaw that makes "forward" point from `from` towards `to` (forward = (-sin yaw, -cos yaw)). */
 const yawTowards = (from: Vec3, to: Vec3) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
+
+/** Turns the view (through the mouse, like a player) so the crosshair is on `point`. */
+const aimAt = (rt: GameRuntime, input: ScriptedInput, point: Vec3) => {
+  const s = rt.getDebugSnapshot();
+  const eye = { x: s.position.x, y: s.position.y + s.eyeHeight, z: s.position.z };
+  const yaw = yawTowards(eye, point);
+  const pitch = Math.atan2(point.y - eye.y, Math.hypot(point.x - eye.x, point.z - eye.z));
+  const k = DEFAULT_MOUSE_CONFIG.baseRadiansPerPixel * DEFAULT_USER_SETTINGS.mouseSensitivity;
+  input.moveMouse(-(yaw - s.yaw) / k, -(pitch - s.pitch) / k);
+  rt.update(0); // apply the look delta without advancing time
+};
 
 let runtime: GameRuntime | null = null;
 const setup = async (hud?: (h: HudSnapshot) => void, extra: Partial<GameRuntimeOptions> = {}) => {
@@ -251,9 +271,17 @@ describe('GameRuntime on the training map (real Rapier physics)', () => {
   });
 });
 
+const RIFLE = WEAPONS.lochin_ar7;
+const HEAD = DEFAULT_TARGET_CONFIG.hitboxes.find((b) => b.zone === 'head')!;
+const target = (id: string) => getMapDefinition('training').targets!.find((t) => t.id === id)!;
+/** World point at the centre of a training target's zone hitbox (targets face the spawn, yaw π). */
+const zoneCenter = (id: string, zone: HitZone): Vec3 => {
+  const t = target(id);
+  const box = DEFAULT_TARGET_CONFIG.hitboxes.find((b) => b.zone === zone)!;
+  return { x: t.position.x, y: t.position.y + box.center.y, z: t.position.z };
+};
+
 describe('GameRuntime weapons (TASK 006, real Rapier physics)', () => {
-  const RIFLE = WEAPONS.lochin_ar7;
-  const target = (id: string) => getMapDefinition('training').targets!.find((t) => t.id === id)!;
 
   it('a shot fired right after spawning hits the target straight ahead', async () => {
     const events: TargetHitEvent[] = [];
@@ -265,14 +293,15 @@ describe('GameRuntime weapons (TASK 006, real Rapier physics)', () => {
     expect(s.targetHits).toEqual({ [L.targetAhead.id]: 1 });
     expect(s.weapon).toMatchObject({ id: 'lochin_ar7', slot: 1, magazine: 29, reserve: 90 });
     expect(events).toHaveLength(1);
-    const distance = L.spawn.z - (L.targetAhead.position.z + 0.15); // front face of the 0.3 m deep target
+    // Eye height (1.62 m) is head height: the front face of the head hitbox.
+    const distance = L.spawn.z - (L.targetAhead.position.z + HEAD.halfExtents.z);
     expect(events[0]!.distance).toBeCloseTo(distance, 2);
-    expect(events[0]!.damage).toBe(damageAtDistance(RIFLE.damage, RIFLE.falloffPer10m, distance));
+    expect(events[0]!.zone).toBe('head');
     expect(rt.targetHitAge(L.targetAhead.id)).toBeLessThan(0.05);
     expect(rt.targetHitAge('target-far')).toBe(Number.POSITIVE_INFINITY);
     run(0.2); // let a HUD update happen
     rt.update(0.2);
-    expect(hud).toMatchObject({ weaponName: RIFLE.name, magazine: 29, lastHitDamage: events[0]!.damage });
+    expect(hud).toMatchObject({ weaponName: RIFLE.name, magazine: 29, lastHitDamage: events[0]!.damage, lastHitZone: 'head' });
   });
 
   it('shots go where the player looks: turning towards another target hits that one', async () => {
@@ -335,5 +364,112 @@ describe('GameRuntime weapons (TASK 006, real Rapier physics)', () => {
     input.weaponHold = {};
     rt.respawn();
     expect(run(TICK).weapon).toMatchObject({ id: 'lochin_ar7', magazine: 30, reserve: 90 });
+  });
+});
+
+describe('GameRuntime combat: zones, armor, death, respawn (TASK 007, real Rapier physics)', () => {
+  const C = DEFAULT_COMBAT_CONFIG;
+  const rifleDamage = (zone: HitZone, distance: number) =>
+    damageAtDistance(RIFLE.damage, RIFLE.falloffPer10m, distance) * C.zoneMultipliers[zone];
+  /** Fires one shot, then waits until the recoil has fully recovered. */
+  const shoot = (input: ScriptedInput, run: (s: number) => ReturnType<GameRuntime['getDebugSnapshot']>) => {
+    input.tap({ attackPressed: true });
+    const s = run(TICK);
+    run(0.4);
+    return s;
+  };
+
+  it('the helmet saves the target ahead from the first headshot; armor absorbs part of it', async () => {
+    const events: TargetHitEvent[] = [];
+    let hud: HudSnapshot | null = null;
+    const { rt, input, run } = await setup((h) => (hud = h), { onTargetHit: (e) => events.push(e) });
+    const id = L.targetAhead.id; // armor 100 + helmet
+    const s = shoot(input, run);
+    const expected = applyDamage(
+      createHealthState(C, 100, true),
+      { damage: rifleDamage('head', events[0]!.distance), zone: 'head', armorPenetration: RIFLE.armorPenetration },
+      C,
+    );
+    expect(events[0]).toMatchObject({
+      targetId: id,
+      zone: 'head',
+      damage: expected.healthDamage,
+      armorDamage: expected.armorDamage,
+      killed: false,
+      health: expected.state.health,
+      armor: expected.state.armor,
+    });
+    expect(expected.state.health).toBeGreaterThan(0);
+    expect(expected.state.armor).toBeLessThan(100);
+    expect(s.targets[id]).toEqual({ health: expected.state.health, armor: expected.state.armor, alive: true });
+    expect(s.lastHitZone).toBe('head');
+    rt.update(0.2);
+    expect(hud).toMatchObject({ lastTargetId: id, lastTargetHealth: expected.state.health, lastTargetArmor: expected.state.armor });
+  });
+
+  it('the second headshot kills: kill event, bullets pass through the body, it stands up after respawnSeconds', async () => {
+    const kills: KillEvent[] = [];
+    const { rt, input, run } = await setup(undefined, { onKill: (e) => kills.push(e) });
+    const id = L.targetAhead.id;
+    shoot(input, run);
+    const dead = shoot(input, run);
+    expect(dead.targets[id]).toMatchObject({ health: 0, alive: false });
+    expect(dead.kills).toBe(1);
+    expect(kills).toEqual([
+      { seq: 1, killerId: 'player', victimId: id, weaponId: 'lochin_ar7', headshot: true, tick: expect.any(Number) },
+    ]);
+    expect(rt.targetDeathAge(id)).toBeGreaterThan(0.3);
+    expect(rt.targetDeathAge('target-near')).toBeNull();
+
+    // A bullet through the dead target hits the wall behind it, not the target.
+    const before = rt.getDebugSnapshot();
+    const through = shoot(input, run);
+    expect(through.targetHits[id]).toBe(2);
+    expect(through.impacts).toBe(before.impacts + 1);
+    expect(through.shotsFired).toBe(before.shotsFired + 1);
+
+    let s = rt.getDebugSnapshot();
+    while (!s.targets[id]!.alive && s.tick < kills[0]!.tick + 1000) {
+      rt.tick();
+      s = rt.getDebugSnapshot();
+    }
+    expect(Math.abs((s.tick - 1 - kills[0]!.tick) * TICK - DEFAULT_TARGET_CONFIG.respawnSeconds)).toBeLessThanOrEqual(TICK);
+    expect(s.targets[id]).toEqual({ health: 100, armor: 100, alive: true });
+    expect(rt.targetDeathAge(id)).toBeNull();
+    expect(rt.targetRespawnAge(id)).toBeLessThan(0.05);
+    expect(shoot(input, run).targetHits[id]).toBe(3); // hitboxes are back
+  });
+
+  it('one rifle headshot kills the unarmored near target', async () => {
+    const kills: KillEvent[] = [];
+    const { rt, input, run } = await setup(undefined, { onKill: (e) => kills.push(e) });
+    aimAt(rt, input, zoneCenter('target-near', 'head'));
+    const s = shoot(input, run);
+    expect(s.targets['target-near']).toMatchObject({ health: 0, alive: false });
+    expect(kills.map((k) => [k.victimId, k.headshot])).toEqual([['target-near', true]]);
+    expect(s.targets[L.targetAhead.id]?.alive).toBe(true);
+  });
+
+  it('aiming lower hits chest, stomach and legs; armor protects the torso but not the legs', async () => {
+    const events: TargetHitEvent[] = [];
+    const { rt, input, run } = await setup(undefined, { onTargetHit: (e) => events.push(e) });
+    const id = 'target-far'; // armor 100, no helmet
+    // From the spawn the 1.2 m cover wall hides the lower body; step up close to it.
+    rt.teleport({ x: 0, y: 0, z: -7 });
+    run(0.3);
+    let expected = createHealthState(C, 100, false);
+    for (const zone of ['chest', 'stomach', 'legs'] as const) {
+      aimAt(rt, input, zoneCenter(id, zone));
+      const count = events.length;
+      shoot(input, run);
+      expect(events.length, zone).toBe(count + 1);
+      const e = events.at(-1)!;
+      expect(e.zone).toBe(zone);
+      const r = applyDamage(expected, { damage: rifleDamage(zone, e.distance), zone, armorPenetration: RIFLE.armorPenetration }, C);
+      expect(e).toMatchObject({ damage: r.healthDamage, armorDamage: r.armorDamage, health: r.state.health, armor: r.state.armor });
+      expected = r.state;
+    }
+    expect(events.map((e) => e.armorDamage > 0)).toEqual([true, true, false]);
+    expect(rt.getDebugSnapshot().targets[id]).toEqual({ health: expected.health, armor: expected.armor, alive: true });
   });
 });

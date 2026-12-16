@@ -1,4 +1,4 @@
-import type { Quat, SurfaceMaterial, Vec3 } from '@tactical/shared';
+import type { HitZone, Quat, SurfaceMaterial, Vec3 } from '@tactical/shared';
 
 export interface RaycastOptions {
   /** Interaction groups of the query. Default: `CollisionGroups.bulletQuery`. */
@@ -7,6 +7,8 @@ export interface RaycastOptions {
   readonly excludeColliderHandle?: number;
   /** Include sensor colliders (default false). */
   readonly includeSensors?: boolean;
+  /** Hitboxes owned by this id are passed through (the shooter's own body). */
+  readonly ignoreTargetId?: string;
 }
 
 export interface RaycastHit {
@@ -17,6 +19,8 @@ export interface RaycastHit {
   readonly surface: SurfaceMaterial | null;
   /** Owner id of a hitbox (see `PhysicsWorld.createHitbox`), null for other colliders. */
   readonly targetId: string | null;
+  /** Body zone of a hitbox, null for other colliders. */
+  readonly zone: HitZone | null;
 }
 
 export interface BoxColliderOptions {
@@ -28,12 +32,21 @@ export interface BoxColliderOptions {
 export interface HitboxOptions extends BoxColliderOptions {
   /** Id reported by bullet hits on this box (player id, target id). */
   readonly targetId: string;
+  /** Body zone reported by bullet hits on this box (damage multiplier, armor coverage). */
+  readonly zone: HitZone;
 }
 
 /** Damage hitbox: only bullet rays (and later explosions) see it; it never blocks movement. */
 export interface HitboxHandle {
   readonly colliderHandle: number;
   readonly targetId: string;
+  readonly zone: HitZone;
+  readonly enabled: boolean;
+  /**
+   * A disabled hitbox (dead body) is skipped by rays at once; other scene queries stop seeing it after the
+   * next `step()` / `refreshQueries()`.
+   */
+  setEnabled(enabled: boolean): void;
   dispose(): void;
 }
 

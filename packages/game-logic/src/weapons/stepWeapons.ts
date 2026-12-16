@@ -55,6 +55,7 @@ export interface ShotRequest {
   /** Unit direction including recoil and spread. */
   readonly direction: Vec3;
   readonly damage: number;
+  readonly armorPenetration: number;
   readonly falloffPer10m: number;
   readonly rangeMeters: number;
   readonly shotIndex: number;
@@ -217,6 +218,7 @@ export const stepWeapons = (
             radius * Math.sin(angle),
           ),
           damage: weapon.damage,
+          armorPenetration: weapon.armorPenetration,
           falloffPer10m: weapon.falloffPer10m,
           rangeMeters: weapon.rangeMeters,
           shotIndex: shotCounter,

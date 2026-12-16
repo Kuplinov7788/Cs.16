@@ -62,4 +62,23 @@ describe('training map stairs', () => {
     expect(problems.some((p) => p.includes('below killY'))).toBe(true);
     expect(problems.some((p) => p.includes('inside solid "pillar"'))).toBe(true);
   });
+
+  it('validates target protection: armor 0…max, helmet only with armor', () => {
+    const map = getMapDefinition('training');
+    const at = { position: { x: 0, y: 0, z: -18 }, yaw: 0 };
+    const broken = {
+      ...map,
+      targets: [
+        { id: 'over', ...at, armor: 101 },
+        { id: 'fraction', ...at, armor: 12.5 },
+        { id: 'bare-helmet', ...at, helmet: true },
+        { id: 'ok', ...at, armor: 50, helmet: true },
+      ],
+    };
+    expect(validateMapDefinition(broken)).toEqual([
+      'target "over" armor must be an integer in 0…100',
+      'target "fraction" armor must be an integer in 0…100',
+      'target "bare-helmet" has a helmet without armor',
+    ]);
+  });
 });

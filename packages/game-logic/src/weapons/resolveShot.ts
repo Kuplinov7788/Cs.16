@@ -1,21 +1,32 @@
-import type { BulletHit, HitscanWorld } from '@tactical/shared';
+import { DEFAULT_COMBAT_CONFIG, type BulletHit, type CombatConfig, type HitscanWorld } from '@tactical/shared';
 import type { ShotRequest } from './stepWeapons';
 
 export interface ShotResult {
   readonly shot: ShotRequest;
   /** Closest hit within range, or null if the bullet hit nothing. */
   readonly hit: BulletHit | null;
-  /** Damage dealt to a target (0 for world geometry or a miss). Hitbox/armor modifiers: TASK 007. */
+  /**
+   * Damage to the body that was hit, after distance falloff and the hit-zone multiplier and before armor
+   * (`applyDamage` takes it from here). 0 for world geometry or a miss. Not rounded.
+   */
   readonly damage: number;
 }
 
-/** Damage after distance falloff (`falloffPer10m` per 10 m), rounded, at least 1. */
-export const damageAtDistance = (damage: number, falloffPer10m: number, distance: number): number =>
-  Math.max(1, Math.round(damage * falloffPer10m ** (Math.max(0, distance) / 10)));
+export interface ResolveShotOptions {
+  readonly combat?: CombatConfig;
+  /** Owner id of the shooter's own hitboxes: the bullet passes through them. */
+  readonly ignoreTargetId?: string;
+}
 
-/** Traces one bullet against the world (hitscan). */
-export const resolveShot = (shot: ShotRequest, world: HitscanWorld): ShotResult => {
-  const hit = world.castBullet(shot.origin, shot.direction, shot.rangeMeters);
-  const damage = hit?.targetId ? damageAtDistance(shot.damage, shot.falloffPer10m, hit.distance) : 0;
-  return { shot, hit, damage };
+/** Damage after distance falloff: `falloffPer10m` per 10 m (not rounded). */
+export const damageAtDistance = (damage: number, falloffPer10m: number, distance: number): number =>
+  damage * falloffPer10m ** (Math.max(0, distance) / 10);
+
+/** Traces one bullet against the world (hitscan) and scales its damage by the hit zone (D-029). */
+export const resolveShot = (shot: ShotRequest, world: HitscanWorld, options: ResolveShotOptions = {}): ShotResult => {
+  const hit = world.castBullet(shot.origin, shot.direction, shot.rangeMeters, options.ignoreTargetId);
+  if (!hit?.targetId) return { shot, hit, damage: 0 };
+  const combat = options.combat ?? DEFAULT_COMBAT_CONFIG;
+  const multiplier = hit.zone ? combat.zoneMultipliers[hit.zone] : 1;
+  return { shot, hit, damage: damageAtDistance(shot.damage, shot.falloffPer10m, hit.distance) * multiplier };
 };

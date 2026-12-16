@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_COMBAT_CONFIG,
+  DEFAULT_TARGET_CONFIG,
+  HIT_ZONES,
+  WEAPON_IDS,
+  WEAPONS,
+  isHitZone,
+  validateCombatConfig,
+  validateWeaponDefinition,
+  validateZoneBoxes,
+  zoneBoxesOverlap,
+  type ZoneBox,
+} from '@tactical/shared';
+
+describe('combat config (D-029)', () => {
+  it('the default config is valid', () => {
+    expect(validateCombatConfig(DEFAULT_COMBAT_CONFIG)).toEqual([]);
+  });
+
+  it('the head is the most dangerous zone, the legs the least; legs are never armored', () => {
+    const m = DEFAULT_COMBAT_CONFIG.zoneMultipliers;
+    expect(Math.max(...HIT_ZONES.map((z) => m[z]))).toBe(m.head);
+    expect(Math.min(...HIT_ZONES.map((z) => m[z]))).toBe(m.legs);
+    expect(DEFAULT_COMBAT_CONFIG.zoneCoverage).toEqual({ head: 'helmet', chest: 'body', stomach: 'body', legs: 'none' });
+  });
+
+  it('the validator reports broken values', () => {
+    const broken = {
+      ...DEFAULT_COMBAT_CONFIG,
+      maxHealth: 0,
+      armorPerAbsorbedDamage: -1,
+      zoneMultipliers: { ...DEFAULT_COMBAT_CONFIG.zoneMultipliers, head: Number.NaN },
+    };
+    expect(validateCombatConfig(broken)).toHaveLength(3);
+  });
+
+  it('every weapon penetrates armor partly; a broken value is reported', () => {
+    for (const id of WEAPON_IDS) {
+      expect(WEAPONS[id].armorPenetration).toBeGreaterThan(0);
+      expect(WEAPONS[id].armorPenetration).toBeLessThan(1);
+    }
+    expect(validateWeaponDefinition({ ...WEAPONS.qalqon_p9, armorPenetration: 0 })).toEqual([
+      'qalqon_p9: armorPenetration must be in (0, 1]',
+    ]);
+  });
+
+  it('isHitZone', () => {
+    expect(isHitZone('head')).toBe(true);
+    expect(isHitZone('arm')).toBe(false);
+  });
+});
+
+describe('target hitbox layout', () => {
+  const layout = DEFAULT_TARGET_CONFIG.hitboxes;
+
+  it('is valid: no overlaps, every zone present', () => {
+    expect(validateZoneBoxes(layout)).toEqual([]);
+    expect(new Set(layout.map((b) => b.zone))).toEqual(new Set(HIT_ZONES));
+  });
+
+  it('zones are stacked legs → stomach → chest → head without gaps, up to the dummy height', () => {
+    const order = ['legs', 'stomach', 'chest', 'head'] as const;
+    const boxes = order.map((zone) => layout.find((b) => b.zone === zone)!);
+    for (let i = 1; i < boxes.length; i++) {
+      const below = boxes[i - 1]!;
+      const above = boxes[i]!;
+      expect(above.center.y - above.halfExtents.y).toBeCloseTo(below.center.y + below.halfExtents.y, 9);
+    }
+    const head = boxes[3]!;
+    expect(head.center.y + head.halfExtents.y).toBeCloseTo(DEFAULT_TARGET_CONFIG.height, 9);
+  });
+
+  it('the validator catches overlaps, bad sizes and a missing head', () => {
+    const a: ZoneBox = { zone: 'chest', center: { x: 0, y: 1, z: 0 }, halfExtents: { x: 0.2, y: 0.2, z: 0.2 } };
+    const touching: ZoneBox = { ...a, center: { x: 0, y: 1.4, z: 0 } };
+    const overlapping: ZoneBox = { ...a, center: { x: 0, y: 1.3, z: 0 } };
+    expect(zoneBoxesOverlap(a, touching)).toBe(false);
+    expect(zoneBoxesOverlap(a, overlapping)).toBe(true);
+    const problems = validateZoneBoxes([a, overlapping, { ...a, center: { x: 5, y: 0, z: 0 }, halfExtents: { x: 0, y: 1, z: 1 } }]);
+    expect(problems).toEqual([
+      'hitboxes #0 (chest) and #1 (chest) overlap',
+      'hitbox #2 (chest) must have a finite center and positive half extents',
+      'no head hitbox',
+    ]);
+  });
+});
