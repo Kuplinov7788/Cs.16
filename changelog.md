@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0
 
 ## [Unreleased]
 - Phase 3 davomi: TASK 012 (pul iqtisodi, xarid, scoreboard).
+### Added
+- CLAUDE.md qonuni Claude Code hook'lari bilan majburiy (D-036): 12 hujjat o'qilmaguncha Bash/Edit/Write bloklanadi, kontekst
+  siqilsa qaytadan; `npm run test:hooks` (`verify` ichida).
 
 ## [0.7.0] — 2026-12-16 — TASK 011: bomba (D-035)
 ### Added

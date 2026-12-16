@@ -125,7 +125,8 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │       └── queries.ts                # raycast / projectile / sensor / hitbox (zona, setEnabled) / player clip tiplari
 ├── prisma/                           # 📋 README (reja)
 ├── docs/protocol.md                  # client ↔ server protokoli (reja)
-├── scripts/check-boundaries.mjs
+├── scripts/check-boundaries.mjs      # + check-node-import.mjs, hooks/doc-law.mjs (D-036)
+├── .claude/settings.json             # Claude Code hook'lari: CLAUDE.md qonuni (D-036)
 └── *.md                              # AI memory hujjatlari
 ```
 
@@ -248,4 +249,5 @@ Eslatma: `@types/three` o'z ichida `@dimforge/rapier3d-compat@0.12.0` ni tortadi
 | `npm run check:node` | Packages oddiy Node'da: import + Rapier bilan qisqa simulyatsiya (D-031) |
 | `npm run build` | Next.js production build |
 | `npm run test:e2e` / `test:e2e:dev` | Brauzer smoke: `next start` / `next dev` + tizim Chrome |
-| `npm run verify` | boundaries + typecheck + test + check:node + build |
+| `npm run test:hooks` | Claude Code hook'lari — CLAUDE.md qonuni to'sig'i (`scripts/hooks/doc-law.mjs`, D-036) |
+| `npm run verify` | boundaries + typecheck + test + test:hooks + check:node + build |

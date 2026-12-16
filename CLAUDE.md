@@ -15,6 +15,10 @@ Sessiyadagi birinchi javobda shunday qator bo'lishi shart: `O'qildi: CLAUDE.md, 
 Fayl juda katta bo'lsa, u bo'laklab, oxirigacha o'qiladi. Faqat sarlavhalarni ko'rib chiqish "o'qildi" hisoblanmaydi.
 Qaror qabul qilingan savol qayta muhokama qilinmaydi (`decisions.md`).
 
+**Kod bilan majburlanadi (D-036):** `.claude/settings.json` hook'lari (`scripts/hooks/doc-law.mjs`) — sessiya boshida va har
+siqilishdan keyin o'qilganlar nolga tushadi; 12 hujjat Read bilan oxirigacha o'qilmaguncha Bash/Edit/Write bloklanadi.
+Bloklansa — chetlab o'tma, hujjatlarni o'qi. To'siqning o'zini tuzatish (shu skript va hook sozlamasi) doim ochiq.
+
 ## Buyruqlar (repo root'dan)
 ```bash
 npm install                # barcha workspace'lar
@@ -27,7 +31,8 @@ npm run lint               # ESLint (apps/web + packages, *.mjs)
 npm run build              # Next.js production build
 npm run test:e2e           # build'dan keyin: brauzer smoke test (next start + tizim Chrome)
 npm run test:e2e:dev       # xuddi shu, next dev rejimida (React StrictMode)
-npm run verify             # boundaries + typecheck + test + check:node + build
+npm run test:hooks         # qonun to'sig'i (D-036): node --test scripts/hooks/
+npm run verify             # boundaries + typecheck + test + test:hooks + check:node + build
 ```
 
 E2E skrinshotlari: `artifacts/e2e/` (git'ga kirmaydi). `apps/web/AGENTS.md` ni Next.js avtomatik yaratadi (D-025).

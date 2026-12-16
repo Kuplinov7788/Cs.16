@@ -21,8 +21,9 @@
     "lint": "npm run lint -w @tactical/web && eslint packages scripts apps/web/e2e",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:node": "node scripts/check-node-import.mjs",
+    "test:hooks": "node --test scripts/hooks/",
     "test:e2e": "npm run test:e2e -w @tactical/web",
-    "verify": "npm run check:boundaries && npm run typecheck && npm run test && npm run check:node && npm run build",
+    "verify": "npm run check:boundaries && npm run typecheck && npm run test && npm run test:hooks && npm run check:node && npm run build",
     "test:e2e:dev": "npm run test:e2e:dev -w @tactical/web"
   },
   "devDependencies": {

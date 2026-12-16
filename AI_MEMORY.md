@@ -13,6 +13,7 @@
   TASK 005 va TASK 007 review'i to'liq yopildi (0.3.2). Tafsilot: `bug-report.md` → "Ochiq".
 - **Keyingi:** TASK 012 — pul iqtisodi, xarid, scoreboard (`next-session.md`).
 - **Qoida:** `CLAUDE.md` "QONUN" — har sessiya boshida CLAUDE.md, MASTER_PROMPT.md va barcha root `*.md` to'liq o'qiladi.
+  Claude Code'da hook bilan majburiy (D-036): o'qilmaguncha Bash/Edit/Write bloklanadi.
 - **Repo:** `~/Desktop/counter 1.6`, git `main`, remote yo'q.
 
 ### Nima ishlaydi (dalil: `qlindi.md` Q-003…Q-007)
@@ -48,7 +49,7 @@ O'yinchining HP/o'limi va spectator kamera (zarar manbai yo'q — Phase 5), hara
 akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebinding UI, crouch-jump.
 
 ### Tekshiruv (oxirgi ishga tushirish: 2026-12-16)
-`check:boundaries` ✅ (119 fayl) · `typecheck` ✅ · `test` ✅ 289/289 · `check:node` ✅ · `lint` ✅ · `build` ✅ · `test:e2e` ✅ 92/92 ·
+`check:boundaries` ✅ (119 fayl) · `typecheck` ✅ · `test` ✅ 289/289 · `test:hooks` ✅ 11/11 · `check:node` ✅ · `lint` ✅ · `build` ✅ · `test:e2e` ✅ 92/92 ·
 `test:e2e:dev` ✅ 92/92.
 
 ## Loyiha qisqacha
@@ -106,6 +107,8 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 - **Bomba (D-035):** o'yinchining qurollari `freshWeapons()` dan (loadout + bomba, agar u o'yinchida bo'lsa) — respawn va
   `setSettings` bombani yo'qotmasin. `resetRound` da avval `armBomb()`, keyin `placeAtSpawn()`. Yangi qurol turi (`kind`) qo'shsang —
   `getDebugConfig` va `VIEWMODEL_FOR_CATEGORY` typecheck'da qizil bo'ladi, ataylab.
+- **Qonun to'sig'i (D-036):** Bash/Edit "QONUN … bloklandi" desa — ro'yxatdagi hujjatlarni Read bilan oxirigacha o'qi, chetlab
+  o'tma. Siqilishdan keyin hammasi qaytadan. Hook skripti `scripts/hooks/doc-law.mjs`, testlari `npm run test:hooks`.
 - **Esc paneli (BR-027):** markazlash bolaning `m-auto` cheklari bilan; `items-center` + `overflow-y-auto` qaytarma — baland panel
   boshini yetib bo'lmaydigan joyga chiqaradi. Panelga qator qo'shsang — 720p e2e skrinshotini ko'r.
 
@@ -116,7 +119,7 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 | `task.md` | Barcha vazifalar (checkbox) |
 | `qlindi.md` | Bajarilgan ishlar jurnali (dalil bilan) |
 | `architecture.md` | Modullar, import yo'nalishlari, protokol, xavfsizlik, dependency jadvali |
-| `decisions.md` | Qarorlar D-001 … D-035 |
+| `decisions.md` | Qarorlar D-001 … D-036 |
 | `bug-report.md` | Audit natijalari va ochiq muammolar |
 | `next-session.md` | Keyingi qadam |
 

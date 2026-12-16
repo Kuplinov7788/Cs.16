@@ -360,3 +360,21 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
 - **Yakuniy:** `npm run verify` ✅ (boundaries 119 fayl, 289 test: web 92, shared 34, game-logic 117, game-physics 46;
   `check:node`, build), lint 0, `test:e2e` 92/92, `test:e2e:dev` 92/92 (dev server to'xtatilib, qayta ishga tushirildi).
 - Avtomatik tekshirilmagan: qo'yish (3 s) va fuse (40 s) uzunligi o'yin hissi bo'yicha; portlash ranglarining yorqinligi.
+
+## S-006 (davomi, 4) · 2026-12-16 · CLAUDE.md qonuni — kod to'sig'i (D-036)
+
+### Q-034 — Sabab va natija
+- Foydalanuvchi: **"go"** (TASK 012 ga). Javobdan oldin o'zim payqadim: TASK 011 davomidagi siqilishdan keyin qonundagi 12 hujjat
+  qayta o'qilmagan edi — ikkinchi marta (birinchisi TASK 009 da). AIOS D128: takrorlansa — kodda to'siq. AIOS `XATOLAR.md` ga yozildi.
+- 12 hujjat qonun tartibida to'liq o'qildi; keyin `.claude/settings.json` + `scripts/hooks/doc-law.mjs` (`update-config` skill
+  bo'yicha: pipe-test, `jq -e`, jonli tekshiruv).
+- **Jonli dalil:** hook shu sessiyada darhol yoqildi va keyingi Edit'ni blokladi ("hali oxirigacha o'qilmagan: CLAUDE.md, …");
+  12 hujjat qayta o'qilgach Bash ochildi.
+- **Yo'l-yo'lakay o'z xatoim (systematic-debugging):** 6 ta parallel Read'dan keyin Bash hali "CLAUDE.md o'qilmagan" dedi. Gipoteza —
+  parallel PostToolUse hook'lari bitta JSON state faylda poyga. Takrorlash skripti: 12 ta bir vaqtdagi `read` → 5/5 sinovda 10–11/12
+  yozildi. Avval qizil test (parallel CLI), keyin bitta tuzatish — faqat qo'shib boriladigan log (O_APPEND) va replay → 0/15.
+- **Mutatsiyalar:** start reset qilmasa, oraliqdagi bo'shliq e'tiborsiz, Read natijasi e'tiborsiz, guard bloklamasa, log ustiga
+  yozilsa, start eski formatni qoldirsa — qizil (6/6); "done yopishqoq emas" — ekvivalent mutant (done hech qachon kamaymaydi).
+- **Tekshiruv:** `npm run test:hooks` 11/11, `tsc -p tsconfig.scripts.json` 0, `eslint scripts` 0; `npm run verify` — quyida (commit oldidan).
+- Avtomatik tekshirilmagan: hook'ning yangi sessiya boshida (startup) va haqiqiy siqilishdan keyin (compact) eslatmani kontekstga
+  qo'yishi — keyingi siqilishda ko'rinadi; pipe-test va unit testda tekshirilgan.

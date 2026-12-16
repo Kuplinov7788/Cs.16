@@ -13,6 +13,7 @@
 - [x] T-000.6 Dependency compatibility — real o'rnatish bilan tekshirish (`architecture.md` §9)
 - [x] T-000.7 `scripts/check-boundaries.mjs` — import chegaralarini avtomatik tekshirish
 - [x] T-000.8 Root skriptlar: `dev`, `build`, `typecheck`, `test`, `test:e2e`, `check:boundaries`
+- [x] T-000.9 CLAUDE.md qonuni hook bilan (D-036): `.claude/settings.json` + `scripts/hooks/doc-law.mjs`, `npm run test:hooks`
 
 ## Phase 1 — Core prototype
 

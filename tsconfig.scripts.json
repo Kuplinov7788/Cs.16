@@ -12,5 +12,5 @@
     "types": ["node"],
     "paths": { "@/*": ["./apps/web/src/*"] }
   },
-  "include": ["scripts/*.mjs", "apps/web/e2e/*.mjs", "apps/web/src/types/debug.d.ts"]
+  "include": ["scripts/*.mjs", "scripts/hooks/*.mjs", "apps/web/e2e/*.mjs", "apps/web/src/types/debug.d.ts"]
 }

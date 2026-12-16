@@ -18,10 +18,12 @@ TASK 005 qoldig'i — yopildi (0.3.2): BR-003, BR-008 (D-031), BR-015 (D-032), B
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 289/289 test, `check:node`, e2e 92/92 ikkala rejimda).
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 289/289 test, `test:hooks` 11/11, `check:node`, e2e 92/92 ikkala rejimda).
 3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play`; avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
+- Qonun to'sig'i (D-036): Bash/Edit/Write "QONUN … bloklandi" desa — ro'yxatdagi hujjatlarni Read bilan oxirigacha o'qi; har
+  siqilishdan keyin qaytadan. Chetlab o'tma (to'siqni faqat buzilgan bo'lsa, `scripts/hooks/doc-law.mjs` orqali tuzat).
 - Rapier: yangi collider'dan keyin `refreshQueries()` (D-022); yerda gravity push yo'q (D-020); spawn skin offset (D-021);
   zinapoyalar — clip ramp (D-023). Har tick: barcha `move()` → bitta `step()`.
 - `shadows="percentage"` (D-024), `shadows={true}` emas.

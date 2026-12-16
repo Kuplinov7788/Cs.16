@@ -369,3 +369,23 @@
   bilan uzish (janrda qo'yayotgan o'yinchi to'xtaydi — tasodifiy siljish progressni o'chirmaydi).
 - **Himoya:** `bomb.test.ts` (11), `match.test.ts` (+6), qurol testlari (+3), xarita validatori, runtime integratsiya testlari (8),
   e2e (13 tekshiruv: yurish, tashlash/olish, qo'yish, portlash, 2-raund). Mutatsiyalar 15/15 qizil.
+
+## D-036 — CLAUDE.md qonuni kod bilan: Claude Code hook'lari
+- **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (AIOS D128: matnli qoida ikkinchi marta buzilsa — kodda to'siq)
+- **Qaror:** `.claude/settings.json` (repo'da) uchta hook, hammasi `scripts/hooks/doc-law.mjs`:
+  - `SessionStart` (startup, resume, clear, compact) — sessiya jurnalini nolga tushiradi, qonun va o'qish tartibini kontekstga qo'yadi;
+  - `PostToolUse` `Read` — qonundagi 12 hujjatdan biri o'qilsa, o'qilgan qatorlar oralig'ini jurnalga yozadi (bo'laklar qo'shiladi;
+    Read natijasidagi `startLine`/`numLines`/`totalLines` so'ralgan `offset`/`limit` dan ustun);
+  - `PreToolUse` `Bash|Edit|Write|NotebookEdit` — 12 tasi oxirigacha o'qilmaguncha exit 2 (blok, sababi va tartibi bilan).
+  - Jurnal — sessiya id bo'yicha `$TMPDIR/claude-doc-law/<id>.log`, faqat qo'shib boriladi (parallel Read hook'lari bir vaqtda
+    ishlaydi). O'qilgan hujjat keyin o'ssa ham o'qilgan hisoblanadi. Skript xato bersa yoki kirish buzuq bo'lsa — ruxsat (exit 0);
+    skriptning o'zi va hook sozlamasini Edit/Write bilan tuzatish doim ochiq (Bash orqali emas).
+- **Sabab:** qonun (CLAUDE.md, 2026-12-16) bir kunda ikki marta kontekst siqilgandan keyin bajarilmadi — xulosadagi "davom et"
+  ko'rsatmasi qonundan ustun qo'yildi (AIOS `XATOLAR.md`). Eslatma yetmadi, shuning uchun harakat texnik jihatdan bloklanadi.
+- **Rad etilgan:** faqat eslatma (SessionStart matni) — ikki marta yetmagani ko'rindi; global (`~/.claude/settings.json`) hook — qoida
+  shu repo'niki, boshqa loyihalarda har Bash'ga ortiqcha jarayon; bitta JSON state fayli — parallel Read'larda o'qish yo'qolardi
+  (5/5 sinovda 1–2 ta, test bilan tasdiqlandi va tuzatildi).
+- **Himoya:** `npm run test:hooks` (`verify` ichida): 11 test (tartib, siqilish, qisman o'qish, natija vs so'rov, o'sgan fayl, boshqa
+  fayl/tool/sessiya, tuzatish yo'li, CLI exit kodlari, parallel o'qish, eski format); mutatsiyalar qizil. Jonli: shu sessiyada hook
+  Edit va Bash'ni blokladi, 12 hujjat o'qilgach ochdi.
+- **Cheklov:** faqat Claude Code; Codex/Antigravity uchun qoida matnda (`AGENTS.md`, `AGY.md`).
