@@ -1,6 +1,8 @@
-import type { BombStatus, MatchPhase, RoundEndReason, RoundResult } from '@tactical/game-logic';
+import type { BombStatus, BuyRefusal, MatchPhase, RoundEndReason, RoundResult } from '@tactical/game-logic';
 import type {
   Bombsite,
+  BuyItemId,
+  EconomyConfig,
   HitZone,
   MatchRulesConfig,
   MovementInput,
@@ -64,6 +66,50 @@ export interface RoundHud {
   readonly matchResult: 'win' | 'loss' | 'draw' | null;
   /** Null without a bomb this round (no bombsites, or the player defends). */
   readonly bomb: BombHud | null;
+  readonly economy: EconomyHud;
+  /** The scoreboard while Tab is held, otherwise null. */
+  readonly scoreboard: ScoreboardHud | null;
+}
+
+/** One line of the buy menu (D-037). */
+export interface BuyMenuItemHud {
+  /** Number key that buys it. */
+  readonly key: number;
+  readonly id: BuyItemId;
+  /** Weapon name from the runtime's own weapon set; null for equipment (the UI names it). */
+  readonly name: string | null;
+  readonly price: number;
+  /** Why it cannot be bought now, or null. */
+  readonly refusal: BuyRefusal | null;
+}
+
+/** The player's money and the buy menu (rounds mode, D-037). */
+export interface EconomyHud {
+  readonly money: number;
+  /** Whole seconds of buying left while the player stands in a buy zone of its side; null otherwise. */
+  readonly buySecondsLeft: number | null;
+  readonly menuOpen: boolean;
+  /** The menu lines while it is open (empty while closed). */
+  readonly items: readonly BuyMenuItemHud[];
+  /** The last money earned and a counter that changes with every gain (the "+N" flash). */
+  readonly lastGain: number;
+  readonly gainSeq: number;
+}
+
+/** A line of the scoreboard: the player or a target, with this match's statistics. */
+export interface ScoreboardRow {
+  readonly id: string;
+  readonly isPlayer: boolean;
+  readonly team: Team;
+  readonly kills: number;
+  readonly deaths: number;
+  readonly alive: boolean;
+  /** Shown for the player's own side only. */
+  readonly money: number | null;
+}
+
+export interface ScoreboardHud {
+  readonly rows: readonly ScoreboardRow[];
 }
 
 /** A grenade going off, kept for the explosion effect (ring buffer, see `GameRuntime.getDetonations`). */
@@ -112,7 +158,17 @@ export interface InputSource {
   sampleMovement(yaw: number): MovementInput;
   /** Weapon input for one fixed tick. Consumes edge-triggered presses (fire, reload, slots). */
   sampleWeapon(): WeaponInput;
+  /** Menus for one fixed tick: the buy menu key (edge) and the scoreboard key (held). */
+  sampleUi(): UiInput;
 }
+
+/** Menu keys of one tick (D-037). While the buy menu is open the number keys buy instead of switching weapons. */
+export interface UiInput {
+  readonly buyMenuPressed: boolean;
+  readonly scoreboard: boolean;
+}
+
+export const EMPTY_UI_INPUT: UiInput = Object.freeze({ buyMenuPressed: false, scoreboard: false });
 
 /** A bullet impact, kept for rendering marks (ring buffer, see `GameRuntime.getImpacts`). */
 export interface ImpactMark {
@@ -288,6 +344,12 @@ export interface DebugConfig {
     readonly pickupRadius: number;
     readonly pickupDelaySeconds: number;
   } | null;
+  /** Rounds mode: the money rules, the buy menu (number key order) and the buy zones (D-037); null in practice. */
+  readonly economy: {
+    readonly config: EconomyConfig;
+    readonly menu: readonly { readonly id: BuyItemId; readonly price: number }[];
+    readonly buyZones: readonly { readonly team: Team; readonly center: Vec3; readonly size: Vec3 }[];
+  } | null;
 }
 
 /** Read-only state exposed to the `?debug=1` hook and e2e tests. */
@@ -345,6 +407,20 @@ export interface DebugSnapshot {
     readonly position: Vec3 | null;
     readonly siteId: string | null;
     readonly plantProgress: number;
+  } | null;
+  /** Rounds mode: money, equipment, losses in a row per squad, buying, menus and match statistics (D-037). */
+  readonly economy: {
+    readonly money: number;
+    readonly armor: number;
+    readonly helmet: boolean;
+    readonly lossStreak: readonly [number, number];
+    /** In a buy zone during the buy time. */
+    readonly canBuy: boolean;
+    readonly menuOpen: boolean;
+    readonly scoreboardOpen: boolean;
+    readonly purchases: number;
+    readonly matchKills: number;
+    readonly targetDeaths: Readonly<Record<string, number>>;
   } | null;
   readonly recoilPitch: number;
   readonly shotsFired: number;

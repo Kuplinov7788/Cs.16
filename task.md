@@ -196,7 +196,7 @@
 - [x] 012.2 `game-logic`: sof hamyon (kill, raund natijasi, ketma-ket mag'lubiyat, plant), xarid qoidasi (buy zone, buy time, pul,
       bor/to'la, jamoa), `equipWeapon` (almashtirish + qo'lga olish), `restockWeapons` (raund boshi: o'q to'la, granata qolgani);
       Training Yard'da hujumchilar buy zone'i; testlar
-- [ ] 012.3 Runtime: pul va mag'lubiyat seriyasi, raunddan raundga qurollar, xarid menyusi holati (B; ochiq paytda 1–5 — xarid),
+- [x] 012.3 Runtime: pul va mag'lubiyat seriyasi, raunddan raundga qurollar, xarid menyusi holati (B; ochiq paytda 1–5 — xarid),
       qayta boshlash/tomon almashishida boshlang'ich pul; HUD (pul, xarid vaqti, menyu, scoreboard), debug; integratsiya testlari
 - [ ] 012.4 UI: pul paneli, xarid menyusi, scoreboard (Tab), boshqaruv ro'yxati; raundlarda mashq qurol tanlovi yashiriladi
 - [ ] 012.5 E2E (pistol raundi, pul, xarid, qurol keyingi raundda, scoreboard, skrinshotlar), hujjatlar, 0.8.0

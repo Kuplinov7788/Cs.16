@@ -1,5 +1,7 @@
 import {
+  BUY_MENU,
   DEFAULT_COMBAT_CONFIG,
+  DEFAULT_ECONOMY_CONFIG,
   DEFAULT_MOUSE_CONFIG,
   DEFAULT_MOVEMENT_CONFIG,
   DEFAULT_PHYSICS_CONFIG,
@@ -9,6 +11,7 @@ import {
   TARGET_ROUNDS_RULES,
   GRENADE_RELEASE_AHEAD_METERS,
   ROUNDS_BOMB,
+  ROUNDS_START_LOADOUT,
   WEAPONS,
   cloneVec3,
   degToRad,
@@ -25,7 +28,9 @@ import {
   type BombDefinition,
   type Bombsite,
   type BulletHit,
+  type BuyItemId,
   type CombatConfig,
+  type EconomyConfig,
   type GrenadeDefinition,
   type GrenadeEffect,
   type GrenadeSmokeConfig,
@@ -47,8 +52,18 @@ import {
   type WeaponInput,
 } from '@tactical/shared';
 import {
+  NO_EQUIPMENT,
   activeWeaponId,
+  addMoney,
   applyDamage,
+  buy,
+  buyPrice,
+  buyRefusal,
+  buyTicksLeft,
+  buyZoneAt,
+  killRewardFor,
+  restockWeapons,
+  roundPayout,
   bombMatchInput,
   bombsiteAt,
   canPickUpBomb,
@@ -84,11 +99,13 @@ import {
   viewDirection,
   weaponSpeedScale,
   type BombState,
+  type Equipment,
   type HealthState,
   type LookAngles,
   type MapId,
   type MatchState,
   type MovementContext,
+  type RoundResult,
   type GrenadeThrow,
   type WeaponContext,
   type WeaponsState,
@@ -106,17 +123,21 @@ import {
   type BombHud,
   type BombPose,
   type BombsiteMarker,
+  type BuyMenuItemHud,
   type CameraPose,
   type DebugConfig,
   type DebugSnapshot,
   type DetonationEvent,
+  type EconomyHud,
   type GameMode,
   type HudSnapshot,
   type ImpactMark,
   type InputSource,
   type KillEvent,
   type RoundHud,
+  type ScoreboardHud,
   type TargetHitEvent,
+  type UiInput,
   type ViewmodelState,
 } from './types';
 
@@ -148,6 +169,9 @@ export interface GameRuntimeOptions {
   readonly mode?: GameMode;
   /** Rounds mode: match rules (default `TARGET_ROUNDS_RULES`). */
   readonly rules?: MatchRulesConfig;
+  /** Rounds mode: money rules and the buy menu (D-037). */
+  readonly economy?: EconomyConfig;
+  readonly buyMenu?: readonly BuyItemId[];
 }
 
 /** The player is squad 0 of the match; in single player the targets are squad 1. */
@@ -178,6 +202,8 @@ interface TargetRuntime {
   hits: number;
   lastHitTick: number | null;
   diedTick: number | null;
+  /** Times killed this match (scoreboard). */
+  deaths: number;
 }
 
 /** A grenade in the air or rolling: physics projectile plus the last two tick positions (interpolation). */
@@ -263,6 +289,20 @@ export class GameRuntime {
   /** This round's bomb (null without one, or while the player defends). */
   private bomb: BombState | null = null;
   private droppedBomb: DroppedBomb | null = null;
+  private readonly economy: EconomyConfig;
+  private readonly buyMenu: readonly BuyItemId[];
+  /** Rounds mode (D-037): the player's money and equipment, each squad's losses in a row, the menus. */
+  private money = 0;
+  private equipment: Equipment = NO_EQUIPMENT;
+  private lossStreak: [number, number] = [0, 0];
+  private buyMenuOpen = false;
+  private scoreboardOpen = false;
+  private purchases = 0;
+  private matchKills = 0;
+  private lastGain = 0;
+  private gainSeq = 0;
+  /** Something the HUD shows changed inside a tick (money, a purchase, a menu): push it at the end of the tick. */
+  private hudDirty = false;
   private readonly impactMarks: ImpactMark[] = [];
   private impactCount = 0;
   private shotsFired = 0;
@@ -309,7 +349,11 @@ export class GameRuntime {
     this.previousPosition = cloneVec3(spawn.position);
     this.look = { yaw: spawn.yaw, pitch: 0 };
     this.stepper = new FixedTimestep(physics.fixedDelta, physics.config.maxSubSteps, physics.config.maxFrameTime);
-    this.loadout = options.loadout ?? trainingLoadout(this.settings.trainingPrimary);
+    // Rounds start with the pistol and the knife, the rest is bought (D-037); practice has everything.
+    this.loadout = options.loadout ?? (this.mode === 'rounds' ? ROUNDS_START_LOADOUT : trainingLoadout(this.settings.trainingPrimary));
+    this.economy = options.economy ?? DEFAULT_ECONOMY_CONFIG;
+    this.buyMenu = options.buyMenu ?? BUY_MENU;
+    this.money = this.economy.startMoney;
     this.weaponCtx = {
       weapons: options.weapons ?? WEAPONS,
       movement: this.ctx.movement,
@@ -350,8 +394,19 @@ export class GameRuntime {
   restartMatch(): void {
     if (this.disposed || !this.match) return;
     this.match = createMatchState(this.rules, this.physics.fixedDelta);
-    this.resetRound();
+    this.resetEconomy();
+    this.matchKills = 0;
+    for (const target of this.targets.values()) target.deaths = 0;
+    this.resetRound(true);
     this.options.onHudUpdate?.(this.getHudSnapshot());
+  }
+
+  /** Start money and no losses in a row (a new match, or the sides swap at halftime). */
+  private resetEconomy(): void {
+    this.money = this.economy.startMoney;
+    this.equipment = NO_EQUIPMENT;
+    this.lossStreak = [0, 0];
+    this.lastGain = 0;
   }
 
   /** Call once per rendered frame with the frame time in seconds. */
@@ -377,7 +432,9 @@ export class GameRuntime {
     const frozen = this.match?.phase === 'freeze';
     const sampledMove = this.options.input.sampleMovement(this.look.yaw);
     const sampledWeapon = this.options.input.sampleWeapon();
-    const weaponInput = frozen ? holdFire(sampledWeapon) : sampledWeapon;
+    // Menus first: while the buy menu is open, the number keys buy instead of switching weapons (D-037).
+    const menuWeapon = this.stepMenus(this.options.input.sampleUi(), sampledWeapon);
+    const weaponInput = frozen ? holdFire(menuWeapon) : menuWeapon;
     // Planting holds the player still, like the freeze time (D-035).
     const input = frozen || this.wantsToPlant(weaponInput) ? holdStill(sampledMove) : sampledMove;
     this.previousPosition = this.state.position;
@@ -426,8 +483,9 @@ export class GameRuntime {
     }
     const bombChanged = this.stepBomb(weaponInput, dt);
     const roundChanged = this.stepRound(dt);
-    // Scope overlay, round banners and the bomb without the 10 Hz delay.
-    if (zoomChanged || roundChanged || bombChanged) this.options.onHudUpdate?.(this.getHudSnapshot());
+    // Scope overlay, round banners, the bomb, money and menus without the 10 Hz delay.
+    if (zoomChanged || roundChanged || bombChanged || this.hudDirty) this.options.onHudUpdate?.(this.getHudSnapshot());
+    this.hudDirty = false;
 
     this.tickCount++;
     if (this.state.position.y < this.map.killY) this.respawn();
@@ -437,6 +495,8 @@ export class GameRuntime {
   respawn(): void {
     if (this.disposed) return;
     this.placeAtSpawn();
+    // In rounds the safety net is no death: the player keeps what was bought (D-037).
+    if (!this.match) this.weapons = this.freshWeapons();
     this.respawnCount++;
   }
 
@@ -447,7 +507,6 @@ export class GameRuntime {
     this.previousPosition = cloneVec3(this.spawn.position);
     this.previousCrouch = 0;
     this.look = { yaw: this.spawn.yaw, pitch: 0 };
-    this.weapons = this.freshWeapons();
     this.lastAttackTick = null;
     this.blindStartTick = null;
     this.stepper.reset();
@@ -457,6 +516,18 @@ export class GameRuntime {
   private freshWeapons(): WeaponsState {
     const weapons = createWeaponsState(this.loadout, this.weaponCtx.weapons);
     return this.carriesBomb() ? giveWeapon(weapons, ROUNDS_BOMB, this.weaponCtx.weapons) : weapons;
+  }
+
+  /**
+   * A new round for a player who survived the last one (D-037): the same weapons, loaded again; the bomb only if
+   * the player carries it this round.
+   */
+  private restockedWeapons(): WeaponsState {
+    const w = this.weaponCtx.weapons;
+    const bombSlot = this.bombDef?.slot;
+    const held = bombSlot !== undefined && this.weapons.slots[bombSlot] === ROUNDS_BOMB ? removeWeapon(this.weapons, bombSlot, w) : this.weapons;
+    const kept = restockWeapons(held, w);
+    return this.carriesBomb() ? giveWeapon(kept, ROUNDS_BOMB, w) : kept;
   }
 
   private carriesBomb(): boolean {
@@ -505,7 +576,10 @@ export class GameRuntime {
       const plant = { holding: holding && this.weapons.deployRemaining === 0 && weaponInput.attack, grounded: this.state.grounded, feet: this.state.position, allowed: this.match?.phase === 'live' };
       const { state, done } = stepPlant(bomb, plant, this.bombsites, def, dt);
       this.bomb = state;
-      if (done) this.weapons = removeWeapon(this.weapons, def.slot, this.weaponCtx.weapons);
+      if (done) {
+        this.weapons = removeWeapon(this.weapons, def.slot, this.weaponCtx.weapons);
+        this.earn(this.economy.plantReward);
+      }
       return done || bomb.plantTicks > 0 !== state.plantTicks > 0;
     }
     const dropped = this.droppedBomb;
@@ -575,19 +649,91 @@ export class GameRuntime {
     const { state, events } = stepMatch(match, { alive, bomb: bombMatchInput(this.bomb) }, this.rules, dt);
     this.match = state;
     for (const event of events) {
-      if (event.type === 'roundEnd' && event.result.reason === 'detonation') this.detonateBomb();
-      if (event.type === 'roundStart') this.resetRound();
+      if (event.type === 'roundEnd') {
+        this.payRound(event.result);
+        if (event.result.reason === 'detonation') this.detonateBomb();
+      }
+      if (event.type === 'roundStart') {
+        // Sides swap at halftime: everyone starts over with the start money and loadout.
+        const halftime = state.swapped !== match.swapped;
+        if (halftime) this.resetEconomy();
+        this.resetRound(halftime);
+      }
     }
     return state.phase !== match.phase || state.round !== match.round;
+  }
+
+  /** End of a round: both squads' loss streaks move on, the player is paid (targets have no money). */
+  private payRound(result: RoundResult): void {
+    const status = this.bomb?.status;
+    const planted = status === 'planted' || status === 'defused' || status === 'exploded';
+    for (const squad of [PLAYER_SQUAD, ENEMY_SQUAD] as const) {
+      const payout = roundPayout(result, squad, this.lossStreak[squad], planted, this.economy);
+      this.lossStreak[squad] = payout.lossStreak;
+      if (squad === PLAYER_SQUAD) this.earn(payout.amount);
+    }
+  }
+
+  /** Rounds mode: money in (capped at `maxMoney`); the HUD shows it at once with a "+N". */
+  private earn(amount: number): void {
+    if (!this.match || amount <= 0) return;
+    this.money = addMoney(this.money, amount, this.economy);
+    this.lastGain = amount;
+    this.gainSeq++;
+    this.hudDirty = true;
+  }
+
+  /** In a buy zone of the player's side while the buy time lasts. */
+  private canBuyHere(): boolean {
+    const match = this.match;
+    if (!match || buyTicksLeft(match, this.rules, this.physics.fixedDelta) <= 0) return false;
+    return buyZoneAt(this.map.buyZones ?? [], teamOfSquad(PLAYER_SQUAD, match), this.state.position) !== null;
+  }
+
+  private buyContext(open: boolean) {
+    const team = this.match ? teamOfSquad(PLAYER_SQUAD, this.match) : 'attack';
+    return { weapons: this.weaponCtx.weapons, economy: this.economy, combat: this.combat, team, open } as const;
+  }
+
+  /**
+   * The scoreboard (held key) and the buy menu (D-037): B opens and closes it where and while buying is possible;
+   * it closes by itself when that ends. While it is open a number key buys the item at that place and is not
+   * passed on as a weapon switch. Returns the weapon input for this tick.
+   */
+  private stepMenus(ui: UiInput, weaponInput: WeaponInput): WeaponInput {
+    if (!this.match) return weaponInput;
+    if (ui.scoreboard !== this.scoreboardOpen) {
+      this.scoreboardOpen = ui.scoreboard;
+      this.hudDirty = true;
+    }
+    const canBuy = this.canBuyHere();
+    const wasOpen = this.buyMenuOpen;
+    this.buyMenuOpen = canBuy && (ui.buyMenuPressed ? !this.buyMenuOpen : this.buyMenuOpen);
+    if (this.buyMenuOpen !== wasOpen) this.hudDirty = true;
+    if (!this.buyMenuOpen || weaponInput.selectSlot === null) return weaponInput;
+    const item = this.buyMenu[weaponInput.selectSlot - 1];
+    if (item) {
+      const result = buy(item, { money: this.money, weapons: this.weapons, equipment: this.equipment }, this.buyContext(true));
+      if (result.ok) {
+        this.money = result.loadout.money;
+        this.weapons = result.loadout.weapons;
+        this.equipment = result.loadout.equipment;
+        this.purchases++;
+        this.hudDirty = true;
+      }
+    }
+    return { ...weaponInput, selectSlot: null };
   }
 
   /**
    * A new round: the bomb back to the attacker, the player on the spawn with fresh weapons, every target up, no
    * grenades or smoke left.
    */
-  private resetRound(): void {
+  private resetRound(fresh: boolean): void {
     this.armBomb();
     this.placeAtSpawn();
+    this.weapons = fresh ? this.freshWeapons() : this.restockedWeapons();
+    this.buyMenuOpen = false;
     for (const target of this.targets.values()) {
       target.health = createHealthState(this.combat, target.spawn.armor ?? 0, target.spawn.helmet ?? false);
       target.diedTick = null;
@@ -771,6 +917,54 @@ export class GameRuntime {
       lastRoundWon: last ? last.winnerSquad === PLAYER_SQUAD : null,
       matchResult: m.phase !== 'matchEnd' ? null : m.winner === null ? 'draw' : m.winner === PLAYER_SQUAD ? 'win' : 'loss',
       bomb: this.bombHud(),
+      economy: this.economyHud(m),
+      scoreboard: this.scoreboardOpen ? this.scoreboardHud(m) : null,
+    };
+  }
+
+  private economyHud(m: MatchState): EconomyHud {
+    const dt = this.physics.fixedDelta;
+    const zones = this.map.buyZones ?? [];
+    const inZone = buyZoneAt(zones, teamOfSquad(PLAYER_SQUAD, m), this.state.position) !== null;
+    const ticks = buyTicksLeft(m, this.rules, dt);
+    const loadout = { money: this.money, weapons: this.weapons, equipment: this.equipment };
+    const ctx = this.buyContext(this.canBuyHere());
+    const items: BuyMenuItemHud[] = this.buyMenuOpen
+      ? this.buyMenu.map((id, i) => ({
+          key: i + 1,
+          id,
+          name: id in this.weaponCtx.weapons ? this.weaponCtx.weapons[id as WeaponId].name : null,
+          price: buyPrice(id, this.equipment, ctx),
+          refusal: buyRefusal(id, loadout, ctx),
+        }))
+      : [];
+    return {
+      money: this.money,
+      buySecondsLeft: inZone && ticks > 0 ? Math.ceil(ticks * dt - 1e-9) : null,
+      menuOpen: this.buyMenuOpen,
+      items,
+      lastGain: this.lastGain,
+      gainSeq: this.gainSeq,
+    };
+  }
+
+  /** This match: the player and every target, with kills, deaths and who is still up. */
+  private scoreboardHud(m: MatchState): ScoreboardHud {
+    const playerTeam = teamOfSquad(PLAYER_SQUAD, m);
+    const enemyTeam = teamOfSquad(ENEMY_SQUAD, m);
+    return {
+      rows: [
+        { id: LOCAL_PLAYER_ID, isPlayer: true, team: playerTeam, kills: this.matchKills, deaths: 0, alive: true, money: this.money },
+        ...[...this.targets.values()].map((t) => ({
+          id: t.spawn.id,
+          isPlayer: false,
+          team: enemyTeam,
+          kills: 0,
+          deaths: t.deaths,
+          alive: isAlive(t.health),
+          money: null,
+        })),
+      ],
     };
   }
 
@@ -857,6 +1051,13 @@ export class GameRuntime {
             pickupDelaySeconds: this.bombDef.pickupDelaySeconds,
           }
         : null,
+      economy: this.match
+        ? {
+            config: this.economy,
+            menu: this.buyMenu.map((id) => ({ id, price: buyPrice(id, NO_EQUIPMENT, this.buyContext(true)) })),
+            buyZones: (this.map.buyZones ?? []).map((z) => ({ team: z.team, center: cloneVec3(z.center), size: cloneVec3(z.size) })),
+          }
+        : null,
     };
   }
 
@@ -917,6 +1118,20 @@ export class GameRuntime {
               plantProgress: this.bomb.plantTicks / plantTicksFor(this.bombDef, this.physics.fixedDelta),
             }
           : null,
+      economy: this.match
+        ? {
+            money: this.money,
+            armor: this.equipment.armor,
+            helmet: this.equipment.helmet,
+            lossStreak: [this.lossStreak[0], this.lossStreak[1]],
+            canBuy: this.canBuyHere(),
+            menuOpen: this.buyMenuOpen,
+            scoreboardOpen: this.scoreboardOpen,
+            purchases: this.purchases,
+            matchKills: this.matchKills,
+            targetDeaths: Object.fromEntries([...this.targets].map(([id, t]) => [id, t.deaths])),
+          }
+        : null,
     };
   }
 
@@ -924,7 +1139,8 @@ export class GameRuntime {
     const previous = this.settings.trainingPrimary;
     this.settings = parseUserSettings(settings);
     // The training primary takes effect at once (fresh weapons, as at a respawn) unless a fixed loadout was given.
-    if (!this.options.loadout && this.settings.trainingPrimary !== previous) {
+    // Rounds have no training primary: the player buys weapons (D-037).
+    if (this.mode === 'training' && !this.options.loadout && this.settings.trainingPrimary !== previous) {
       this.loadout = trainingLoadout(this.settings.trainingPrimary);
       this.weapons = this.freshWeapons();
       this.lastAttackTick = null;
@@ -981,6 +1197,7 @@ export class GameRuntime {
         hits: 0,
         lastHitTick: null,
         diedTick: null,
+        deaths: 0,
       });
     }
     this.physics.refreshQueries();
@@ -1104,6 +1321,11 @@ export class GameRuntime {
       target.diedTick = this.tickCount;
       for (const hitbox of target.hitboxes) hitbox.setEnabled(false); // later bullets pass through the body
       this.kills++;
+      target.deaths++;
+      if (this.match) {
+        this.matchKills++;
+        this.earn(killRewardFor(this.weaponCtx.weapons[weaponId], this.economy));
+      }
     }
     this.options.onTargetHit?.({
       targetId: target.spawn.id,

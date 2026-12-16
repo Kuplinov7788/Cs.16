@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_COMBAT_CONFIG,
+  DEFAULT_ECONOMY_CONFIG,
   DEFAULT_MOUSE_CONFIG,
   DEFAULT_MOVEMENT_CONFIG,
   DEFAULT_PHYSICS_CONFIG,
@@ -9,7 +10,9 @@ import {
   DEFAULT_USER_SETTINGS,
   EMPTY_MOVEMENT_INPUT,
   ROUNDS_BOMB,
+  ROUNDS_START_LOADOUT,
   TARGET_ROUNDS_RULES,
+  TRAINING_LOADOUT,
   EMPTY_WEAPON_INPUT,
   WEAPONS,
   degToRad,
@@ -27,7 +30,7 @@ import {
   getMapDefinition,
 } from '@tactical/game-logic';
 import { GameRuntime, type GameRuntimeOptions } from './GameRuntime';
-import { LOCAL_PLAYER_ID, createBombPose, createViewmodelState, type CameraPose, type HudSnapshot, type InputSource, type KillEvent, type TargetHitEvent } from './types';
+import { LOCAL_PLAYER_ID, createBombPose, createViewmodelState, type CameraPose, type HudSnapshot, type InputSource, type KillEvent, type TargetHitEvent, type UiInput } from './types';
 
 const TICK = 1 / DEFAULT_PHYSICS_CONFIG.tickRate;
 const R = DEFAULT_PHYSICS_CONFIG.character.radius;
@@ -63,6 +66,17 @@ class ScriptedInput implements InputSource {
     const once = this.weaponOnce;
     this.weaponOnce = {};
     return { ...EMPTY_WEAPON_INPUT, ...this.weaponHold, ...once };
+  }
+  /** Menu keys: `scoreboard` is held, `buyMenu()` presses B once. */
+  scoreboard = false;
+  private buyMenuOnce = false;
+  buyMenu(): void {
+    this.buyMenuOnce = true;
+  }
+  sampleUi(): UiInput {
+    const buyMenuPressed = this.buyMenuOnce;
+    this.buyMenuOnce = false;
+    return { buyMenuPressed, scoreboard: this.scoreboard };
   }
 }
 
@@ -834,7 +848,8 @@ describe('GameRuntime: rounds against the targets (TASK 010, D-034)', () => {
   it('downing every target wins the round; the dead stay down; the next round puts everyone back', async () => {
     const huds: HudSnapshot[] = [];
     const r = rules({ freezeSeconds: 0.2, roundSeconds: 60, roundEndSeconds: 4 });
-    const { rt, input, run } = await setup((h) => huds.push(h), { mode: 'rounds', rules: r });
+    // A fixed loadout: the rifle the player would have bought (D-037).
+    const { rt, input, run } = await setup((h) => huds.push(h), { mode: 'rounds', rules: r, loadout: TRAINING_LOADOUT });
     run(r.freezeSeconds);
     rt.teleport(RANGE);
     run(0.3);
@@ -884,9 +899,9 @@ describe('GameRuntime: rounds against the targets (TASK 010, D-034)', () => {
     expect(huds.at(-1)?.round).toMatchObject({ phase: 'freeze', round: 1, playerScore: 0, enemyScore: 0, matchResult: null });
   });
 
-  it('grenades are not given back during a round; the next round brings a full set', async () => {
+  it('grenades are not given back: a thrown one is gone in the next round too (grenades are bought, D-037)', async () => {
     const r = rules({ freezeSeconds: 0.2, roundSeconds: 4, roundEndSeconds: 0.2 });
-    const { input, run } = await setup(undefined, { mode: 'rounds', rules: r });
+    const { input, run } = await setup(undefined, { mode: 'rounds', rules: r, loadout: TRAINING_LOADOUT });
     run(r.freezeSeconds);
     input.tap({ selectSlot: 4 });
     run(WEAPONS.guldurak_he.deploySeconds + 0.1);
@@ -896,7 +911,7 @@ describe('GameRuntime: rounds against the targets (TASK 010, D-034)', () => {
     expect(s.grenades.guldurak_he).toBe(0);
     s = run(r.roundSeconds + r.roundEndSeconds);
     expect(s.match?.round).toBe(2);
-    expect(s.grenades.guldurak_he).toBe(1);
+    expect(s.grenades).toMatchObject({ guldurak_he: 0, chaqin_fb: WEAPONS.chaqin_fb.maxCarry, tuman_sg: 1 });
     expect(s.grenadesInFlight).toBe(0);
   });
 });
@@ -948,7 +963,7 @@ describe('GameRuntime: the bomb (TASK 011, D-035)', () => {
     expect(s.bomb!.position!.y).toBeLessThan(0.05); // on the ground
     expect(s.match).toMatchObject({ phase: 'planted' });
     expect(s.match!.secondsLeft).toBeGreaterThan(29.9);
-    expect(s.weapon?.id).toBe('lochin_ar7'); // the bomb left the hands: the previous weapon is drawn
+    expect(s.weapon?.id).toBe('qalqon_p9'); // the bomb left the hands: the previous weapon (the pistol) is drawn
     expect(huds.at(-1)?.round).toMatchObject({ phase: 'planted', bomb: { status: 'planted', carried: false, siteId: 'A' } });
     const pose = rt.getBombPose(createBombPose());
     expect(pose).toMatchObject({ visible: true, planted: true, defused: false, fuseSeconds: 30 });
@@ -1036,7 +1051,7 @@ describe('GameRuntime: the bomb (TASK 011, D-035)', () => {
     input.tap({ dropPressed: true });
     let s = run(TICK);
     expect(s.bomb).toMatchObject({ status: 'dropped', holderId: LOCAL_PLAYER_ID });
-    expect(s.weapon?.id).toBe('lochin_ar7');
+    expect(s.weapon?.id).toBe('qalqon_p9');
     expect(huds.at(-1)?.round?.bomb).toMatchObject({ status: 'dropped', carried: false });
     s = run(1.5); // it lands and comes to rest in front of the player
     const lying = s.bomb!.position!;
@@ -1050,7 +1065,7 @@ describe('GameRuntime: the bomb (TASK 011, D-035)', () => {
     rt.teleport({ x: lying.x, y: 0, z: lying.z + 0.3 });
     s = run(TICK * 2);
     expect(s.bomb).toMatchObject({ status: 'carried', holderId: LOCAL_PLAYER_ID, position: null });
-    expect(s.weapon?.id).toBe('lochin_ar7'); // picked up into slot 5, not drawn
+    expect(s.weapon?.id).toBe('qalqon_p9'); // picked up into slot 5, not drawn
     input.tap({ selectSlot: 5 });
     expect(run(0.1).weapon?.id).toBe(ROUNDS_BOMB);
   });
@@ -1066,15 +1081,230 @@ describe('GameRuntime: the bomb (TASK 011, D-035)', () => {
     expect(s.bomb?.status).toBe('carried');
   });
 
-  it('a respawn or a new primary keeps the bomb in slot 5', async () => {
-    const { rt, input, run } = await setup(undefined, { mode: 'rounds', rules: rules({ freezeSeconds: 0.2 }) });
+  it('a respawn, a bought primary or the training-primary setting keeps the bomb in slot 5', async () => {
+    const economy = { ...DEFAULT_ECONOMY_CONFIG, startMoney: 5000 };
+    const { rt, input, run } = await setup(undefined, { mode: 'rounds', rules: rules({ freezeSeconds: 2 }), economy });
     rt.respawn();
     input.tap({ selectSlot: 5 });
     expect(run(0.1).weapon?.id).toBe(ROUNDS_BOMB);
-    rt.setSettings({ ...DEFAULT_USER_SETTINGS, trainingPrimary: 'burgut_sr1' });
+    input.buyMenu();
+    run(TICK);
+    input.tap({ selectSlot: 1 });
+    expect(run(TICK).weapon?.id).toBe('lochin_ar7');
+    rt.setSettings({ ...DEFAULT_USER_SETTINGS, trainingPrimary: 'burgut_sr1' }); // rounds have no training primary
+    expect(run(TICK).weapon?.id).toBe('lochin_ar7');
+    rt.respawn(); // the safety net is no death: what was bought stays
+    expect(run(TICK).weapon?.id).toBe('lochin_ar7');
+    input.buyMenu(); // closed again: the number keys switch weapons
+    expect(run(TICK).economy?.menuOpen).toBe(false);
     input.tap({ selectSlot: 5 });
     expect(run(0.1).weapon?.id).toBe(ROUNDS_BOMB);
   });
 });
 
 const distanceTo = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+describe('GameRuntime: money, buying and the scoreboard (TASK 012, D-037)', () => {
+  const E = DEFAULT_ECONOMY_CONFIG;
+  const BOMB = WEAPONS[ROUNDS_BOMB];
+  const RANGE = { x: 0, y: 0, z: -8 };
+  const rules = (r: Partial<typeof TARGET_ROUNDS_RULES>) => ({ ...TARGET_ROUNDS_RULES, ...r });
+  const rounds = (r: Partial<typeof TARGET_ROUNDS_RULES>, extra: Partial<GameRuntimeOptions> = {}, hud?: (h: HudSnapshot) => void) =>
+    setup(hud, { mode: 'rounds', rules: rules(r), ...extra });
+  const killAll = (rt: GameRuntime, input: ScriptedInput, run: (s: number) => ReturnType<GameRuntime['getDebugSnapshot']>) => {
+    for (const [id, head] of Object.entries(rt.getDebugConfig().targetHeads)) {
+      for (let i = 0; i < 6 && rt.getDebugSnapshot().targets[id]?.alive; i++) {
+        aimAt(rt, input, head);
+        input.tap({ attackPressed: true });
+        run(0.6);
+      }
+    }
+    return rt.getDebugSnapshot();
+  };
+
+  it('rounds start with the pistol, the knife and the start money; the HUD shows the buy time only in the buy zone', async () => {
+    const huds: HudSnapshot[] = [];
+    const r = { freezeSeconds: 2, buyTimeSeconds: 3 };
+    const { rt, run } = await rounds(r, {}, (h) => huds.push(h));
+    expect(rt.getDebugConfig().loadout.map((w) => w.id)).toEqual([...ROUNDS_START_LOADOUT]);
+    let s = run(TICK);
+    expect(s.weapon?.id).toBe('qalqon_p9');
+    expect(s.economy).toMatchObject({ money: E.startMoney, canBuy: true, menuOpen: false, lossStreak: [0, 0] });
+    rt.update(0.11); // a HUD push
+    expect(huds.at(-1)?.round?.economy).toMatchObject({ money: E.startMoney, buySecondsLeft: Math.ceil(r.freezeSeconds - 0.3 + r.buyTimeSeconds), items: [] });
+    rt.teleport(RANGE); // out of the zone
+    s = run(TICK);
+    expect(s.economy?.canBuy).toBe(false);
+    rt.update(0.11);
+    expect(huds.at(-1)?.round?.economy.buySecondsLeft).toBeNull();
+    expect(rt.getDebugConfig().economy?.menu.map((i) => i.id)).toEqual(['lochin_ar7', 'burgut_sr1', 'guldurak_he', 'chaqin_fb', 'tuman_sg']);
+  });
+
+  it('B opens the menu; a number buys instead of switching weapons; what cannot be bought costs nothing; it closes by itself', async () => {
+    const huds: HudSnapshot[] = [];
+    const r = { freezeSeconds: 1, buyTimeSeconds: 1 };
+    const { input, run } = await rounds(r, { economy: { ...E, startMoney: 3000 } }, (h) => huds.push(h));
+    input.buyMenu();
+    let s = run(TICK);
+    expect(s.economy?.menuOpen).toBe(true);
+    const menu = huds.at(-1)?.round?.economy; // pushed at once, not at 10 Hz
+    expect(menu?.menuOpen).toBe(true);
+    expect(menu?.items.map((i) => [i.key, i.id, i.price, i.refusal])).toEqual([
+      [1, 'lochin_ar7', WEAPONS.lochin_ar7.price, null],
+      [2, 'burgut_sr1', WEAPONS.burgut_sr1.price, 'money'],
+      [3, 'guldurak_he', WEAPONS.guldurak_he.price, null],
+      [4, 'chaqin_fb', WEAPONS.chaqin_fb.price, null],
+      [5, 'tuman_sg', WEAPONS.tuman_sg.price, null],
+    ]);
+    expect(menu?.items[0]?.name).toBe(WEAPONS.lochin_ar7.name);
+    input.tap({ selectSlot: 2 }); // too expensive: nothing happens (and it is no switch to the pistol slot)
+    s = run(TICK);
+    expect(s.economy).toMatchObject({ money: 3000, purchases: 0 });
+    input.tap({ selectSlot: 1 });
+    s = run(TICK);
+    expect(s.weapon?.id).toBe('lochin_ar7');
+    expect(s.economy).toMatchObject({ money: 3000 - WEAPONS.lochin_ar7.price, purchases: 1 });
+    input.tap({ selectSlot: 3 }); // HE: bought, the knife (slot 3) is not drawn
+    s = run(TICK);
+    expect(s.weapon?.id).toBe('lochin_ar7');
+    expect(s.grenades.guldurak_he).toBe(1);
+    expect(s.economy?.money).toBe(0);
+    expect(huds.at(-1)?.round?.economy.items[3]?.refusal).toBe('money');
+    input.buyMenu();
+    expect(run(TICK).economy?.menuOpen).toBe(false);
+    input.tap({ selectSlot: 3 });
+    expect(run(0.1).weapon?.id).toBe('tig_knife'); // closed: numbers switch weapons again
+    input.buyMenu();
+    expect(run(TICK).economy?.menuOpen).toBe(true);
+    s = run(r.freezeSeconds + r.buyTimeSeconds); // the buy time ends
+    expect(s.match?.phase).toBe('live');
+    expect(s.economy).toMatchObject({ canBuy: false, menuOpen: false });
+    input.buyMenu();
+    expect(run(TICK).economy?.menuOpen).toBe(false); // B does nothing once buying is over
+  });
+
+  it('leaving the buy zone closes the menu; free practice has no money, menu or scoreboard', async () => {
+    const { rt, input, run } = await rounds({ freezeSeconds: 3 });
+    input.buyMenu();
+    expect(run(TICK).economy?.menuOpen).toBe(true);
+    rt.teleport(RANGE);
+    expect(run(TICK).economy?.menuOpen).toBe(false);
+    rt.dispose();
+    const practice = await setup();
+    practice.input.buyMenu();
+    practice.input.scoreboard = true;
+    practice.input.tap({ selectSlot: 3 });
+    const s = practice.run(0.1);
+    expect(s.economy).toBeNull();
+    expect(s.weapon?.id).toBe('tig_knife');
+    expect(practice.rt.getHudSnapshot().round).toBeNull();
+  });
+
+  it('kills pay by weapon kind and a won round the win money; lost rounds pay more with every loss in a row; money is capped', async () => {
+    const won = await rounds({ freezeSeconds: 0.2, roundSeconds: 60, roundEndSeconds: 4 }, { loadout: TRAINING_LOADOUT });
+    won.run(0.2);
+    won.rt.teleport(RANGE);
+    won.run(0.3);
+    let s = killAll(won.rt, won.input, won.run);
+    expect(s.match?.phase).toBe('roundEnd');
+    expect(s.economy).toMatchObject({ money: E.startMoney + 3 * E.killReward.rifle + E.winReward.elimination, matchKills: 3, lossStreak: [0, 1] });
+    const hud = won.rt.getHudSnapshot().round?.economy;
+    expect(hud).toMatchObject({ lastGain: E.winReward.elimination, gainSeq: 4 });
+    won.rt.dispose();
+
+    const lost = await rounds({ freezeSeconds: 0.2, roundSeconds: 0.3, roundEndSeconds: 0.2, maxRounds: 7 });
+    const round = 0.2 + 0.3 + 0.2;
+    s = lost.run(round * 3 - 0.3 + TICK);
+    expect(s.match).toMatchObject({ round: 4, score: [0, 3] });
+    expect(s.economy).toMatchObject({ money: E.startMoney + 3 * E.lossReward + 3 * E.lossStreakStep, lossStreak: [3, 0] });
+    lost.rt.dispose();
+
+    const capped = await rounds({ freezeSeconds: 0.2, roundSeconds: 0.3, roundEndSeconds: 0.2 }, { economy: { ...E, startMoney: 1000, maxMoney: 2000 } });
+    expect(capped.run(0.5).economy?.money).toBe(2000);
+  });
+
+  it('the plant pays the planter; a bought rifle stays for the next round, loaded again; restart brings back the start', async () => {
+    const r = { freezeSeconds: 0.6, bombSeconds: 0.5, roundEndSeconds: 0.2 };
+    const { rt, input, run } = await rounds(r, { economy: { ...E, startMoney: 5000 } });
+    input.buyMenu();
+    run(TICK);
+    input.tap({ selectSlot: 1 });
+    run(TICK);
+    input.buyMenu();
+    run(WEAPONS.lochin_ar7.deploySeconds + 0.1); // live, the rifle drawn and ready
+    aimAt(rt, input, { x: L.spawn.x, y: -5, z: L.spawn.z - 3 }); // at the sand: no kill money
+    input.weaponHold = { attack: true };
+    let s = run(0.3);
+    input.weaponHold = {};
+    expect(s.weapon?.id).toBe('lochin_ar7');
+    expect(s.weapon!.magazine).toBeLessThan(WEAPONS.lochin_ar7.magazineSize);
+    rt.teleport(L.bombsiteA);
+    input.tap({ selectSlot: 5 });
+    run(BOMB.deploySeconds + 0.1);
+    input.weaponHold = { attack: true };
+    s = run(BOMB.plantSeconds + 0.1);
+    input.weaponHold = {};
+    expect(s.bomb?.status).toBe('planted');
+    expect(s.economy?.money).toBe(5000 - WEAPONS.lochin_ar7.price + E.plantReward);
+    s = run(r.bombSeconds + 0.1);
+    expect(s.match?.lastResult?.reason).toBe('detonation');
+    expect(s.economy?.money).toBe(5000 - WEAPONS.lochin_ar7.price + E.plantReward + E.winReward.detonation); // bomb kills pay 0
+    s = run(r.roundEndSeconds + TICK);
+    expect(s.match).toMatchObject({ round: 2, phase: 'freeze' });
+    expect(s.weapon).toMatchObject({ id: 'lochin_ar7', magazine: WEAPONS.lochin_ar7.magazineSize, reserve: WEAPONS.lochin_ar7.reserveAmmo });
+    input.tap({ selectSlot: 5 });
+    expect(run(0.1).weapon?.id).toBe(ROUNDS_BOMB);
+    rt.restartMatch();
+    s = run(TICK);
+    expect(s.weapon?.id).toBe('qalqon_p9');
+    expect(s.economy).toMatchObject({ money: 5000, matchKills: 0, lossStreak: [0, 0], targetDeaths: { 'target-near': 0, 'target-mid': 0, 'target-far': 0 } });
+  });
+
+  it('at halftime the sides swap and everyone starts over with the start money and the start loadout', async () => {
+    const r = { freezeSeconds: 0.3, roundSeconds: 0.3, roundEndSeconds: 0.2, maxRounds: 3, halftimeAfterRound: 1, swapSides: true };
+    const { input, run } = await rounds(r, { economy: { ...E, startMoney: 5000 } });
+    input.buyMenu();
+    run(TICK);
+    input.tap({ selectSlot: 1 });
+    let s = run(TICK);
+    expect(s.weapon?.id).toBe('lochin_ar7');
+    s = run(0.3); // round 1 is lost on time
+    expect(s.match).toMatchObject({ phase: 'roundEnd', swapped: false });
+    expect(s.economy).toMatchObject({ money: 5000 - WEAPONS.lochin_ar7.price + E.lossReward, lossStreak: [1, 0] });
+    s = run(r.roundEndSeconds);
+    expect(s.match).toMatchObject({ round: 2, phase: 'freeze', swapped: true, playerTeam: 'defense' });
+    expect(s.economy).toMatchObject({ money: 5000, lossStreak: [0, 0], canBuy: false }); // Training Yard has no defenders' zone
+    expect(s.weapon?.id).toBe('qalqon_p9');
+    input.tap({ selectSlot: 1 }); // the rifle is gone: slot 1 is empty
+    expect(run(0.1).weapon?.id).toBe('qalqon_p9');
+  });
+
+  it('Tab shows the scoreboard at once: the player with kills and money, each target with deaths and whether it is up', async () => {
+    const huds: HudSnapshot[] = [];
+    const { rt, input, run } = await rounds({ freezeSeconds: 0.2, roundSeconds: 60 }, { loadout: TRAINING_LOADOUT }, (h) => huds.push(h));
+    run(0.2);
+    rt.teleport(RANGE);
+    run(0.3);
+    const near = rt.getDebugConfig().targetHeads['target-near']!;
+    for (let i = 0; i < 4 && rt.getDebugSnapshot().targets['target-near']?.alive; i++) {
+      aimAt(rt, input, near);
+      input.tap({ attackPressed: true });
+      run(0.6);
+    }
+    expect(huds.at(-1)?.round?.scoreboard).toBeNull();
+    input.scoreboard = true;
+    const before = huds.length;
+    run(TICK);
+    expect(huds.length).toBe(before + 1);
+    const board = huds.at(-1)?.round?.scoreboard;
+    expect(board?.rows).toEqual([
+      { id: 'player', isPlayer: true, team: 'attack', kills: 1, deaths: 0, alive: true, money: E.startMoney + E.killReward.rifle },
+      { id: 'target-near', isPlayer: false, team: 'defense', kills: 0, deaths: 1, alive: false, money: null },
+      { id: 'target-mid', isPlayer: false, team: 'defense', kills: 0, deaths: 0, alive: true, money: null },
+      { id: 'target-far', isPlayer: false, team: 'defense', kills: 0, deaths: 0, alive: true, money: null },
+    ]);
+    input.scoreboard = false;
+    run(TICK);
+    expect(huds.at(-1)?.round?.scoreboard).toBeNull();
+  });
+});
