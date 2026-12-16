@@ -95,11 +95,66 @@ export interface MeleeDefinition extends WeaponBase {
   readonly heavy: MeleeAttackConfig;
 }
 
-export type WeaponDefinition = FirearmDefinition | MeleeDefinition;
+export type GrenadeEffect = 'explosive' | 'flash' | 'smoke';
+
+/** When a thrown grenade goes off: after a fixed fuse, or once it has (almost) stopped rolling (smoke). */
+export type GrenadeDetonation =
+  | { readonly kind: 'timer'; readonly seconds: number }
+  | { readonly kind: 'rest'; readonly minSeconds: number; readonly maxSeconds: number; readonly restSpeed: number };
+
+/** Explosive: damage at the centre, falling linearly to 0 at `radius`; walls block it (D-033). */
+export interface GrenadeExplosionConfig {
+  readonly damage: number;
+  readonly radius: number;
+}
+
+/** Flash: blinds whoever sees it, by distance and by how directly they look at it (D-033). */
+export interface GrenadeFlashConfig {
+  /** No effect from this distance on, m. */
+  readonly radius: number;
+  /** Blind time at point-blank range, looking straight at it, s. */
+  readonly maxBlindSeconds: number;
+  /** Full effect within this angle from the view direction, degrees; it fades to `behindFactor` at 180°. */
+  readonly fullAngleDeg: number;
+  readonly behindFactor: number;
+}
+
+/** Smoke: a sphere that hides everything behind it for a while. */
+export interface GrenadeSmokeConfig {
+  readonly radius: number;
+  readonly durationSeconds: number;
+  /** The cloud grows to full size over this time, s (and thins out over the same time at the end). */
+  readonly growSeconds: number;
+}
+
+export interface GrenadeDefinition extends WeaponBase {
+  readonly kind: 'grenade';
+  readonly category: 'grenade';
+  readonly effect: GrenadeEffect;
+  /** How many of this grenade a player can carry. */
+  readonly maxCarry: number;
+  /** Throw speed, m/s: primary button (overhand), secondary (underhand lob); both buttons = the average. */
+  readonly throwSpeed: number;
+  readonly lobSpeed: number;
+  /** The throw leaves this much above the view direction, degrees. */
+  readonly throwPitchUpDeg: number;
+  /** Share of the player's velocity added to the throw, [0, 1]. */
+  readonly inheritVelocity: number;
+  /** Time after a throw before the next grenade is ready, s. */
+  readonly throwRecoverySeconds: number;
+  readonly projectileRadius: number;
+  readonly detonation: GrenadeDetonation;
+  readonly explosion?: GrenadeExplosionConfig;
+  readonly flash?: GrenadeFlashConfig;
+  readonly smoke?: GrenadeSmokeConfig;
+}
+
+export type WeaponDefinition = FirearmDefinition | MeleeDefinition | GrenadeDefinition;
 
 export const isFirearm = (w: WeaponDefinition): w is FirearmDefinition => w.kind === 'firearm';
+export const isGrenade = (w: WeaponDefinition): w is GrenadeDefinition => w.kind === 'grenade';
 
-export const WEAPON_IDS = ['lochin_ar7', 'burgut_sr1', 'qalqon_p9', 'tig_knife'] as const;
+export const WEAPON_IDS = ['lochin_ar7', 'burgut_sr1', 'qalqon_p9', 'tig_knife', 'guldurak_he', 'chaqin_fb', 'tuman_sg'] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
 
 export const isWeaponId = (value: unknown): value is WeaponId =>
@@ -215,7 +270,78 @@ export const WEAPONS = Object.freeze({
     light: { damage: 40, rangeMeters: 1.6, intervalSeconds: 0.45 },
     heavy: { damage: 70, rangeMeters: 1.3, intervalSeconds: 1.1 },
   },
+  guldurak_he: {
+    kind: 'grenade',
+    id: 'guldurak_he',
+    name: 'Guldurak HE',
+    slot: 4,
+    category: 'grenade',
+    effect: 'explosive',
+    deploySeconds: 0.6,
+    moveSpeedMultiplier: 0.98,
+    armorPenetration: 0.5,
+    price: 300,
+    maxCarry: 1,
+    throwSpeed: 15,
+    lobSpeed: 7,
+    throwPitchUpDeg: 6,
+    inheritVelocity: 1,
+    throwRecoverySeconds: 0.6,
+    projectileRadius: 0.05,
+    detonation: { kind: 'timer', seconds: 1.6 },
+    explosion: { damage: 98, radius: 7 },
+  },
+  chaqin_fb: {
+    kind: 'grenade',
+    id: 'chaqin_fb',
+    name: 'Chaqin FB',
+    slot: 4,
+    category: 'grenade',
+    effect: 'flash',
+    deploySeconds: 0.6,
+    moveSpeedMultiplier: 0.98,
+    armorPenetration: 1,
+    price: 200,
+    maxCarry: 2,
+    throwSpeed: 15,
+    lobSpeed: 7,
+    throwPitchUpDeg: 6,
+    inheritVelocity: 1,
+    throwRecoverySeconds: 0.6,
+    projectileRadius: 0.05,
+    detonation: { kind: 'timer', seconds: 1.6 },
+    flash: { radius: 22, maxBlindSeconds: 4, fullAngleDeg: 55, behindFactor: 0.15 },
+  },
+  tuman_sg: {
+    kind: 'grenade',
+    id: 'tuman_sg',
+    name: 'Tuman SG',
+    slot: 4,
+    category: 'grenade',
+    effect: 'smoke',
+    deploySeconds: 0.6,
+    moveSpeedMultiplier: 0.98,
+    armorPenetration: 1,
+    price: 300,
+    maxCarry: 1,
+    throwSpeed: 15,
+    lobSpeed: 7,
+    throwPitchUpDeg: 6,
+    inheritVelocity: 1,
+    throwRecoverySeconds: 0.6,
+    projectileRadius: 0.05,
+    detonation: { kind: 'rest', minSeconds: 1, maxSeconds: 6, restSpeed: 0.4 },
+    smoke: { radius: 3.6, durationSeconds: 15, growSeconds: 1.2 },
+  },
 } as const satisfies Record<WeaponId, WeaponDefinition>);
+
+/** A thrown grenade leaves the hand this far in front of the eye (less if a wall is closer), m. */
+export const GRENADE_RELEASE_AHEAD_METERS = 0.3;
+/** Explosions and flashes are traced from this far above the grenade, so the floor it lies on does not block them, m. */
+export const GRENADE_OCCLUSION_LIFT_METERS = 0.1;
+
+/** Grenades in the training loadout (slot 4; pressing 4 again picks the next type). */
+export const TRAINING_GRENADES = Object.freeze(['guldurak_he', 'chaqin_fb', 'tuman_sg'] as const);
 
 /** Primary weapons offered in the training mode (slot 1). */
 export const TRAINING_PRIMARIES = Object.freeze(['lochin_ar7', 'burgut_sr1'] as const);
@@ -224,9 +350,9 @@ export type TrainingPrimary = (typeof TRAINING_PRIMARIES)[number];
 export const isTrainingPrimary = (value: unknown): value is TrainingPrimary =>
   typeof value === 'string' && (TRAINING_PRIMARIES as readonly string[]).includes(value);
 
-/** Training loadout (no buy menu yet): the chosen primary, the pistol and the knife. */
+/** Training loadout (no buy menu yet): the chosen primary, the pistol, the knife and one of each grenade type. */
 export const trainingLoadout = (primary: TrainingPrimary = 'lochin_ar7'): readonly WeaponId[] =>
-  Object.freeze([primary, 'qalqon_p9', 'tig_knife']);
+  Object.freeze([primary, 'qalqon_p9', 'tig_knife', ...TRAINING_GRENADES]);
 
 /** Default training loadout. */
 export const TRAINING_LOADOUT: readonly WeaponId[] = trainingLoadout();
@@ -249,9 +375,43 @@ const validateBase = (w: WeaponDefinition): string[] => {
   return problems;
 };
 
+const validateGrenade = (w: GrenadeDefinition): string[] => {
+  const problems: string[] = [];
+  const positive: [string, number][] = [
+    ['maxCarry', w.maxCarry],
+    ['throwSpeed', w.throwSpeed],
+    ['lobSpeed', w.lobSpeed],
+    ['projectileRadius', w.projectileRadius],
+  ];
+  for (const [name, value] of positive) if (!(value > 0) || !Number.isFinite(value)) problems.push(`${w.id}: ${name} must be > 0`);
+  if (!Number.isInteger(w.maxCarry)) problems.push(`${w.id}: maxCarry must be integer`);
+  if (!(w.lobSpeed < w.throwSpeed)) problems.push(`${w.id}: lobSpeed must be below throwSpeed`);
+  if (!(w.inheritVelocity >= 0 && w.inheritVelocity <= 1)) problems.push(`${w.id}: inheritVelocity must be in [0, 1]`);
+  if (!(w.throwRecoverySeconds >= 0)) problems.push(`${w.id}: throwRecoverySeconds must be >= 0`);
+  const d = w.detonation;
+  if (d.kind === 'timer' && !(d.seconds > 0)) problems.push(`${w.id}: detonation.seconds must be > 0`);
+  if (d.kind === 'rest' && !(d.minSeconds >= 0 && d.maxSeconds > d.minSeconds && d.restSpeed > 0)) {
+    problems.push(`${w.id}: detonation needs 0 <= minSeconds < maxSeconds and restSpeed > 0`);
+  }
+  const section = { explosive: w.explosion, flash: w.flash, smoke: w.smoke }[w.effect];
+  if (!section) problems.push(`${w.id}: effect '${w.effect}' needs its config section`);
+  if (w.explosion && !(w.explosion.damage > 0 && w.explosion.radius > 0)) problems.push(`${w.id}: explosion damage and radius must be > 0`);
+  if (w.flash) {
+    const f = w.flash;
+    if (!(f.radius > 0 && f.maxBlindSeconds > 0)) problems.push(`${w.id}: flash radius and maxBlindSeconds must be > 0`);
+    if (!(f.fullAngleDeg > 0 && f.fullAngleDeg < 180)) problems.push(`${w.id}: flash.fullAngleDeg must be in (0, 180)`);
+    if (!(f.behindFactor >= 0 && f.behindFactor <= 1)) problems.push(`${w.id}: flash.behindFactor must be in [0, 1]`);
+  }
+  if (w.smoke && !(w.smoke.radius > 0 && w.smoke.durationSeconds > 2 * w.smoke.growSeconds && w.smoke.growSeconds > 0)) {
+    problems.push(`${w.id}: smoke needs radius > 0 and durationSeconds > 2 × growSeconds > 0`);
+  }
+  return problems;
+};
+
 /** Returns a list of problems (empty = valid). Run in tests for the whole catalogue. */
 export const validateWeaponDefinition = (w: WeaponDefinition): string[] => {
   if (w.kind === 'melee') return [...validateBase(w), ...validateMelee(w)];
+  if (w.kind === 'grenade') return [...validateBase(w), ...validateGrenade(w)];
   const problems: string[] = validateBase(w);
   const positive: [string, number][] = [
     ['damage', w.damage],

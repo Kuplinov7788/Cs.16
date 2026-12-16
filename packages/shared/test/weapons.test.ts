@@ -3,10 +3,12 @@ import {
   DEFAULT_KEY_BINDINGS,
   EMPTY_WEAPON_INPUT,
   TRAINING_LOADOUT,
+  TRAINING_GRENADES,
   TRAINING_PRIMARIES,
   WEAPON_IDS,
   WEAPONS,
   isFirearm,
+  isGrenade,
   isTrainingPrimary,
   isWeaponId,
   isWeaponSlot,
@@ -47,9 +49,9 @@ describe('weapon catalogue', () => {
   it('training loadouts: one weapon per slot, a primary of choice, pistol and knife', () => {
     for (const primary of TRAINING_PRIMARIES) {
       const loadout = trainingLoadout(primary);
-      const slots = loadout.map((id) => WEAPONS[id].slot);
+      const slots = loadout.filter((id) => !isGrenade(WEAPONS[id])).map((id) => WEAPONS[id].slot);
       expect(new Set(slots).size).toBe(slots.length);
-      expect(loadout).toEqual([primary, 'qalqon_p9', 'tig_knife']);
+      expect(loadout).toEqual([primary, 'qalqon_p9', 'tig_knife', ...TRAINING_GRENADES]);
       expect(WEAPONS[primary].slot).toBe(1);
     }
     expect(TRAINING_LOADOUT).toEqual(trainingLoadout('lochin_ar7'));
@@ -77,6 +79,26 @@ describe('weapon catalogue', () => {
     expect(isWeaponSlot(3)).toBe(true);
     expect(isWeaponSlot(6)).toBe(false);
     expect(EMPTY_WEAPON_INPUT.selectSlot).toBeNull();
+  });
+
+  it('grenades (TASK 009): slot 4, one config section per effect, the validator catches mistakes', () => {
+    for (const id of TRAINING_GRENADES) {
+      const g = WEAPONS[id];
+      expect(isGrenade(g) && g.slot).toBe(4);
+    }
+    expect(WEAPONS.guldurak_he.explosion.radius).toBeGreaterThan(3);
+    expect(WEAPONS.chaqin_fb.maxCarry).toBe(2);
+    expect(WEAPONS.tuman_sg.detonation.kind).toBe('rest');
+    const he = WEAPONS.guldurak_he;
+    const broken: WeaponDefinition = { ...he, explosion: undefined, lobSpeed: 20, detonation: { kind: 'timer', seconds: 0 } };
+    expect(validateWeaponDefinition(broken)).toEqual([
+      'guldurak_he: lobSpeed must be below throwSpeed',
+      'guldurak_he: detonation.seconds must be > 0',
+      "guldurak_he: effect 'explosive' needs its config section",
+    ]);
+    const smoke = WEAPONS.tuman_sg;
+    const badSmoke: WeaponDefinition = { ...smoke, detonation: { kind: 'rest', minSeconds: 3, maxSeconds: 2, restSpeed: 0.4 } };
+    expect(validateWeaponDefinition(badSmoke)).toEqual(['tuman_sg: detonation needs 0 <= minSeconds < maxSeconds and restSpeed > 0']);
   });
 
   it('fire is bound to the left mouse button, the scope to the right one, slots to the digit row', () => {

@@ -192,6 +192,17 @@ export class PhysicsWorld implements HitscanWorld {
   }
 
   /**
+   * True if no static world geometry lies between `from` and `to` (explosion and flash occlusion, later bot vision).
+   * Hitboxes, players, triggers and player clips do not block it.
+   */
+  lineOfSight(from: Vec3, to: Vec3): boolean {
+    const direction = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+    const distance = Math.hypot(direction.x, direction.y, direction.z);
+    if (!(distance > 1e-6)) return true;
+    return this.raycast(from, direction, distance, { groups: CollisionGroups.worldQuery }) === null;
+  }
+
+  /**
    * Bullet ray against world geometry and enabled hitboxes (implements `HitscanWorld` for game-logic).
    * Hitboxes of `ignoreTargetId` (the shooter) are passed through.
    */

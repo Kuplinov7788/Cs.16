@@ -11,6 +11,15 @@ export interface RenderConfig {
   readonly viewmodelBobPerMeter: number;
   /** Muzzle flash on the weapon model, s. */
   readonly muzzleFlashSeconds: number;
+  /** A flash blindness fades out over its last seconds (white screen opacity 1 → 0). */
+  readonly flashFadeSeconds: number;
+  /** Explosion effects kept for rendering (ring buffer) and how long each fireball lasts, s. */
+  readonly maxExplosionEffects: number;
+  readonly explosionSeconds: number;
+  /** Puffs per smoke cloud, clouds drawn at once, grenades in the air drawn at once. */
+  readonly smokePuffs: number;
+  readonly maxSmokeClouds: number;
+  readonly maxFlyingGrenades: number;
   /**
    * While the menu overlay is open the scene is only re-rendered this often (ms). The simulation keeps
    * its fixed tick rate; only rendering is throttled (BR-014).
@@ -36,6 +45,12 @@ export const DEFAULT_RENDER_CONFIG: RenderConfig = Object.freeze({
   viewmodelBobAmplitude: 0.012,
   viewmodelBobPerMeter: 0.55,
   muzzleFlashSeconds: 0.05,
+  flashFadeSeconds: 1.2,
+  maxExplosionEffects: 8,
+  explosionSeconds: 0.5,
+  smokePuffs: 18,
+  maxSmokeClouds: 6,
+  maxFlyingGrenades: 8,
   pausedFrameIntervalMs: 100,
   maxImpactMarks: 64,
   targetHitFlashSeconds: 0.15,

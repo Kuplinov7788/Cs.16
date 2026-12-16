@@ -11,6 +11,7 @@ import {
   validateZoneBoxes,
   zoneBoxesOverlap,
   type ZoneBox,
+  isGrenade,
 } from '@tactical/shared';
 
 describe('combat config (D-029)', () => {
@@ -35,8 +36,10 @@ describe('combat config (D-029)', () => {
     expect(validateCombatConfig(broken)).toHaveLength(3);
   });
 
-  it('every weapon penetrates armor partly; a broken value is reported', () => {
+  it('every damaging weapon penetrates armor partly (flash and smoke deal no damage); a broken value is reported', () => {
     for (const id of WEAPON_IDS) {
+      const w = WEAPONS[id];
+      if (isGrenade(w) && !w.explosion) continue;
       expect(WEAPONS[id].armorPenetration).toBeGreaterThan(0);
       expect(WEAPONS[id].armorPenetration).toBeLessThan(1);
     }

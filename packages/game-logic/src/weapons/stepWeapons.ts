@@ -1,7 +1,9 @@
 import {
   degToRad,
   isFirearm,
+  isGrenade,
   type FirearmDefinition,
+  type GrenadeDefinition,
   type MeleeDefinition,
   type MovementConfig,
   type Vec3,
@@ -46,6 +48,13 @@ export interface WeaponsState {
   readonly zoomLevel: number;
   /** Bolt action: the level to return to once the next round is chambered (0 = none). */
   readonly rezoomLevel: number;
+  /** Grenades carried, per type. Slot 4 holds the selected type (D-033). */
+  readonly grenades: Readonly<Partial<Record<WeaponId, number>>>;
+  /**
+   * Pin pulled on the active grenade: buttons held, 1 = primary (overhand), 2 = secondary (lob), 3 = both; 0 = none.
+   * Releasing every button throws it.
+   */
+  readonly grip: number;
 }
 
 export interface WeaponContext {
@@ -79,11 +88,26 @@ export interface MeleeStrike {
   readonly heavy: boolean;
 }
 
+/** A grenade leaving the hand this tick (the runtime spawns the projectile and adds the player's velocity). */
+export interface GrenadeThrow {
+  readonly weaponId: WeaponId;
+  readonly origin: Vec3;
+  /** Unit direction: the view, raised by `throwPitchUpDeg`. */
+  readonly direction: Vec3;
+  readonly speed: number;
+  /** Underhand (secondary button only). */
+  readonly lob: boolean;
+}
+
 export interface WeaponsStepResult {
   readonly state: WeaponsState;
   readonly shots: readonly ShotRequest[];
   readonly strikes: readonly MeleeStrike[];
+  readonly throws: readonly GrenadeThrow[];
 }
+
+const GRENADE_SLOT: WeaponSlot = 4;
+const MAX_THROW_PITCH = degToRad(89);
 
 const NO_RECOIL: Recoil = Object.freeze({ pitch: 0, yaw: 0 });
 const RECOIL_EPSILON = 1e-6;
@@ -95,8 +119,15 @@ export const createWeaponsState = (
 ): WeaponsState => {
   const slots: Partial<Record<WeaponSlot, WeaponId>> = {};
   const ammo: Partial<Record<WeaponId, WeaponAmmo>> = {};
+  const grenades: Partial<Record<WeaponId, number>> = {};
   for (const id of loadout) {
     const def = weapons[id];
+    if (isGrenade(def)) {
+      // Several grenade types share slot 4; each starts with as many as can be carried.
+      grenades[id] = def.maxCarry;
+      slots[GRENADE_SLOT] ??= id;
+      continue;
+    }
     if (slots[def.slot]) throw new Error(`Loadout has two weapons in slot ${def.slot}`);
     slots[def.slot] = id;
     if (isFirearm(def)) ammo[id] = { magazine: def.magazineSize, reserve: def.reserveAmmo };
@@ -105,6 +136,8 @@ export const createWeaponsState = (
   return {
     slots,
     ammo,
+    grenades,
+    grip: 0,
     active: occupied[0] ?? null,
     previous: null,
     cooldown: 0,
@@ -120,6 +153,40 @@ export const createWeaponsState = (
 
 export const activeWeaponId = (state: WeaponsState): WeaponId | null =>
   state.active === null ? null : (state.slots[state.active] ?? null);
+
+/** Grenades of the selected type in slot 4 (0 without grenades). */
+export const selectedGrenadeCount = (state: WeaponsState): number => {
+  const id = state.slots[GRENADE_SLOT];
+  return id ? (state.grenades[id] ?? 0) : 0;
+};
+
+/** Grenade types with at least one left, in carry order, starting after `after` (wrapping around). */
+const grenadesAfter = (state: WeaponsState, after: WeaponId | undefined): WeaponId[] => {
+  const owned = (Object.keys(state.grenades) as WeaponId[]).filter((id) => (state.grenades[id] ?? 0) > 0);
+  const start = after === undefined ? -1 : owned.indexOf(after);
+  return [...owned.slice(start + 1), ...owned.slice(0, start + 1)];
+};
+
+/**
+ * Gives back one grenade of `id` (training: a thrown grenade returns once it has gone off), up to `maxCarry`.
+ * If no grenade type is selected any more, this one is.
+ */
+export const refillGrenade = (
+  state: WeaponsState,
+  id: WeaponId,
+  weapons: Readonly<Record<WeaponId, WeaponDefinition>>,
+): WeaponsState => {
+  const def = weapons[id];
+  if (!isGrenade(def)) return state;
+  const count = Math.min(def.maxCarry, (state.grenades[id] ?? 0) + 1);
+  const selected = state.slots[GRENADE_SLOT];
+  const keepSelected = selected !== undefined && (state.grenades[selected] ?? 0) > 0;
+  return {
+    ...state,
+    grenades: { ...state.grenades, [id]: count },
+    slots: keepSelected ? state.slots : { ...state.slots, [GRENADE_SLOT]: id },
+  };
+};
 
 /** Movement speed multiplier of the active weapon (1 without a weapon), slower while scoped. */
 export const weaponSpeedScale = (
@@ -214,6 +281,86 @@ const stepMelee = (
     },
     shots: [],
     strikes,
+    throws: [],
+  };
+};
+
+/**
+ * Grenade: pressing a button pulls the pin, releasing every button throws (primary — overhand, secondary — lob,
+ * both — in between). After the last one of a type the next type is selected; with none left the previous weapon
+ * is drawn (D-033).
+ */
+const stepGrenade = (
+  state: WeaponsState,
+  base: Pick<WeaponsState, 'active' | 'previous' | 'deployRemaining' | 'slots'>,
+  weaponId: WeaponId,
+  weapon: GrenadeDefinition,
+  input: WeaponInput,
+  aim: AimState,
+  cooldown: number,
+  ctx: WeaponContext,
+): WeaponsStepResult => {
+  let { active, previous, deployRemaining: deploy, slots } = base;
+  let grenades = state.grenades;
+  let grip = state.grip;
+  let next = Math.max(0, cooldown);
+  const throws: GrenadeThrow[] = [];
+  const count = grenades[weaponId] ?? 0;
+
+  if (count === 0) {
+    // The last one is gone: once the throw is over, take the next type or the previous weapon.
+    if (next === 0) {
+      const other = grenadesAfter(state, weaponId)[0];
+      if (other) {
+        slots = { ...slots, [GRENADE_SLOT]: other };
+        deploy = ctx.weapons[other].deploySeconds;
+      } else {
+        const fallback =
+          previous !== null && previous !== GRENADE_SLOT && slots[previous]
+            ? previous
+            : ((Object.keys(slots).map(Number) as WeaponSlot[]).filter((s) => s !== GRENADE_SLOT).sort((a, b) => a - b)[0] ?? null);
+        if (fallback !== null) {
+          active = fallback;
+          previous = GRENADE_SLOT;
+          deploy = ctx.weapons[slots[fallback]!].deploySeconds;
+        }
+      }
+    }
+    grip = 0;
+  } else {
+    const pressed = (input.attack || input.attackPressed ? 1 : 0) | (input.attack2 || input.attack2Pressed ? 2 : 0);
+    const held = (input.attack ? 1 : 0) | (input.attack2 ? 2 : 0);
+    if (grip === 0 && deploy === 0 && next === 0 && pressed !== 0) grip = pressed; // pin pulled
+    else if (grip !== 0 && held !== 0) grip = held;
+    if (grip !== 0 && held === 0) {
+      const speed = grip === 3 ? (weapon.throwSpeed + weapon.lobSpeed) / 2 : grip === 1 ? weapon.throwSpeed : weapon.lobSpeed;
+      const pitch = Math.min(aim.pitch + degToRad(weapon.throwPitchUpDeg), MAX_THROW_PITCH);
+      throws.push({ weaponId, origin: aim.eye, direction: viewDirection(aim.yaw, pitch), speed, lob: grip === 2 });
+      grenades = { ...grenades, [weaponId]: count - 1 };
+      next = weapon.throwRecoverySeconds;
+      grip = 0;
+    }
+  }
+
+  return {
+    state: {
+      ...state,
+      slots,
+      active,
+      previous,
+      deployRemaining: deploy,
+      grenades,
+      grip,
+      cooldown: next,
+      reloadRemaining: 0,
+      burstShots: 0,
+      recoil: NO_RECOIL,
+      zoomLevel: 0,
+      rezoomLevel: 0,
+    },
+    shots: [],
+    strikes: [],
+    throws,
   };
 };
 
@@ -239,12 +386,26 @@ export const stepWeapons = (
   let zoom = state.zoomLevel;
   let rezoom = state.rezoomLevel;
 
-  // 1. Switching (cancels reload and scope, restarts the draw time).
+  let slots = state.slots;
+  let grip = state.grip;
+
+  // 1. Switching (cancels reload and scope, restarts the draw time). Slot 4 picks a grenade type that is left;
+  // pressing 4 again while holding a grenade picks the next type.
   const wanted = input.selectSlot ?? (input.lastWeaponPressed ? previous : null);
-  const wantedId = wanted === null ? undefined : state.slots[wanted];
-  if (wanted !== null && wantedId && wanted !== active) {
-    previous = active;
+  let wantedId = wanted === null ? undefined : slots[wanted];
+  let cycleGrenade = false;
+  if (wanted === GRENADE_SLOT) {
+    const current = slots[GRENADE_SLOT];
+    const again = active === GRENADE_SLOT && grip === 0;
+    const candidates = grenadesAfter(state, again ? current : undefined);
+    wantedId = again ? candidates[0] : current !== undefined && (state.grenades[current] ?? 0) > 0 ? current : candidates[0];
+    cycleGrenade = again && wantedId !== undefined && wantedId !== current;
+    if (wantedId !== undefined && wantedId !== current) slots = { ...slots, [GRENADE_SLOT]: wantedId };
+  }
+  if (wanted !== null && wantedId && (wanted !== active || cycleGrenade)) {
+    if (wanted !== active) previous = active;
     active = wanted;
+    grip = 0;
     deploy = ctx.weapons[wantedId].deploySeconds;
     reload = 0;
     cooldown = 0;
@@ -254,17 +415,22 @@ export const stepWeapons = (
     rezoom = 0;
   }
 
-  const weaponId = active === null ? null : (state.slots[active] ?? null);
+  const weaponId = active === null ? null : (slots[active] ?? null);
   if (!weaponId) {
     return {
-      state: { ...state, active, previous, deployRemaining: deploy, reloadRemaining: 0, cooldown: Math.max(0, cooldown) },
+      state: { ...state, slots, active, previous, deployRemaining: deploy, reloadRemaining: 0, cooldown: Math.max(0, cooldown) },
       shots: [],
       strikes: [],
+      throws: [],
     };
   }
   const definition = ctx.weapons[weaponId];
+  if (isGrenade(definition)) {
+    const switched = { ...state, grip };
+    return stepGrenade(switched, { active, previous, deployRemaining: deploy, slots }, weaponId, definition, input, aim, cooldown, ctx);
+  }
   if (!isFirearm(definition)) {
-    return stepMelee(state, { active, previous, deployRemaining: deploy }, weaponId, definition, input, aim, cooldown);
+    return stepMelee({ ...state, slots, grip: 0 }, { active, previous, deployRemaining: deploy }, weaponId, definition, input, aim, cooldown);
   }
   const weapon = definition;
   const current = state.ammo[weaponId] ?? { magazine: 0, reserve: 0 };
@@ -353,8 +519,10 @@ export const stepWeapons = (
 
   return {
     state: {
-      slots: state.slots,
+      slots,
       ammo: { ...state.ammo, [weaponId]: { magazine, reserve } },
+      grenades: state.grenades,
+      grip: 0,
       active,
       previous,
       cooldown,
@@ -368,5 +536,6 @@ export const stepWeapons = (
     },
     shots,
     strikes: [],
+    throws: [],
   };
 };

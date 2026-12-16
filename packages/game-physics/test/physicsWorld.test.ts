@@ -311,6 +311,19 @@ describe('reusable API for weapons, grenades and the bomb', () => {
     expect(g.position().z).toBeGreaterThan(-5);
   });
 
+  it('line of sight: blocked by world geometry only, not by hitboxes or sensors (TASK 009)', async () => {
+    const p = await create([box('wall', { x: 0, y: 1, z: -5 }, { x: 2, y: 1, z: 0.1 })]);
+    const eye = { x: 0, y: 1.5, z: 0 };
+    expect(p.lineOfSight(eye, { x: 0, y: 1.5, z: -10 })).toBe(false); // the wall
+    expect(p.lineOfSight(eye, { x: 0, y: 3, z: -10 })).toBe(true); // over it
+    expect(p.lineOfSight(eye, { x: 0, y: 1.5, z: -4 })).toBe(true); // in front of it
+    expect(p.lineOfSight(eye, eye)).toBe(true);
+    p.createHitbox({ targetId: 't', zone: 'chest', center: { x: 4, y: 1.5, z: -2 }, halfExtents: { x: 0.3, y: 0.3, z: 0.3 } });
+    p.createSensorBox({ center: { x: 4, y: 1.5, z: -4 }, halfExtents: { x: 0.5, y: 0.5, z: 0.5 } });
+    p.refreshQueries();
+    expect(p.lineOfSight({ x: 4, y: 1.5, z: 0 }, { x: 4, y: 1.5, z: -6 })).toBe(true);
+  });
+
   it('sensor zone detects points inside and never blocks movement', async () => {
     const p = await create();
     const site = p.createSensorBox({ center: { x: 0, y: 1, z: -5 }, halfExtents: { x: 2, y: 1, z: 2 } });

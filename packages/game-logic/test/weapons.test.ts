@@ -19,8 +19,14 @@ import {
   damageAtDistance,
   inaccuracyFor,
   resolveShot,
+  explosionDamageAt,
+  flashAmount,
+  grenadeDetonates,
+  refillGrenade,
   resolveStrike,
   scopeFovDeg,
+  selectedGrenadeCount,
+  smokeRadiusAt,
   stepWeapons,
   viewDirection,
   weaponSpeedScale,
@@ -212,7 +218,7 @@ describe('stepWeapons — switching', () => {
 
   it('selecting an empty slot or the active one changes nothing', () => {
     const s = fresh();
-    for (const slot of [1, 4, 5] as const) {
+    for (const slot of [1, 5] as const) {
       const r = stepWeapons(s, input({ selectSlot: slot }), aim, ctx, DT).state;
       expect(r.active).toBe(1);
       expect(r.deployRemaining).toBe(0);
@@ -426,5 +432,141 @@ describe('knife (TASK 008, D-030)', () => {
     const back = step(run(s, 1, () => input()).state, input({ selectSlot: 3 })).state;
     expect(back.deployRemaining).toBeCloseTo(KNIFE.deploySeconds);
     expect(step(back, input({ attackPressed: true })).strikes).toHaveLength(0);
+  });
+});
+
+describe('grenades (TASK 009, D-033)', () => {
+  const HE = WEAPONS.guldurak_he;
+  const FLASH = WEAPONS.chaqin_fb;
+  const SMOKE = WEAPONS.tuman_sg;
+  const ready = (state: WeaponsState, seconds = HE.deploySeconds + DT) => run(state, seconds, () => input()).state;
+  const withGrenade = () => ready(step(fresh(), input({ selectSlot: 4 })).state);
+  const throwsOf = (state: WeaponsState, inputs: WeaponInput[]) => {
+    let s = state;
+    const all: { tick: number; t: ReturnType<typeof stepWeapons>['throws'][number] }[] = [];
+    inputs.forEach((i, tick) => {
+      const r = step(s, i);
+      s = r.state;
+      for (const t of r.throws) all.push({ tick, t });
+    });
+    return { state: s, throws: all };
+  };
+
+  it('the training loadout carries each type in slot 4 with its maxCarry; slot 4 selects the first type', () => {
+    const s = fresh();
+    expect(s.grenades).toEqual({ guldurak_he: 1, chaqin_fb: 2, tuman_sg: 1 });
+    expect(s.slots[4]).toBe('guldurak_he');
+    const g = withGrenade();
+    expect(activeWeaponId(g)).toBe('guldurak_he');
+    expect(selectedGrenadeCount(g)).toBe(1);
+    expect(weaponSpeedScale(g, WEAPONS)).toBe(HE.moveSpeedMultiplier);
+  });
+
+  it('pressing 4 again picks the next type (wrapping), each with its draw time', () => {
+    let s = withGrenade();
+    const order: (string | null)[] = [];
+    for (let i = 0; i < 3; i++) {
+      s = step(s, input({ selectSlot: 4 })).state;
+      order.push(activeWeaponId(s));
+      expect(s.deployRemaining).toBeCloseTo(HE.deploySeconds);
+      s = ready(s);
+    }
+    expect(order).toEqual(['chaqin_fb', 'tuman_sg', 'guldurak_he']);
+  });
+
+  it('the pin is pulled on press and the grenade leaves on release; holding keeps it in the hand', () => {
+    const s = withGrenade();
+    const held = Array.from({ length: 20 }, () => input({ attack: true }));
+    const { state, throws } = throwsOf(s, [input({ attack: true, attackPressed: true }), ...held, input()]);
+    expect(throws.map((x) => x.tick)).toEqual([21]);
+    expect(throws[0]!.t).toMatchObject({ weaponId: 'guldurak_he', speed: HE.throwSpeed, lob: false, origin: aim.eye });
+    const expected = viewDirection(aim.yaw, aim.pitch + degToRad(HE.throwPitchUpDeg));
+    expect(angleBetween(throws[0]!.t.direction, expected)).toBeLessThan(1e-6); // acos near 1: ~1e-8 float noise
+    expect(state.grenades.guldurak_he).toBe(0);
+  });
+
+  it('a click shorter than a tick still throws; secondary lobs; both buttons throw in between', () => {
+    const click = throwsOf(withGrenade(), [input({ attackPressed: true })]);
+    expect(click.throws.map((x) => x.tick)).toEqual([0]);
+    const lob = throwsOf(withGrenade(), [input({ attack2: true, attack2Pressed: true }), input()]);
+    expect(lob.throws[0]!.t).toMatchObject({ speed: HE.lobSpeed, lob: true });
+    const both = throwsOf(withGrenade(), [input({ attack: true, attack2: true, attackPressed: true, attack2Pressed: true }), input()]);
+    expect(both.throws[0]!.t.speed).toBeCloseTo((HE.throwSpeed + HE.lobSpeed) / 2);
+  });
+
+  it('no throw while drawing; switching away with the pin pulled keeps the grenade', () => {
+    const drawing = step(fresh(), input({ selectSlot: 4 })).state;
+    expect(throwsOf(drawing, [input({ attackPressed: true })]).throws).toHaveLength(0);
+    const pulled = step(withGrenade(), input({ attack: true, attackPressed: true })).state;
+    expect(pulled.grip).toBe(1);
+    const away = step(pulled, input({ selectSlot: 1 })).state;
+    expect(away.grip).toBe(0);
+    expect(away.grenades.guldurak_he).toBe(1);
+  });
+
+  it('after the last one of a type the next type is drawn; with none left the previous weapon comes back', () => {
+    let s = withGrenade(); // HE ×1, previous = rifle (slot 1)
+    s = throwsOf(s, [input({ attackPressed: true })]).state;
+    expect(activeWeaponId(s)).toBe('guldurak_he'); // the throw motion first
+    s = run(s, HE.throwRecoverySeconds + DT, () => input()).state;
+    expect(activeWeaponId(s)).toBe('chaqin_fb');
+    for (let i = 0; i < 3; i++) {
+      s = ready(s);
+      s = throwsOf(s, [input({ attackPressed: true })]).state;
+      s = run(s, HE.throwRecoverySeconds + DT, () => input()).state;
+    }
+    expect(s.grenades).toEqual({ guldurak_he: 0, chaqin_fb: 0, tuman_sg: 0 });
+    expect(activeWeaponId(s)).toBe('lochin_ar7');
+    expect(s.deployRemaining).toBeGreaterThan(0);
+    // Slot 4 with nothing left does nothing.
+    const none = step(ready(s, 1), input({ selectSlot: 4 })).state;
+    expect(activeWeaponId(none)).toBe('lochin_ar7');
+  });
+
+  it('refillGrenade gives one back up to maxCarry and reselects it when nothing was selected', () => {
+    let s = withGrenade();
+    s = throwsOf(s, [input({ attackPressed: true })]).state;
+    s = refillGrenade(s, 'guldurak_he', WEAPONS);
+    expect(s.grenades.guldurak_he).toBe(1);
+    expect(refillGrenade(s, 'guldurak_he', WEAPONS).grenades.guldurak_he).toBe(1); // already full
+    expect(refillGrenade(s, 'lochin_ar7', WEAPONS)).toBe(s); // not a grenade
+  });
+
+  it('explosion damage falls linearly to 0 at the radius', () => {
+    const e = HE.explosion;
+    expect(explosionDamageAt(e, 0)).toBe(e.damage);
+    expect(explosionDamageAt(e, e.radius / 2)).toBeCloseTo(e.damage / 2);
+    expect(explosionDamageAt(e, e.radius)).toBe(0);
+    expect(explosionDamageAt(e, -1)).toBe(e.damage);
+  });
+
+  it('a flash blinds most when close and looked at; less from the side, little from behind, none out of range', () => {
+    const f = FLASH.flash;
+    const eye = { x: 0, y: 1.6, z: 0 };
+    const forward = { x: 0, y: 0, z: -1 };
+    const ahead = flashAmount(f, eye, forward, { x: 0, y: 1.6, z: -2 });
+    expect(ahead).toBeCloseTo(1 - 2 / f.radius);
+    const side = flashAmount(f, eye, forward, { x: 2, y: 1.6, z: 0 });
+    const behind = flashAmount(f, eye, forward, { x: 0, y: 1.6, z: 2 });
+    expect(side).toBeLessThan(ahead);
+    expect(behind).toBeLessThan(side);
+    expect(behind).toBeCloseTo((1 - 2 / f.radius) * f.behindFactor);
+    expect(flashAmount(f, eye, forward, { x: 0, y: 1.6, z: -f.radius - 1 })).toBe(0);
+  });
+
+  it('smoke grows, holds and thins out; detonation by fuse or once (almost) at rest', () => {
+    const sm = SMOKE.smoke;
+    expect(smokeRadiusAt(sm, 0)).toBe(0);
+    expect(smokeRadiusAt(sm, sm.growSeconds / 2)).toBeCloseTo(sm.radius / 2);
+    expect(smokeRadiusAt(sm, sm.durationSeconds / 2)).toBe(sm.radius);
+    expect(smokeRadiusAt(sm, sm.durationSeconds)).toBe(0);
+    const timer = HE.detonation;
+    expect(grenadeDetonates(timer, timer.seconds - 0.01, 0)).toBe(false);
+    expect(grenadeDetonates(timer, timer.seconds, 10)).toBe(true);
+    const rest = SMOKE.detonation;
+    expect(grenadeDetonates(rest, rest.minSeconds - 0.01, 0)).toBe(false); // too early even at rest
+    expect(grenadeDetonates(rest, rest.minSeconds, rest.restSpeed + 1)).toBe(false); // still rolling
+    expect(grenadeDetonates(rest, rest.minSeconds, rest.restSpeed)).toBe(true);
+    expect(grenadeDetonates(rest, rest.maxSeconds, 50)).toBe(true);
   });
 });
