@@ -14,6 +14,10 @@ import type { PhysicsWorld } from './PhysicsWorld.ts';
 
 /** Contact normals pointing further down than this (Y of the obstacle's outward normal) are ceilings. */
 const CEILING_NORMAL_Y = -0.7;
+/** Below this horizontal move per tick (m) there is no direction to probe for a step. */
+const STEP_PROBE_MIN_DELTA = 1e-4;
+/** How far past the landing contact the step's top surface is sampled, m. */
+const STEP_TOP_INSET = 0.02;
 /** Ground probe starts slightly above the feet so it never begins inside the floor. */
 const PROBE_START_OFFSET = 0.05;
 const SYNC_EPSILON = 1e-6;
@@ -104,6 +108,9 @@ export class CharacterBody implements CharacterCollider {
       else if (ny < this.blockingNormalY) hitWall = true; // walls, overhangs and unclimbable slopes
     }
     this.center = { x: this.center.x + m.x, y: this.center.y + m.y, z: this.center.z + m.z };
+    // A low edge in front of a grounded character is a step, not a wall: the capsule's round bottom touches
+    // it with a steep normal, but the controller climbs it if the walking speed is kept (BR-003).
+    if (hitWall && grounded && this.stepAhead(desiredDelta)) hitWall = false;
     this.body.setNextKinematicTranslation(this.center);
     const position = this.getFeetPosition();
     return {
@@ -114,6 +121,52 @@ export class CharacterBody implements CharacterCollider {
       hitWall,
       surface: grounded ? this.probeSurface(position) : null,
     };
+  }
+
+  /**
+   * True if a step the controller's autostep can climb lies ahead in the direction of `desiredDelta`: from
+   * the current position the capsule can rise by `autostepMaxHeight`, move `autostepMinWidth` forward and
+   * land on walkable ground at most `autostepMaxHeight` above the feet (the checks Rapier's autostep makes).
+   * Walls, crates taller than a step and unclimbable slopes fail one of the casts.
+   */
+  private stepAhead(desiredDelta: Vec3): boolean {
+    const length = Math.hypot(desiredDelta.x, desiredDelta.z);
+    if (length < STEP_PROBE_MIN_DELTA) return false;
+    const forward = { x: desiredDelta.x / length, y: 0, z: desiredDelta.z / length };
+    const { rapier, world } = this.physics;
+    const { autostepMaxHeight, autostepMinWidth } = this.config;
+    const shape = this.collider.shape;
+    const cast = (from: Vec3, direction: Vec3, distance: number) =>
+      world.castShape(
+        from,
+        IDENTITY_QUAT,
+        direction,
+        shape,
+        0,
+        distance,
+        true,
+        rapier.QueryFilterFlags.EXCLUDE_SENSORS,
+        CollisionGroups.player,
+        this.collider,
+      );
+    if (cast(this.center, { x: 0, y: 1, z: 0 }, autostepMaxHeight)) return false; // no head room to step up
+    const raised = { x: this.center.x, y: this.center.y + autostepMaxHeight, z: this.center.z };
+    if (cast(raised, forward, autostepMinWidth)) return false; // taller than a step
+    const ahead = { x: raised.x + forward.x * autostepMinWidth, y: raised.y, z: raised.z + forward.z * autostepMinWidth };
+    const landing = cast(ahead, { x: 0, y: -1, z: 0 }, autostepMaxHeight);
+    if (!landing) return false;
+    // The round bottom may land on the step's edge (a steep contact normal even on a flat step), so the
+    // surface itself is checked just past the contact point: a flat top passes, a steep slope does not.
+    const w = landing.witness1;
+    const top = this.physics.raycast(
+      { x: w.x + forward.x * STEP_TOP_INSET, y: w.y + PROBE_START_OFFSET, z: w.z + forward.z * STEP_TOP_INSET },
+      { x: 0, y: -1, z: 0 },
+      2 * PROBE_START_OFFSET,
+      { groups: CollisionGroups.worldQuery, excludeColliderHandle: this.collider.handle },
+    );
+    // The round bottom also rolls over edges a little higher than a step; those stay walls (BR-002 speed).
+    const stepHeight = top === null ? Number.POSITIVE_INFINITY : top.point.y - this.getFeetPosition().y;
+    return top !== null && top.normal.y >= this.blockingNormalY && stepHeight <= autostepMaxHeight;
   }
 
   canStand(): boolean {
