@@ -1,4 +1,5 @@
 import type { Vec3 } from '../math/vec3.ts';
+import type { Team } from './match.ts';
 
 /** Physical surface type: used for footstep sounds, grenade bounce and surface detection. */
 export type SurfaceMaterial = 'sand' | 'concrete' | 'wood' | 'metal';
@@ -69,6 +70,16 @@ export interface Bombsite {
   readonly size: Vec3;
 }
 
+/**
+ * Where a side may buy (D-037): an axis-aligned box around its spawn, checked against the feet like a bombsite.
+ */
+export interface BuyZone {
+  readonly team: Team;
+  readonly center: Vec3;
+  /** Full size, metres. */
+  readonly size: Vec3;
+}
+
 export interface MapDefinition {
   readonly id: string;
   readonly name: string;
@@ -81,4 +92,6 @@ export interface MapDefinition {
   readonly targets?: readonly TargetSpawn[];
   /** Bomb sites (rounds with the bomb need at least one). */
   readonly bombsites?: readonly Bombsite[];
+  /** Buy zones (rounds with the economy, D-037). */
+  readonly buyZones?: readonly BuyZone[];
 }

@@ -188,9 +188,18 @@
       0.7.0 — 289 test, e2e 92/92 ikkala rejimda
 - Defuse runtime'ga ulanmagan: nishonlarga qarshi o'yinchi faqat hujumchi; himoyachilar (bot'lar) — Phase 5, defuse kit — TASK 012.
 
-### TASK 012 — Pul iqtisodi, xarid, scoreboard (reja)
-- [ ] Boshlang'ich pul, mukofotlar (kill, raund g'alaba/mag'lubiyat, ketma-ket mag'lubiyat, plant), maksimum; buy zone + buy time +
-      buy menu (narxlar `price` da); qurol raunddan raundga saqlanadi; scoreboard
+### TASK 012 — Pul iqtisodi, xarid, scoreboard
+> Qaror: D-037. "Raundlar" rejimi to'pponcha + pichoq bilan boshlanadi, qolgani pulga.
+- [x] 012.1 `shared`: `EconomyConfig` (boshlang'ich/maksimal pul, kill mukofoti qurol turiga qarab, raund g'alabasi sababiga qarab,
+      mag'lubiyat + ketma-ket bonus, plant mukofoti va bonusi, zirh/dubulg'a/kit narxi), `BUY_MENU`, `MatchRulesConfig.buyTimeSeconds`,
+      `BuyZone` xarita turi, raund boshlang'ich loadout'i, `buyMenu` (B) va `scoreboard` (Tab) tugmalari; validatorlar va testlar
+- [x] 012.2 `game-logic`: sof hamyon (kill, raund natijasi, ketma-ket mag'lubiyat, plant), xarid qoidasi (buy zone, buy time, pul,
+      bor/to'la, jamoa), `equipWeapon` (almashtirish + qo'lga olish), `restockWeapons` (raund boshi: o'q to'la, granata qolgani);
+      Training Yard'da hujumchilar buy zone'i; testlar
+- [ ] 012.3 Runtime: pul va mag'lubiyat seriyasi, raunddan raundga qurollar, xarid menyusi holati (B; ochiq paytda 1–5 — xarid),
+      qayta boshlash/tomon almashishida boshlang'ich pul; HUD (pul, xarid vaqti, menyu, scoreboard), debug; integratsiya testlari
+- [ ] 012.4 UI: pul paneli, xarid menyusi, scoreboard (Tab), boshqaruv ro'yxati; raundlarda mashq qurol tanlovi yashiriladi
+- [ ] 012.5 E2E (pistol raundi, pul, xarid, qurol keyingi raundda, scoreboard, skrinshotlar), hujjatlar, 0.8.0
 
 ### Phase 3 — funksiyalar ro'yxati
 - [x] Jamoalar: Hujumchilar (`attack`) / Himoyachilar (`defense`) (D-009) — TASK 010

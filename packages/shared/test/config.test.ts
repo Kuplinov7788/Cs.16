@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BUY_MENU,
   CONTROL_ACTIONS,
+  DEFAULT_COMBAT_CONFIG,
+  DEFAULT_ECONOMY_CONFIG,
+  ROUNDS_START_LOADOUT,
+  WEAPONS,
+  isEquipmentId,
+  validateBuyMenu,
+  validateEconomyConfig,
   DEFAULT_KEY_BINDINGS,
   DEFAULT_MOUSE_CONFIG,
   DEFAULT_MOVEMENT_CONFIG,
@@ -97,6 +105,10 @@ describe('match rules (D-017, D-034)', () => {
     expect(roundsToWin({ ...DEFAULT_MATCH_RULES, maxRounds: 30 })).toBe(16);
     expect(TARGET_ROUNDS_RULES.swapSides).toBe(false);
     expect(DEFAULT_MATCH_RULES.bombSeconds).toBeGreaterThan(DEFAULT_MATCH_RULES.freezeSeconds);
+    expect(DEFAULT_MATCH_RULES.buyTimeSeconds).toBeLessThan(DEFAULT_MATCH_RULES.roundSeconds);
+    expect(validateMatchRules({ ...DEFAULT_MATCH_RULES, buyTimeSeconds: DEFAULT_MATCH_RULES.roundSeconds + 1 })).toEqual([
+      'buyTimeSeconds must not be longer than roundSeconds',
+    ]);
   });
 
   it('rejects broken timings and formats', () => {
@@ -107,12 +119,14 @@ describe('match rules (D-017, D-034)', () => {
       maxRounds: 2.5,
       halftimeAfterRound: 15,
       bombSeconds: -1,
+      buyTimeSeconds: 0,
     });
     expect(bad).toEqual(
       expect.arrayContaining([
         'freezeSeconds must be > 0',
         'roundSeconds must be > 0',
         'bombSeconds must be > 0',
+        'buyTimeSeconds must be > 0',
         'maxRounds must be a positive integer',
         'halftimeAfterRound must be an integer from 1 to maxRounds - 1',
       ]),
@@ -123,5 +137,59 @@ describe('match rules (D-017, D-034)', () => {
     expect(TEAMS).toEqual(['attack', 'defense']);
     expect(otherTeam('attack')).toBe('defense');
     expect(otherTeam('defense')).toBe('attack');
+  });
+});
+
+describe('economy (D-037)', () => {
+  it('the default economy is valid: start money below the cap, a win pays more than a first loss', () => {
+    const e = DEFAULT_ECONOMY_CONFIG;
+    expect(validateEconomyConfig(e)).toEqual([]);
+    const maxLoss = e.lossReward + e.lossStreakStep * e.lossStreakMaxSteps + e.plantedLossBonus;
+    for (const win of Object.values(e.winReward)) expect(win).toBeGreaterThan(e.lossReward);
+    expect(maxLoss).toBeLessThan(e.maxMoney);
+    // A pistol round win buys a rifle; a single loss does not.
+    expect(e.startMoney + e.winReward.elimination).toBeGreaterThanOrEqual(WEAPONS.lochin_ar7.price);
+    expect(e.startMoney - WEAPONS.qalqon_p9.price + e.lossReward).toBeLessThan(WEAPONS.lochin_ar7.price);
+    expect(e.killReward.bomb).toBe(0);
+  });
+
+  it('rejects negative or fractional amounts and a start above the cap', () => {
+    const bad = validateEconomyConfig({
+      ...DEFAULT_ECONOMY_CONFIG,
+      startMoney: 20_000,
+      lossReward: -1,
+      killReward: { ...DEFAULT_ECONOMY_CONFIG.killReward, knife: 1.5 },
+      winReward: { ...DEFAULT_ECONOMY_CONFIG.winReward, defuse: Number.NaN },
+    });
+    expect(bad).toEqual(
+      expect.arrayContaining([
+        'startMoney must not exceed maxMoney',
+        'lossReward must be a whole amount >= 0',
+        'killReward.knife must be a whole amount >= 0',
+        'winReward.defuse must be a whole amount >= 0',
+      ]),
+    );
+  });
+
+  it('the buy menu: known items, each with a number key and a price; armor is not in it yet', () => {
+    expect(validateBuyMenu(BUY_MENU)).toEqual([]);
+    for (const item of BUY_MENU) {
+      expect(isEquipmentId(item)).toBe(false);
+      if (!isEquipmentId(item)) expect(WEAPONS[item].price).toBeGreaterThan(0);
+    }
+    expect(validateBuyMenu([])).toEqual(['the buy menu is empty']);
+    expect(validateBuyMenu(['lochin_ar7', 'lochin_ar7'])).toEqual(['the buy menu repeats an item']);
+    expect(validateBuyMenu(['lochin_ar7', 'burgut_sr1', 'qalqon_p9', 'guldurak_he', 'chaqin_fb', 'tuman_sg'])).toEqual([
+      'the buy menu has more items than number keys (5)',
+    ]);
+    expect(validateBuyMenu(['bazooka' as never])).toEqual(['unknown buy item "bazooka"']);
+    expect(DEFAULT_ECONOMY_CONFIG.equipmentPrice.vest).toBeGreaterThan(0);
+    expect(DEFAULT_COMBAT_CONFIG.maxArmor).toBeGreaterThan(0);
+  });
+
+  it('rounds start with the pistol and the knife; B opens the buy menu, Tab holds the scoreboard', () => {
+    expect(ROUNDS_START_LOADOUT.map((id) => WEAPONS[id].slot)).toEqual([2, 3]);
+    expect(DEFAULT_KEY_BINDINGS.buyMenu).toEqual(['KeyB']);
+    expect(DEFAULT_KEY_BINDINGS.scoreboard).toEqual(['Tab']);
   });
 });

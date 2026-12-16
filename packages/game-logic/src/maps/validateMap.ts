@@ -1,4 +1,4 @@
-import { DEFAULT_COMBAT_CONFIG, isFiniteVec3, type CombatConfig, type MapDefinition } from '@tactical/shared';
+import { DEFAULT_COMBAT_CONFIG, TEAMS, isFiniteVec3, type CombatConfig, type MapDefinition } from '@tactical/shared';
 
 /** Returns a list of human-readable problems (empty = valid). Cheap; run in tests for every map. */
 export const validateMapDefinition = (map: MapDefinition, combat: CombatConfig = DEFAULT_COMBAT_CONFIG): string[] => {
@@ -68,5 +68,11 @@ export const validateMapDefinition = (map: MapDefinition, combat: CombatConfig =
     }
     if (site.center.y + site.size.y / 2 <= map.killY) problems.push(`bombsite "${site.id}" is below killY`);
   }
+  (map.buyZones ?? []).forEach((zone, index) => {
+    if (!TEAMS.includes(zone.team)) problems.push(`buy zone #${index} has an unknown team`);
+    if (!isFiniteVec3(zone.center) || !isFiniteVec3(zone.size) || zone.size.x <= 0 || zone.size.y <= 0 || zone.size.z <= 0) {
+      problems.push(`buy zone #${index} must have a finite center and a positive size`);
+    }
+  });
   return problems;
 };

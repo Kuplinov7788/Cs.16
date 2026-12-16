@@ -17,6 +17,8 @@ export const CONTROL_ACTIONS = [
   'slot5',
   'lastWeapon',
   'drop',
+  'buyMenu',
+  'scoreboard',
 ] as const;
 
 export type ControlAction = (typeof CONTROL_ACTIONS)[number];
@@ -46,6 +48,8 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = Object.freeze({
   slot5: Object.freeze(['Digit5']),
   lastWeapon: Object.freeze(['KeyQ']),
   drop: Object.freeze(['KeyG']),
+  buyMenu: Object.freeze(['KeyB']),
+  scoreboard: Object.freeze(['Tab']),
 });
 
 /** Code for a mouse button in key bindings. */

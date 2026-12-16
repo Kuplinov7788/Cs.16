@@ -1,4 +1,4 @@
-import { roundsToWin, type MatchRulesConfig, type Team } from '@tactical/shared';
+import { roundsToWin, type MatchRulesConfig, type RoundEndReason, type Team } from '@tactical/shared';
 
 /**
  * Round flow of a match (D-034, D-035): freeze → live → (planted) → round end → … → match end. A pure function of
@@ -6,7 +6,7 @@ import { roundsToWin, type MatchRulesConfig, type Team } from '@tactical/shared'
  * in fixed ticks (no float drift between machines). Once the bomb is planted its fuse replaces the round timer.
  */
 export type MatchPhase = 'freeze' | 'live' | 'planted' | 'roundEnd' | 'matchEnd';
-export type RoundEndReason = 'elimination' | 'time' | 'detonation' | 'defuse';
+export type { RoundEndReason };
 /** A group of players; it keeps its score when the sides swap. Squad 0 starts as the attackers. */
 export type Squad = 0 | 1;
 

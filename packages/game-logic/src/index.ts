@@ -1,4 +1,5 @@
 export * from './combat/index.ts';
+export * from './economy/index.ts';
 export * from './look/index.ts';
 export * from './maps/index.ts';
 export * from './movement/index.ts';

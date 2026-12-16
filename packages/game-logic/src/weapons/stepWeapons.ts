@@ -245,6 +245,68 @@ export const giveWeapon = (
   return { ...state, slots, ammo, active: def.slot, deployRemaining: def.deploySeconds };
 };
 
+/** Hands at rest: no shot pending, no reload, no recoil, no scope, no pin pulled. */
+const atRest = {
+  cooldown: 0,
+  reloadRemaining: 0,
+  burstShots: 0,
+  recoil: NO_RECOIL,
+  zoomLevel: 0,
+  rezoomLevel: 0,
+  grip: 0,
+} as const;
+
+/**
+ * A bought weapon (D-037): it goes into its slot, replacing what was there, loaded, and is drawn. Grenades are not
+ * weapons in a slot of their own (use `refillGrenade`), so they change nothing here.
+ */
+export const equipWeapon = (
+  state: WeaponsState,
+  id: WeaponId,
+  weapons: Readonly<Record<WeaponId, WeaponDefinition>>,
+): WeaponsState => {
+  const def = weapons[id];
+  if (isGrenade(def)) return state;
+  const replaced = state.slots[def.slot];
+  const ammo = { ...state.ammo };
+  if (replaced) delete ammo[replaced];
+  if (isFirearm(def)) ammo[id] = { magazine: def.magazineSize, reserve: def.reserveAmmo };
+  const previous = state.active !== null && state.active !== def.slot ? state.active : state.previous;
+  return {
+    ...state,
+    ...atRest,
+    slots: { ...state.slots, [def.slot]: id },
+    ammo,
+    active: def.slot,
+    previous: previous === def.slot ? null : previous,
+    deployRemaining: def.deploySeconds,
+  };
+};
+
+/**
+ * Start of a round for a player who survived (D-037): the same weapons, firearms loaded again (magazine and reserve),
+ * grenades as they were; the lowest slot is drawn and ready, nothing in progress.
+ */
+export const restockWeapons = (
+  state: WeaponsState,
+  weapons: Readonly<Record<WeaponId, WeaponDefinition>>,
+): WeaponsState => {
+  const ammo: Partial<Record<WeaponId, WeaponAmmo>> = {};
+  for (const id of Object.values(state.slots)) {
+    const def = weapons[id];
+    if (isFirearm(def)) ammo[id] = { magazine: def.magazineSize, reserve: def.reserveAmmo };
+  }
+  const selected = state.slots[GRENADE_SLOT];
+  const slots = { ...state.slots };
+  // An empty grenade slot is no weapon to start the round with: the next type left, if any.
+  if (selected && (state.grenades[selected] ?? 0) <= 0) {
+    const next = grenadesAfter(state, selected)[0];
+    if (next) slots[GRENADE_SLOT] = next;
+    else delete slots[GRENADE_SLOT];
+  }
+  return { ...state, ...atRest, slots, ammo, active: lowestSlot(slots, null), previous: null, deployRemaining: 0 };
+};
+
 /** Movement speed multiplier of the active weapon (1 without a weapon), slower while scoped. */
 export const weaponSpeedScale = (
   state: WeaponsState,

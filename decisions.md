@@ -389,3 +389,29 @@
   fayl/tool/sessiya, tuzatish yo'li, CLI exit kodlari, parallel o'qish, eski format); mutatsiyalar qizil. Jonli: shu sessiyada hook
   Edit va Bash'ni blokladi, 12 hujjat o'qilgach ochdi.
 - **Cheklov:** faqat Claude Code; Codex/Antigravity uchun qoida matnda (`AGENTS.md`, `AGY.md`).
+
+## D-037 — Pul iqtisodi, xarid menyusi, scoreboard
+- **Sana:** 2026-12-16 · **Holat:** Qabul qilindi (TASK 012; foydalanuvchi: "go")
+- **Qaror:**
+  - Iqtisod — config (`shared/config/economy.ts`, `DEFAULT_ECONOMY_CONFIG`) va sof funksiyalar (`game-logic/economy`): client va
+    kelajakdagi server bir xil hisoblaydi (D-007: pul serverda). Qiymatlar original (D-009): boshlang'ich 1000, maksimum 12 000;
+    kill mukofoti qurol turiga qarab (avtomat 250, snayper 150, to'pponcha 350, pichoq 1200, granata 350, bomba 0); raund g'alabasi
+    sababiga qarab (eliminatsiya / vaqt 3000, portlash / zararsizlantirish 3300); mag'lubiyat 1500 + har ketma-ket mag'lubiyat uchun
+    450 (4 qadamgacha, eng ko'pi 3300), g'alabada seriya nolga tushadi; bombani qo'ygan o'yinchiga 250; bomba qo'yilgan, lekin raund
+    boy berilsa hujumchilarga +700. Zirh 600, dubulg'a +350 (to'liq zirh bo'lsa faqat dubulg'a narxi), defuse kit 300 (faqat himoyachi).
+  - "Raundlar" rejimi to'pponcha (Qalqon P-9) + pichoq bilan boshlanadi (`ROUNDS_START_LOADOUT`), qolgani pulga. O'yinchi o'lmaydi
+    (HP — Phase 5), shuning uchun qurollar raunddan raundga saqlanadi: raund boshida o'q otuvchi qurollar to'ladi (magazin + zaxira),
+    ishlatilgan granata qaytmaydi. "Qaytadan boshlash" va tomon almashishi — boshlang'ich pul va loadout. Mashq rejimida iqtisod yo'q.
+  - Xarid faqat o'z jamoasining buy zone'ida (`MapDefinition.buyZones`, bombsite kabi sof AABB, fizika sensori emas) va muzlatish +
+    jonli raundning birinchi `buyTimeSeconds` (20 s) ichida; bomba qo'yilgach yopiq. Narx — `WEAPONS[*].price`.
+  - Xarid menyusi klaviaturada: B ochadi/yopadi, ochiq paytda 1–5 qurol slotini emas, menyu bandini sotib oladi (pointer lock
+    saqlanadi, qarash va otish ishlaydi). Ro'yxat `BUY_MENU` (≤ 5 band, tekis): Lochin AR-7, Burgut SR-1, Guldurak HE, Chaqin FB,
+    Tuman SG. Xarid qilingan qurol qo'lga olinadi; slotdagi eski qurol almashtiriladi (yerga tashlash va olish — keyin). Granata +1,
+    `maxCarry` gacha. Rad sabablari: pul yetmaydi, bor, to'la, jamoa, vaqt/joy. Menyu xarid yopilganda o'zi yopiladi.
+  - Zirh, dubulg'a va defuse kit — config, qoida va testlar bor, menyuda yo'q: o'yinchiga zarar manbai (Phase 5) va himoyachi o'yinchi
+    bo'lmaguncha ular hech narsa qilmaydi (MASTER_PROMPT §4.7).
+  - Scoreboard: Tab bosib turilganda (raundlar rejimi) — hisob, raund, har o'yinchi/nishon qatori: o'ldirgan, o'lgan, tirik, pul
+    (faqat o'z jamoasi). Match statistikasi "Qaytadan boshlash" bilan nolga tushadi.
+- **Rad etilgan:** sichqoncha bilan bosiladigan menyu (pointer lock chiqadi → Esc menyusi bilan to'qnashadi, qayta qulflash klik
+  talab qiladi); kill mukofoti har qurol uchun alohida (tur bo'yicha yetarli, keyin qo'shish oson); raund boshida o'q to'ldirmaslik
+  (alohida "o'q sotib olish" kerak bo'lardi — janrning yangi avlodi kabi soddaroq); zirhni hozir menyuga qo'yish (ta'sirsiz tugma).

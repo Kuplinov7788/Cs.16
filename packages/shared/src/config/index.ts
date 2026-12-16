@@ -1,5 +1,6 @@
 export * from './combat.ts';
 export * from './controls.ts';
+export * from './economy.ts';
 export * from './mouse.ts';
 export * from './movement.ts';
 export * from './physics.ts';

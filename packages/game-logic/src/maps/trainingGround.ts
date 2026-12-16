@@ -184,6 +184,8 @@ export const TRAINING_GROUND: MapDefinition = {
   // Bomb site west of the shooting lane (D-035): open ground, reached from the spawn around the crates and the
   // cover wall. The box reaches below the floor, so feet standing on the sand are inside it.
   bombsites: [{ id: 'A', center: { x: -7, y: 1, z: -19 }, size: { x: 6, y: 3, z: 6 } }],
+  // The attackers buy around their spawns (D-037): from the south wall to a few steps north of the spawn line.
+  buyZones: [{ team: 'attack', center: { x: 2, y: 1, z: 19.5 }, size: { x: 14, y: 3, z: 9 } }],
   environment: {
     skyColor: '#9cc3e4',
     fogColor: '#d9c9a3',

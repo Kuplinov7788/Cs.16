@@ -416,6 +416,9 @@ export const trainingLoadout = (primary: TrainingPrimary = 'lochin_ar7'): readon
 /** Default training loadout. */
 export const TRAINING_LOADOUT: readonly WeaponId[] = trainingLoadout();
 
+/** Rounds start with the pistol and the knife; everything else is bought (D-037). */
+export const ROUNDS_START_LOADOUT: readonly WeaponId[] = Object.freeze(['qalqon_p9', 'tig_knife'] as const);
+
 const validateMelee = (w: MeleeDefinition): string[] => {
   const problems: string[] = [];
   for (const [name, attack] of [['light', w.light], ['heavy', w.heavy]] as const) {
