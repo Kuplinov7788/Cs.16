@@ -52,6 +52,8 @@ export interface KillEvent {
   readonly killerId: string;
   readonly victimId: string;
   readonly weaponId: WeaponId;
+  /** Display name from the runtime's own weapon set (not the global table: BR-024). */
+  readonly weaponName: string;
   readonly headshot: boolean;
   readonly tick: number;
 }
@@ -86,6 +88,27 @@ export interface HudSnapshot {
   readonly lastTargetId: string | null;
   readonly lastTargetHealth: number | null;
   readonly lastTargetArmor: number | null;
+}
+
+/** Weapon values the e2e test needs (read from the running game, never copied: BR-024). */
+export interface DebugWeaponConfig {
+  readonly id: string;
+  readonly name: string;
+  readonly magazineSize: number;
+  readonly reserveAmmo: number;
+  readonly reloadSeconds: number;
+}
+
+/** Configuration the runtime actually uses, exposed to the `?debug=1` hook so e2e tests do not copy it. */
+export interface DebugConfig {
+  readonly loadout: readonly DebugWeaponConfig[];
+  readonly walkSpeed: number;
+  readonly runSpeed: number;
+  readonly capsuleRadius: number;
+  readonly standingEyeHeight: number;
+  readonly crouchingEyeHeight: number;
+  readonly pitchLimitDeg: number;
+  readonly targetRespawnSeconds: number;
 }
 
 /** Read-only state exposed to the `?debug=1` hook and e2e tests. */

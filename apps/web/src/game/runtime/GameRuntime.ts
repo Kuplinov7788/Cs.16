@@ -54,6 +54,7 @@ import { FixedTimestep, PhysicsWorld, type CharacterBody, type HitboxHandle } fr
 import {
   LOCAL_PLAYER_ID,
   type CameraPose,
+  type DebugConfig,
   type DebugSnapshot,
   type HudSnapshot,
   type ImpactMark,
@@ -322,6 +323,25 @@ export class GameRuntime {
     };
   }
 
+  /** The configuration this runtime runs with (debug hook / e2e: tests read it instead of copying it). */
+  getDebugConfig(): DebugConfig {
+    const { movement } = this.ctx;
+    const physics = this.physics.config.character;
+    return {
+      loadout: this.loadout.map((id) => {
+        const w = this.weaponCtx.weapons[id];
+        return { id: w.id, name: w.name, magazineSize: w.magazineSize, reserveAmmo: w.reserveAmmo, reloadSeconds: w.reloadSeconds };
+      }),
+      walkSpeed: movement.walkSpeed,
+      runSpeed: movement.runSpeed,
+      capsuleRadius: physics.radius,
+      standingEyeHeight: physics.standingEyeHeight,
+      crouchingEyeHeight: physics.crouchingEyeHeight,
+      pitchLimitDeg: this.mouse.pitchLimitDeg,
+      targetRespawnSeconds: this.targetConfig.respawnSeconds,
+    };
+  }
+
   getDebugSnapshot(): DebugSnapshot {
     return {
       position: cloneVec3(this.state.position),
@@ -459,6 +479,7 @@ export class GameRuntime {
         killerId: LOCAL_PLAYER_ID,
         victimId: target.spawn.id,
         weaponId: shot.weaponId,
+        weaponName: this.weaponCtx.weapons[shot.weaponId].name,
         headshot: hit.zone === 'head',
         tick: this.tickCount,
       });

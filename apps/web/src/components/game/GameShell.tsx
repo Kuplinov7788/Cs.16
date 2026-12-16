@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DEFAULT_RENDER_CONFIG } from '@tactical/shared';
 import { GameRuntime } from '@/game/runtime/GameRuntime';
 import { InputManager } from '@/game/input/InputManager';
 import { selectUserSettings, useSettingsStore } from '@/stores/settingsStore';
@@ -81,6 +82,7 @@ export function GameShell() {
     if (new URLSearchParams(window.location.search).get('debug') !== '1') return undefined;
     window.__TACTICAL_DEBUG__ = {
       snapshot: () => runtime.getDebugSnapshot(),
+      config: () => ({ ...runtime.getDebugConfig(), killFeedSeconds: DEFAULT_RENDER_CONFIG.killFeedSeconds }),
       pointerLocked: () => inputRef.current?.isLocked ?? false,
     };
     return () => {

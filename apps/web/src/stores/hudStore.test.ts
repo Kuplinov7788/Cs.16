@@ -8,6 +8,7 @@ const kill = (seq: number): KillEvent => ({
   killerId: 'player',
   victimId: `target-${seq}`,
   weaponId: 'lochin_ar7',
+  weaponName: 'Lochin AR-7',
   headshot: seq % 2 === 0,
   tick: seq * 10,
 });

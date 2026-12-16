@@ -421,7 +421,15 @@ describe('GameRuntime combat: zones, armor, death, respawn (TASK 007, real Rapie
     expect(dead.targets[id]).toMatchObject({ health: 0, alive: false });
     expect(dead.kills).toBe(1);
     expect(kills).toEqual([
-      { seq: 1, killerId: 'player', victimId: id, weaponId: 'lochin_ar7', headshot: true, tick: expect.any(Number) },
+      {
+        seq: 1,
+        killerId: 'player',
+        victimId: id,
+        weaponId: 'lochin_ar7',
+        weaponName: RIFLE.name,
+        headshot: true,
+        tick: expect.any(Number),
+      },
     ]);
     expect(rt.targetDeathAge(id)).toBeGreaterThan(0.3);
     expect(rt.targetDeathAge('target-near')).toBeNull();
@@ -459,6 +467,18 @@ describe('GameRuntime combat: zones, armor, death, respawn (TASK 007, real Rapie
     expect(s.targets['target-near']).toMatchObject({ health: 0, alive: false });
     expect(kills.map((k) => [k.victimId, k.headshot])).toEqual([['target-near', true]]);
     expect(s.targets[L.targetAhead.id]?.alive).toBe(true);
+  });
+
+  it("kill events and the debug config come from the runtime's own weapon set, not the global table (BR-024)", async () => {
+    const kills: KillEvent[] = [];
+    const weapons = { ...WEAPONS, lochin_ar7: { ...RIFLE, name: 'Sinov AR', magazineSize: 25 } };
+    const { rt, input, run } = await setup(undefined, { onKill: (e) => kills.push(e), weapons });
+    aimAt(rt, input, zoneCenter('target-near', 'head'));
+    shoot(input, run);
+    expect(kills.map((k) => k.weaponName)).toEqual(['Sinov AR']);
+    const config = rt.getDebugConfig();
+    expect(config.loadout[0]).toEqual({ id: 'lochin_ar7', name: 'Sinov AR', magazineSize: 25, reserveAmmo: RIFLE.reserveAmmo, reloadSeconds: RIFLE.reloadSeconds });
+    expect(config.targetRespawnSeconds).toBe(DEFAULT_TARGET_CONFIG.respawnSeconds);
   });
 
   it('aiming lower hits chest, stomach and legs; armor protects the torso but not the legs', async () => {

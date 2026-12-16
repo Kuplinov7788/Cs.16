@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { DEFAULT_RENDER_CONFIG, WEAPONS } from '@tactical/shared';
+import { DEFAULT_RENDER_CONFIG } from '@tactical/shared';
 import { uz } from '@/i18n/uz';
 import { LOCAL_PLAYER_ID } from '@/game/runtime/types';
 import { useHudStore, type KillFeedEntry } from '@/stores/hudStore';
@@ -37,7 +37,7 @@ function KillFeedRow({ entry }: { entry: KillFeedEntry }) {
       data-headshot={entry.headshot}
     >
       <span className="text-hud">{displayName(entry.killerId)}</span>
-      <span className="text-stone-300">{WEAPONS[entry.weaponId].name}</span>
+      <span className="text-stone-300">{entry.weaponName}</span>
       {entry.headshot && <HeadshotIcon />}
       <span className="text-stone-100">{displayName(entry.victimId)}</span>
     </li>

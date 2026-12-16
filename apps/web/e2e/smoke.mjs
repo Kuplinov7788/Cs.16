@@ -22,19 +22,11 @@ const PORT = Number(process.env.E2E_PORT ?? 3107);
 const BASE = `http://127.0.0.1:${PORT}`;
 const MODE = process.env.E2E_MODE === 'dev' ? 'dev' : 'start';
 
+// Map layout facts the test relies on (Training Yard). Game configuration (speeds, eye heights, weapons,
+// timings) is read from the running game through the debug hook instead of being copied here (BR-024).
 const SOUTH_WALL_INNER_Z = 24;
-const RADIUS = 0.35;
-const WALK_SPEED = 4.2;
-const RUN_SPEED = 6.4;
-const CROUCH_EYE = 1.02;
-const RIFLE = { name: 'Lochin AR-7', magazine: 30, reserve: 90, reloadMs: 2400 };
-const PISTOL = { id: 'qalqon_p9', name: 'Qalqon P-9', magazine: 13 };
 const TARGET_AHEAD = 'target-mid'; // armor 100 + helmet (D-029)
 const TARGET_AHEAD_NAME = "O'rta nishon";
-const TARGET_RESPAWN_MS = 3000;
-const KILL_FEED_MS = 5000;
-const STAND_EYE = 1.62;
-const PITCH_LIMIT = (89 * Math.PI) / 180;
 
 /**
  * Third-party warnings we cannot fix in our code. Every entry must reference bug-report.md.
@@ -146,6 +138,23 @@ const run = async () => {
     await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });
     check('game loads (Rapier WASM + map)', true);
     await page.waitForFunction(() => Boolean(window.__TACTICAL_DEBUG__), null, { timeout: 10_000 });
+    const cfg = await page.evaluate(() => window.__TACTICAL_DEBUG__.config());
+    const [rifleCfg, pistolCfg] = cfg.loadout;
+    const RIFLE = { name: rifleCfg.name, magazine: rifleCfg.magazineSize, reserve: rifleCfg.reserveAmmo, reloadMs: rifleCfg.reloadSeconds * 1000 };
+    const PISTOL = { id: pistolCfg.id, name: pistolCfg.name, magazine: pistolCfg.magazineSize };
+    const RADIUS = cfg.capsuleRadius;
+    const WALK_SPEED = cfg.walkSpeed;
+    const RUN_SPEED = cfg.runSpeed;
+    const STAND_EYE = cfg.standingEyeHeight;
+    const CROUCH_EYE = cfg.crouchingEyeHeight;
+    const PITCH_LIMIT = (cfg.pitchLimitDeg * Math.PI) / 180;
+    const TARGET_RESPAWN_MS = cfg.targetRespawnSeconds * 1000;
+    const KILL_FEED_MS = cfg.killFeedSeconds * 1000;
+    check(
+      'debug config is exposed (loadout rifle + pistol)',
+      rifleCfg?.id === 'lochin_ar7' && pistolCfg?.id === 'qalqon_p9' && WALK_SPEED > 0 && TARGET_RESPAWN_MS > 0 && KILL_FEED_MS > 0,
+      JSON.stringify(cfg.loadout.map((w) => w.id)),
+    );
     // R3F sizes the canvas after its first ResizeObserver callback (default canvas size is 300x150).
     await page
       .waitForFunction(() => (document.querySelector('[data-testid="game-canvas"] canvas')?.width ?? 0) > 300, null, {
@@ -285,7 +294,7 @@ const run = async () => {
       Math.max(500, killedAt + TARGET_RESPAWN_MS + 1_500 - Date.now()),
     );
     const respawnSeconds = (Date.now() - killedAt) / 1000;
-    check('the killed target stands up after ~3 s with full health and armor', respawned && respawnSeconds >= 2.5, `after ${respawnSeconds.toFixed(1)} s`);
+    check(`the killed target stands up after ~${cfg.targetRespawnSeconds} s with full health and armor`, respawned && respawnSeconds >= cfg.targetRespawnSeconds - 0.5, `after ${respawnSeconds.toFixed(1)} s`);
     await sleep(900); // rifle deploy time
     s = await snap();
 
@@ -349,7 +358,7 @@ const run = async () => {
       undefined,
       Math.max(500, killedAt + KILL_FEED_MS + 1_500 - Date.now()),
     );
-    check('the kill feed entry disappears after ~5 s', feedGone && Date.now() - killedAt >= KILL_FEED_MS - 500, `after ${((Date.now() - killedAt) / 1000).toFixed(1)} s`);
+    check(`the kill feed entry disappears after ~${cfg.killFeedSeconds} s`, feedGone && Date.now() - killedAt >= KILL_FEED_MS - 500, `after ${((Date.now() - killedAt) / 1000).toFixed(1)} s`);
 
     // Ctrl / C — crouch
     for (const key of ['ControlLeft', 'KeyC']) {
