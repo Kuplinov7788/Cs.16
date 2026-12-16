@@ -45,7 +45,7 @@ const createBodyGeometry = (loadout: TargetLoadout): BufferGeometry => {
 
 /**
  * Training targets of the map. Each one flashes red when hit, folds down backwards when killed and swings
- * back up when it respawns. Shadows are static (D-027): the shadow map is redrawn only on frames where a
+ * back up just before it respawns. Shadows are static (D-027): the shadow map is redrawn only on frames where a
  * target is moving.
  */
 export function TargetsView({ runtime }: { runtime: GameRuntime }) {
@@ -96,7 +96,7 @@ export function TargetsView({ runtime }: { runtime: GameRuntime }) {
       if (!pivot) return;
       const fall = targetFallAmount(
         runtime.targetDeathAge(target.id),
-        runtime.targetRespawnAge(target.id),
+        runtime.targetRespawnIn(target.id),
         targetFallSeconds,
         targetRiseSeconds,
       );

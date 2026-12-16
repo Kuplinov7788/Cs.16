@@ -68,6 +68,17 @@ describe('applyDamage (D-029)', () => {
     expect(again).toEqual({ state: kill.state, healthDamage: 0, armorDamage: 0, killed: false });
   });
 
+  it('a tiny absorbed hit still costs 1 armor point; penetration outside [0, 1] is clamped', () => {
+    // 1 damage, 77 % through: absorbs 0.23 → costs 0.115 points, rounded up to the minimum of 1.
+    expect(applyDamage(vest(), { damage: 1, zone: 'chest', armorPenetration: 0.77 }).armorDamage).toBe(1);
+    const over = applyDamage(vest(50), { damage: 30, zone: 'chest', armorPenetration: 1.5 });
+    expect(over).toMatchObject({ healthDamage: 30, armorDamage: 0 });
+    expect(over.state.armor).toBe(50); // never gives armor back
+    const under = applyDamage(vest(), { damage: 30, zone: 'chest', armorPenetration: -1 });
+    expect(under.healthDamage).toBe(1); // fully absorbed, but every hit removes at least 1 health
+    expect(under.armorDamage).toBe(15);
+  });
+
   it('every real hit removes at least 1 health; zero damage is not a hit', () => {
     expect(applyDamage(bare(), { damage: 0.3, zone: 'legs', armorPenetration: 1 }).healthDamage).toBe(1);
     expect(applyDamage(bare(), { damage: 0, zone: 'legs', armorPenetration: 1 }).healthDamage).toBe(0);

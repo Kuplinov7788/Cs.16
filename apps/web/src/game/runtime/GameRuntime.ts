@@ -96,7 +96,6 @@ interface TargetRuntime {
   hits: number;
   lastHitTick: number | null;
   diedTick: number | null;
-  respawnedTick: number | null;
 }
 
 interface LastHit {
@@ -300,10 +299,15 @@ export class GameRuntime {
     return tick === null ? null : this.ageSince(tick);
   }
 
-  /** Seconds since `targetId` last stood up again after a death (Infinity if it never died). */
-  targetRespawnAge(targetId: string): number {
-    const tick = this.targets.get(targetId)?.respawnedTick ?? null;
-    return tick === null ? Number.POSITIVE_INFINITY : this.ageSince(tick);
+  /**
+   * Seconds until a killed `targetId` stands up again with its hitboxes back (interpolated), or null while it
+   * is alive. The renderer plays the stand-up animation before this reaches 0, so the body is upright exactly
+   * when it can be hit again.
+   */
+  targetRespawnIn(targetId: string): number | null {
+    const tick = this.targets.get(targetId)?.diedTick ?? null;
+    if (tick === null) return null;
+    return Math.max(0, tick + this.targetRespawnTicks - this.tickCount - this.alpha) * this.physics.fixedDelta;
   }
 
   getHudSnapshot(): HudSnapshot {
@@ -393,20 +397,23 @@ export class GameRuntime {
         hits: 0,
         lastHitTick: null,
         diedTick: null,
-        respawnedTick: null,
       });
     }
     this.physics.refreshQueries();
   }
 
+  /** Ticks a killed target stays down (`respawnSeconds`). */
+  private get targetRespawnTicks(): number {
+    return Math.round(this.targetConfig.respawnSeconds / this.physics.fixedDelta);
+  }
+
   /** Stands killed targets up again after `respawnSeconds` with full health and their armor. */
   private respawnTargets(): void {
-    const delayTicks = Math.round(this.targetConfig.respawnSeconds / this.physics.fixedDelta);
+    const delayTicks = this.targetRespawnTicks;
     for (const target of this.targets.values()) {
       if (target.diedTick === null || this.tickCount - target.diedTick < delayTicks) continue;
       target.health = createHealthState(this.combat, target.spawn.armor ?? 0, target.spawn.helmet ?? false);
       target.diedTick = null;
-      target.respawnedTick = this.tickCount;
       for (const hitbox of target.hitboxes) hitbox.setEnabled(true);
     }
   }

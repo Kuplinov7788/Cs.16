@@ -272,12 +272,17 @@ describe('GameRuntime on the training map (real Rapier physics)', () => {
 });
 
 const RIFLE = WEAPONS.lochin_ar7;
-const HEAD = DEFAULT_TARGET_CONFIG.hitboxes.find((b) => b.zone === 'head')!;
+/** The largest hitbox of a zone (the head zone also has a small neck box). */
+const mainBox = (zone: HitZone) =>
+  DEFAULT_TARGET_CONFIG.hitboxes
+    .filter((b) => b.zone === zone)
+    .reduce((a, b) => (b.halfExtents.x * b.halfExtents.y * b.halfExtents.z > a.halfExtents.x * a.halfExtents.y * a.halfExtents.z ? b : a));
+const HEAD = mainBox('head');
 const target = (id: string) => getMapDefinition('training').targets!.find((t) => t.id === id)!;
 /** World point at the centre of a training target's zone hitbox (targets face the spawn, yaw π). */
 const zoneCenter = (id: string, zone: HitZone): Vec3 => {
   const t = target(id);
-  const box = DEFAULT_TARGET_CONFIG.hitboxes.find((b) => b.zone === zone)!;
+  const box = mainBox(zone);
   return { x: t.position.x, y: t.position.y + box.center.y, z: t.position.z };
 };
 
@@ -428,16 +433,22 @@ describe('GameRuntime combat: zones, armor, death, respawn (TASK 007, real Rapie
     expect(through.impacts).toBe(before.impacts + 1);
     expect(through.shotsFired).toBe(before.shotsFired + 1);
 
-    let s = rt.getDebugSnapshot();
-    while (!s.targets[id]!.alive && s.tick < kills[0]!.tick + 1000) {
-      rt.tick();
-      s = rt.getDebugSnapshot();
-    }
+    // Wait for the tick right before the respawn: the body is still down.
+    expect(rt.targetRespawnIn(id)).toBeGreaterThan(0);
+    for (let guard = 0; (rt.targetRespawnIn(id) ?? 0) > 0 && guard < 1000; guard++) rt.tick();
+    expect(rt.getDebugSnapshot().targets[id]?.alive).toBe(false);
+    expect(rt.targetRespawnIn(id)).toBe(0);
+
+    // A bullet fired on the respawn tick itself already hits: respawn runs before the physics step.
+    input.tap({ attackPressed: true });
+    rt.tick();
+    const s = rt.getDebugSnapshot();
     expect(Math.abs((s.tick - 1 - kills[0]!.tick) * TICK - DEFAULT_TARGET_CONFIG.respawnSeconds)).toBeLessThanOrEqual(TICK);
-    expect(s.targets[id]).toEqual({ health: 100, armor: 100, alive: true });
+    expect(s.targetHits[id]).toBe(3);
+    expect(s.targets[id]?.alive).toBe(true);
+    expect(s.targets[id]!.health).toBeLessThan(100); // respawned with full health, then hit
     expect(rt.targetDeathAge(id)).toBeNull();
-    expect(rt.targetRespawnAge(id)).toBeLessThan(0.05);
-    expect(shoot(input, run).targetHits[id]).toBe(3); // hitboxes are back
+    expect(rt.targetRespawnIn(id)).toBeNull();
   });
 
   it('one rifle headshot kills the unarmored near target', async () => {

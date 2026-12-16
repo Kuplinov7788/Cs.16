@@ -45,9 +45,9 @@ export interface DamageResult {
 
 /**
  * Applies one hit (D-029). Unprotected zone: all damage goes to health. Protected zone: `armorPenetration`
- * of it goes to health, the rest is absorbed and costs `armorPerAbsorbedDamage` armor points per point;
- * if the armor runs out it absorbs only what its remaining points pay for. Every hit removes at least
- * 1 health. Hits on a dead body change nothing. Pure: runs on the client and on the server.
+ * of it goes to health, the rest is absorbed and costs `armorPerAbsorbedDamage` armor points per point
+ * (rounded, at least 1); if the armor runs out it absorbs only what its remaining points pay for. Every hit removes
+ * at least 1 health. Hits on a dead body change nothing. Pure: runs on the client and on the server.
  */
 export const applyDamage = (
   state: HealthState,
@@ -58,7 +58,7 @@ export const applyDamage = (
   let toHealth = hit.damage;
   let armorLost = 0;
   if (isZoneProtected(state, hit.zone, config)) {
-    const absorbed = hit.damage * (1 - hit.armorPenetration);
+    const absorbed = hit.damage * (1 - clamp(hit.armorPenetration, 0, 1));
     const cost = absorbed * config.armorPerAbsorbedDamage;
     if (cost <= state.armor) {
       toHealth = hit.damage - absorbed;
@@ -69,7 +69,8 @@ export const applyDamage = (
     }
   }
   const healthDamage = Math.min(state.health, Math.max(1, Math.round(toHealth)));
-  const armorDamage = Math.min(state.armor, Math.round(armorLost));
+  // Every absorbed hit wears the armor by at least one point, even one that absorbs less than a point.
+  const armorDamage = Math.min(state.armor, armorLost > 0 ? Math.max(1, Math.round(armorLost)) : 0);
   const health = state.health - healthDamage;
   return {
     state: { health, armor: state.armor - armorDamage, helmet: state.helmet },

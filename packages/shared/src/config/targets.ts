@@ -31,7 +31,9 @@ export const DEFAULT_TARGET_CONFIG: TargetConfig = Object.freeze({
     box('legs', { x: 0, y: 0.42, z: 0 }, { x: 0.22, y: 0.38, z: 0.11 }), // 0.04 – 0.80 m
     box('stomach', { x: 0, y: 0.925, z: 0 }, { x: 0.25, y: 0.125, z: 0.17 }), // 0.80 – 1.05 m
     box('chest', { x: 0, y: 1.255, z: 0 }, { x: 0.25, y: 0.205, z: 0.17 }), // 1.05 – 1.46 m
-    box('head', { x: 0, y: 1.63, z: 0 }, { x: 0.13, y: 0.17, z: 0.13 }), // 1.46 – 1.80 m
+    // The head zone is two boxes: a narrow neck and the head, so the air beside the neck is not a headshot.
+    box('head', { x: 0, y: 1.49, z: 0 }, { x: 0.05, y: 0.03, z: 0.05 }), // neck 1.46 – 1.52 m
+    box('head', { x: 0, y: 1.66, z: 0 }, { x: 0.13, y: 0.14, z: 0.13 }), // head 1.52 – 1.80 m
   ]),
   respawnSeconds: 3,
 });

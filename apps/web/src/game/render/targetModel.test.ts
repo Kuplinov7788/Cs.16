@@ -10,6 +10,12 @@ import {
 } from './targetModel';
 
 const EPS = 1e-9;
+/**
+ * How far a hitbox may reach past the visible body (m). The torso boxes are sized for the vest and the
+ * painted ring, so an unarmored dummy gets 4 cm of leniency front and back; more than this would be
+ * visible "air" that still counts as a hit (the old head box took the air beside the neck: 8 cm).
+ */
+const HITBOX_LENIENCY = 0.045;
 const inside = (part: TargetPart, box: ZoneBox): boolean =>
   (['x', 'y', 'z'] as const).every((axis, i) => {
     const c = part.center[i]!;
@@ -73,15 +79,40 @@ describe('training target model (TASK 007)', () => {
     }
   });
 
-  it('fall amount: folds down after death, swings back up after respawn', () => {
+  it('fall amount: folds down after death, is upright again exactly when it respawns', () => {
     const fall = 0.35;
     const rise = 0.3;
-    expect(targetFallAmount(null, Number.POSITIVE_INFINITY, fall, rise)).toBe(0);
-    expect(targetFallAmount(0, Number.POSITIVE_INFINITY, fall, rise)).toBe(0);
-    expect(targetFallAmount(fall / 2, Number.POSITIVE_INFINITY, fall, rise)).toBeCloseTo(0.25, 9);
-    expect(targetFallAmount(10, Number.POSITIVE_INFINITY, fall, rise)).toBe(1);
-    expect(targetFallAmount(null, 0, fall, rise)).toBe(1);
-    expect(targetFallAmount(null, rise / 2, fall, rise)).toBeCloseTo(0.25, 9);
-    expect(targetFallAmount(null, rise, fall, rise)).toBe(0);
+    expect(targetFallAmount(null, null, fall, rise)).toBe(0); // alive
+    expect(targetFallAmount(0, 3, fall, rise)).toBe(0);
+    expect(targetFallAmount(fall / 2, 3, fall, rise)).toBeCloseTo(0.25, 9);
+    expect(targetFallAmount(10, 1, fall, rise)).toBe(1);
+    expect(targetFallAmount(10, rise, fall, rise)).toBe(1); // the rise starts riseSeconds before the respawn
+    expect(targetFallAmount(10, rise / 2, fall, rise)).toBeCloseTo(0.25, 9);
+    expect(targetFallAmount(10, 0, fall, rise)).toBe(0); // upright on the respawn tick: hitboxes match
+    // A very short death never jumps: the body starts rising from where its fall got to.
+    expect(targetFallAmount(0.1, rise / 2, fall, rise)).toBeCloseTo((0.1 / fall) ** 2, 9);
+  });
+
+  it('every point of a hitbox is close to a visible part of its zone (no headshots on empty air)', () => {
+    const distanceToPart = (p: readonly number[], part: TargetPart) =>
+      Math.hypot(...[0, 1, 2].map((i) => Math.max(0, Math.abs(p[i]! - part.center[i]!) - part.size[i]! / 2)));
+    const steps = 8;
+    for (const loadout of TARGET_LOADOUTS) {
+      const parts = targetBodyParts(loadout);
+      for (const box of DEFAULT_TARGET_CONFIG.hitboxes) {
+        const zoneParts = parts.filter((part) => part.zone === box.zone);
+        const c = [box.center.x, box.center.y, box.center.z];
+        const h = [box.halfExtents.x, box.halfExtents.y, box.halfExtents.z];
+        for (let i = 0; i <= steps; i++)
+          for (let j = 0; j <= steps; j++)
+            for (let k = 0; k <= steps; k++) {
+              const p = [i, j, k].map((t, axis) => c[axis]! + h[axis]! * ((2 * t) / steps - 1));
+              const nearest = Math.min(...zoneParts.map((part) => distanceToPart(p, part)));
+              expect(nearest, `${JSON.stringify(loadout)} ${box.zone} at ${p.map((v) => v.toFixed(2))}`).toBeLessThanOrEqual(
+                HITBOX_LENIENCY,
+              );
+            }
+      }
+    }
   });
 });

@@ -80,22 +80,20 @@ export const TARGET_LOADOUTS: readonly TargetLoadout[] = [
 ];
 
 /**
- * How far a dummy has fallen: 0 = standing, 1 = flat on its back. Folds down after death, swings back up
- * after a respawn (ease-in fall, ease-out rise).
+ * How far a dummy has fallen: 0 = standing, 1 = flat on its back. A killed dummy folds down (ease-in) and
+ * swings back up during the last `riseSeconds` before its respawn (ease-out), so it is upright exactly
+ * when its hitboxes return: what you see is what you hit, also while it stands up.
  */
 export const targetFallAmount = (
   deathAge: number | null,
-  respawnAge: number,
+  respawnIn: number | null,
   fallSeconds: number,
   riseSeconds: number,
 ): number => {
-  if (deathAge !== null) {
-    const t = Math.min(1, deathAge / fallSeconds);
-    return t * t;
-  }
-  if (respawnAge < riseSeconds) {
-    const t = respawnAge / riseSeconds;
-    return (1 - t) * (1 - t);
-  }
-  return 0;
+  if (deathAge === null) return 0;
+  const t = Math.min(1, deathAge / fallSeconds);
+  const fallen = t * t;
+  if (respawnIn === null || respawnIn >= riseSeconds) return fallen;
+  const r = Math.max(0, respawnIn) / riseSeconds;
+  return Math.min(fallen, r * r);
 };

@@ -59,16 +59,16 @@ describe('target hitbox layout', () => {
     expect(new Set(layout.map((b) => b.zone))).toEqual(new Set(HIT_ZONES));
   });
 
-  it('zones are stacked legs → stomach → chest → head without gaps, up to the dummy height', () => {
-    const order = ['legs', 'stomach', 'chest', 'head'] as const;
-    const boxes = order.map((zone) => layout.find((b) => b.zone === zone)!);
-    for (let i = 1; i < boxes.length; i++) {
-      const below = boxes[i - 1]!;
-      const above = boxes[i]!;
+  it('boxes are stacked bottom to top without gaps (legs → stomach → chest → neck → head), up to the dummy height', () => {
+    const sorted = [...layout].sort((a, b) => a.center.y - b.center.y);
+    expect(sorted.map((b) => b.zone)).toEqual(['legs', 'stomach', 'chest', 'head', 'head']);
+    for (let i = 1; i < sorted.length; i++) {
+      const below = sorted[i - 1]!;
+      const above = sorted[i]!;
       expect(above.center.y - above.halfExtents.y).toBeCloseTo(below.center.y + below.halfExtents.y, 9);
     }
-    const head = boxes[3]!;
-    expect(head.center.y + head.halfExtents.y).toBeCloseTo(DEFAULT_TARGET_CONFIG.height, 9);
+    const top = sorted.at(-1)!;
+    expect(top.center.y + top.halfExtents.y).toBeCloseTo(DEFAULT_TARGET_CONFIG.height, 9);
   });
 
   it('the validator catches overlaps, bad sizes and a missing head', () => {
