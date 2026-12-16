@@ -113,6 +113,43 @@ dependency peer diapazonlari (bitta three va react nusxasi) · TS strict (`any`/
   log: `2.50 (first read 1.00)` — qiymat bir necha kadrdan keyin to'g'ri bo'ladi.
 - **Tuzatildi:** HUD, crosshair, overlay va slider qiymati shartni kutadi (`becomesVisible`, `waitForFunction`). Keyin `next start` 5/5 va `next dev` o'tdi.
 
+## Review — 2026-12-16 (TASK 007, 0.3.0)
+
+**Kim:** mustaqil reviewer agent (faqat o'qish, `git diff 186f55f..HEAD`), topilmalarni asosiy sessiya kod bo'yicha qayta tekshirdi.
+**Natija:** Critical — 0 · High — 0 · Medium — 0 · Low — 5 (+1 o'zim topgan). Tuzatishlar 0.3.1 da, har biriga avval qizil bo'lgan
+test (mutatsiya bilan tekshirildi).
+
+#### BR-020 — Respawn'da hitbox'lar tik turadi, tana esa hali 0.3 s yotadi · tasdiqlangan · Tuzatildi (0.3.1)
+- **Fayl:** `GameRuntime.ts` (`respawnTargets`), `targetModel.ts` (`targetFallAmount`).
+- **Ta'sir:** turish animatsiyasi paytida yotgan tanaga o'q o'tib ketardi, bo'sh tik joyga esa tegardi; shu oynada qayta o'ldirilsa
+  tana bir kadr tik turib, yana yiqilardi.
+- **Tuzatildi:** turish animatsiyasi respawn'dan oldingi `targetRiseSeconds` da (`targetRespawnIn`), respawn tick'ida tana tik.
+  Test: `targetFallAmount(…, respawnIn = 0)` = 0, qisqa o'limda sakrash yo'q.
+
+#### BR-021 — Bosh hitbox'i bo'yin yonidagi havoni headshot deb hisoblaydi · tasdiqlangan · Tuzatildi (0.3.1)
+- **Fayl:** `packages/shared/src/config/targets.ts`.
+- **Ta'sir:** bosh qutisi ±0.13 m eni bilan 1.46 m dan boshlanardi, bo'yin esa ±0.05 m — yelka ustida har tomonda ~8 × 6 sm havo ×4 zarar.
+- **Tuzatildi:** bosh zonasi ikki quti (bo'yin + bosh). Yangi teskari test: hitbox'ning har nuqtasi o'z zonasi bo'lagidan ≤ 4.5 sm;
+  eski maket bilan qizil (6.6 sm).
+
+#### BR-022 — "Respawn step'dan oldin" tartibini hech bir test ushlamasdi · tasdiqlangan · Tuzatildi (0.3.1)
+- **Fayl:** `GameRuntime.test.ts`.
+- **Tuzatildi:** o'q respawn tick'ining o'zida uziladi va tegadi. Mutatsiya: `respawnTargets()` `physics.step()` dan keyin → test qizil.
+
+#### BR-023 — 1 balldan kam yutilgan zarba zirhni kamaytirmaydi; `armorPenetration` > 1 zirhni qaytarardi · tasdiqlangan · Tuzatildi (0.3.1)
+- **Fayl:** `packages/game-logic/src/combat/health.ts`.
+- **Ta'sir:** hozirgi qurollarda yo'q (eng kichik himoyalangan zarba ~6 ball yutadi), kelajakdagi kichik zarar manbasida bo'lardi.
+- **Tuzatildi:** yutgan zarba kamida 1 ball zirh oladi; `armorPenetration` [0, 1] ga qisiladi. Unit test.
+
+#### BR-024 — Config qiymatlari nusxalangan · tasdiqlangan · Ochiq (Low)
+- `KillFeed.tsx` qurol nomini global `WEAPONS` dan oladi (runtime'ning `options.weapons` emas) — boshqa qurol to'plamida noto'g'ri nom.
+- `e2e/smoke.mjs` da 3000 ms va 5000 ms (`respawnSeconds`, `killFeedSeconds` nusxasi). `.mjs` TS config'ni import qila olmaydi (BR-008).
+- **Yechim:** kill hodisasiga qurol nomi/ID → runtime config; e2e qiymatlarni debug snapshot'dan o'qisin.
+
+#### BR-025 — Yiqilgan nishon: tik player clip qoladi, yotgan tana orqali o'q yerga iz qoldiradi · plausible (kod o'qildi) · Ochiq (Low)
+- O'lik nishon stand joyida ko'rinmas tik to'siq qoldiradi; yotgan tanaga otilgan o'q tanadan o'tib ostidagi yerda iz qoldiradi.
+- Mashq nishoni uchun qabul qilinadigan; o'yinchi/bot jasadlari Phase 5 da alohida model bilan.
+
 ### Ochiq (TASK 005 qoldig'i)
 | ID | Severity | Nima qoladi |
 |---|---|---|
@@ -120,7 +157,8 @@ dependency peer diapazonlari (bitta three va react nusxasi) · TS strict (`any`/
 | BR-008 | Medium | `packages/*` oddiy Node'da yuklanmaydi — game-server'dan oldin qaror (build qadami yoki `tsx`) |
 | BR-015 | Low | Nonce'li CSP (`'unsafe-inline'` siz) |
 | BR-016 | Low | Tooling: web'da `types: ["node"]`, `*.mjs` va `packages/*` lint/typecheck qamrovi |
-| BR-004, BR-006, BR-018 | Low | Uchinchi tomon (R3F `THREE.Clock`, ESLint 9, kelajakdagi peer diapazonlari) — kuzatiladi |
+| BR-004, BR-006, BR-018 | Low | Uchinchi tomon (R3F `THREE.Clock`, ESLint 9, kelajakdagi peer diapazonlari) — kuzatiladi (2026-12-16 qayta tekshirildi: hammasi amalda) |
+| BR-024, BR-025 | Low | TASK 007 review qoldig'i (yuqorida) |
 
 ## Tuzatilgan (implementatsiya davomida, 0.1.0)
 `qlindi.md` Q-006 ga qarang: scene query refresh, spawn skin offset, KCC micro-stutter, trigger↔player group, HUD 10 Hz,

@@ -1,10 +1,12 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-16, S-004 yakuni. Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-16, S-005 (review tuzatishlari, 0.3.1). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
 **Phase 2 — TASK 008: sniper scope (zoom, sensitivity multiplier, overlay), pichoq (melee), first-person qurol modeli/animatsiyasi.**
-Bo'linish tasdiqlangan (2026-12-15): 006 ✅ · 007 ✅ · 008 · 009 granatalar. Avval `task.md` da 008.x qadamlarga bo'l.
+Bo'linish tasdiqlangan (2026-12-15): 006 ✅ · 007 ✅ · 008 · 009 granatalar. 008.1–008.5 rejasi `task.md` da (S-005);
+qurol modellari ma'lumoti `apps/web/src/game/render/viewmodelModel.ts` da tayyor (git'da hali yo'q, 008.4 da ulanadi va test qilinadi).
+Viewmodel uchun drei `Hud` (alohida sahna, `clearDepth`) — qurol devorga kirmaydi; R3F `useFrame` priority'si render'ni o'z qo'liga oladi.
 
 TASK 008 uchun tayyor asos:
 - Qurol — faqat ma'lumot (`shared/config/weapons.ts`, validator); snayper miltig'i va pichoq yangi `category` / maydonlar bilan
@@ -24,7 +26,7 @@ TASK 005 qoldig'i (shoshilinch emas):
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 180/180 test, e2e 53/53).
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 182/182 test, e2e 53/53).
 3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play`; avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)

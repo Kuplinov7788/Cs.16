@@ -225,3 +225,37 @@
 - **Avtomatik tekshirilmagan:** balans hissi (dubulg'ali boshga 2 o'q, zirh foydasi) — o'yin sinovida; turli brauzerlar.
 - **E2E cheklovi:** respawn va kill feed muddati brauzerda faqat "bo'ladi / erta emas" darajasida (tekshiruv kech ishga tushadi);
   aniq vaqt (±1 tick) runtime testida.
+
+## S-005 · 2026-12-16 · Loyiha tekshiruvi, TASK 007 review tuzatishlari (0.3.1)
+
+### Q-022 — Boshlash asosi
+- Foydalanuvchi: **"yanan nimalar bor tekshirib chiq"**, keyin **"davom et"**. Mustaqil reviewer agent TASK 007 diff'ini ko'rib chiqdi.
+- Qo'shimcha savol: "Dust_2 qurilganmi" → yo'q; kodda faqat `training` xaritasi. Mavjud o'yin xaritasini ko'chirish D-009 ga zid;
+  rejada original "cho'l shaharchasi" (Phase 4).
+
+### Q-023 — Tekshiruv natijalari
+| Soha | Natija | Dalil |
+|---|---|---|
+| Xavfsizlik | 0 zaiflik | `npm audit --workspaces --include-workspace-root` |
+| Eskirgan | patch: `next`/`eslint-config-next` 16.5.2, `framer-motion` 15.0.3, `@types/react`; major: `eslint` 10 (BR-006) | `npm outdated`; yangilanmadi (alohida qaror) |
+| Peer diapazonlari | BR-018 amalda: R3F `react <19.4`, eslint-config-next `typescript <6.1` | `npm view … peerDependencies` |
+| Ochiq BR | BR-003, BR-008 (`ERR_UNSUPPORTED_DIR_IMPORT` hali), BR-015 (`'unsafe-inline'`), BR-016 — hammasi amalda | `node -e import(…)`, `grep` |
+| TODO/FIXME | yo'q | `grep` |
+| Review | Critical/High/Medium 0, Low 5 + 1 o'zim | `bug-report.md` BR-020–BR-025 |
+
+### Q-024 — Tuzatishlar (0.3.1)
+| BR | Nima | Dalil |
+|---|---|---|
+| BR-020 | Turish animatsiyasi respawn'dan oldin (`targetRespawnIn`) | `targetModel.test` (respawnIn 0 → tik, qisqa o'limda sakrash yo'q) |
+| BR-021 | Bosh = bo'yin + bosh qutisi | yangi teskari test; mutatsiya: eski quti → qizil (6.6 sm > 4.5 sm) |
+| BR-022 | Respawn tick'ida uzilgan o'q tegadi | mutatsiya: respawn step'dan keyin → qizil ("expected 2 to be 3") |
+| BR-023 | Zirh kamida 1 ball, penetratsiya qisiladi | game-logic unit test |
+- TASK 008 rejasi `task.md` ga yozildi; `viewmodelModel.ts` (qurol modellari ma'lumoti) — TASK 008.4 uchun, hali ulanmagan.
+
+### Q-025 — Yakuniy tekshiruv (2026-12-16)
+| Buyruq | Natija |
+|---|---|
+| `npm run test` | ✅ 182/182 (web 45, shared 27, game-logic 65, game-physics 45) |
+| `check:boundaries` / `typecheck` / `lint` | ✅ 99 fayl / 8 qoida · exit 0 · 0 |
+| `npm run build` | ✅ |
+| `npm run test:e2e` | ✅ 53/53 |

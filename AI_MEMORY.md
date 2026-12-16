@@ -5,7 +5,7 @@
 
 ## Hozirgi holat (2026-12-16, S-004 yakuni)
 
-- **Versiya:** 0.3.0 — single-player harakat/fizika + qurollar + zarar modeli (hitbox zonalari, HP/zirh, nishon o'limi, kill feed).
+- **Versiya:** 0.3.1 — single-player harakat/fizika + qurollar + zarar modeli (hitbox zonalari, HP/zirh, nishon o'limi, kill feed).
 - **Faza:** Phase 2 (Weapons & combat). Bo'linish tasdiqlangan (2026-12-15): TASK 006 ✅ · 007 ✅ ·
   008 scope/pichoq/qurol modeli · 009 granatalar.
 - **Ochiq (TASK 005 qoldig'i):** BR-003 (autostep hitch), BR-008 (server uchun packages yuklash — qaror), BR-015 (nonce'li CSP),
@@ -106,3 +106,6 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
   `PLAYER_CLIP`, nishonlar, HUD, o'q izlari; 143 test, e2e 46/46; 0.2.0.
 - **S-004 (2026-12-16):** "ishni davom et" → TASK 007 (D-029): hitbox zonalari, `applyDamage` (HP/zirh/dubulg'a), nishon o'limi va
   respawn, kill feed, yiqilish animatsiyasi; 180 test, e2e 53/53; 0.3.0.
+- **S-005 (2026-12-16):** loyiha tekshiruvi (audit 0 zaiflik, ochiq BR'lar amalda) + TASK 007 mustaqil review: 0 High/Medium,
+  BR-020–BR-023 tuzatildi (respawn'dan oldin turish, bo'yin qutisi, tick tartibi testi, zirh min 1); 182 test; 0.3.1.
+  TASK 008 rejasi `task.md` da, qurol modellari ma'lumoti `viewmodelModel.ts` (hali ulanmagan).

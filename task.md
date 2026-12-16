@@ -107,6 +107,21 @@
 - [x] 007.5 Render + UI: nishon maketi zonalar bo'yicha (zirh/dubulg'a variantlari), yiqilish/turish animatsiyasi (soya shu
       paytda yangilanadi), HUD: zona va nishon HP/zirh, kill feed, hit marker turlari; maket testi — `2a5bd36`
 - [x] 007.6 E2E (boshga tegish, zirh, o'ldirish, kill feed, respawn) — `2a5bd36`; hujjatlar, 0.3.0
+- [x] 007.7 Mustaqil review tuzatishlari BR-020–BR-023 (respawn'dan oldin turish, bo'yin qutisi, tick tartibi testi, zirh minimal
+      1 ball) — 0.3.1; BR-024, BR-025 ochiq (Low)
+
+### TASK 008 — Snayper prizmasi, pichoq, birinchi shaxsdagi qurol modeli
+> Qaror: D-030 (008.1 da yoziladi). Nomlar original (D-009): **Burgut SR-1** (snayper, slot 1), **Tig'** (pichoq, slot 3).
+- [ ] 008.1 `shared`: qurol turi o'q otuvchi / sovuq qurol (union), prizma config (FOV darajalari, prizmasiz aniqlik jarimasi,
+      prizmada yurish tezligi), pichoq zarbalari (yengil/og'ir: zarar, masofa, oraliq), 2 ta yangi qurol, `attack2` (o'ng tugma),
+      render config: asosiy FOV; validatorlar va testlar
+- [ ] 008.2 `game-logic`: `stepWeapons` — o'ng tugma prizma darajalarini aylantiradi (reload/almashtirish/otish bekor qiladi,
+      bolt'dan keyin qaytadi), pichoq zarbalari (o'q emas, qisqa nur, zona multiplikatorisiz), prizma FOV va sezgirlik; unit testlar
+- [ ] 008.3 Input + runtime: o'ng tugma (kontekst menyusiz), prizmada sezgirlik va FOV kamera pozasida, pichoqda o'q izi yo'q,
+      mashq uchun asosiy qurol tanlash (AR-7 / SR-1), viewmodel holati API; integratsiya testlari
+- [ ] 008.4 Render + UI: FOV (silliq zoom), prizma overlay, birinchi shaxs qurol modeli (alohida sahna, devorga kirmaydi):
+      deploy, reload, recoil, yurishda tebranish, pichoq silkinishi, o'q chaqnashi; pauza menyusida asosiy qurol; boshqaruv ro'yxati
+- [ ] 008.5 E2E (prizma, snayper zarbasi, pichoq, qurol tanlash, skrinshotlar), hujjatlar, 0.4.0
 
 ### Phase 2 — funksiyalar ro'yxati
 - [x] Qurol config tizimi (damage, fire rate, spread, recoil, magazine, price, speed modifier) — TASK 006

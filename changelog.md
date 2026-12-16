@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0
 - TASK 005 qoldig'i: BR-003, BR-008 (qaror), BR-015 (nonce'li CSP), BR-016 — `task.md` 005.11–005.13.
 - Phase 2 davomi: TASK 008 (scope, pichoq, first-person qurol modeli), TASK 009 (granatalar).
 
+## [0.3.1] — 2026-12-16
+### Fixed (TASK 007 review, `bug-report.md` BR-020–BR-023)
+- Nishon respawn'dan oldin turadi: hitbox'lar qaytgan paytda tana tik (avval 0.3 s yotgan tanaga o'q o'tib ketardi).
+- Bosh hitbox'i ikki quti (bo'yin + bosh): yelka ustidagi havo endi headshot emas.
+- Zirh: 1 balldan kam yutgan zarba ham kamida 1 ball oladi; `armorPenetration` [0, 1] ga qisiladi.
+- Test: respawn tick'ida uzilgan o'q tegadi (tick tartibi himoyalangan); hitbox → ko'rinadigan tana teskari tekshiruvi.
+- Testlar 180 → 182.
+
 ## [0.3.0] — 2026-12-16
 ### Added (TASK 007 — zarar modeli, D-029)
 - Hitbox zonalari: bosh ×4, ko'krak ×1, qorin ×1.25, oyoq ×0.75 (masofa bo'yicha kamayishdan keyin).
