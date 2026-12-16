@@ -3,6 +3,7 @@
 import { uz } from '@/i18n/uz';
 import { useHudStore } from '@/stores/hudStore';
 import { Crosshair } from './Crosshair';
+import { KillFeed } from './KillFeed';
 
 // Each field subscribes to a single primitive, so a 10 Hz HUD update re-renders only what changed.
 
@@ -35,8 +36,28 @@ function SurfaceRow() {
 function LastHitRow() {
   const damage = useHudStore((s) => s.hud.lastHitDamage);
   const distance = useHudStore((s) => s.hud.lastHitDistance);
-  const value = damage === null || distance === null ? '—' : `${damage} · ${distance.toFixed(1)} m`;
+  const zone = useHudStore((s) => s.hud.lastHitZone);
+  const value =
+    damage === null || distance === null || zone === null
+      ? '—'
+      : `${damage} · ${uz.hud.zones[zone]} · ${distance.toFixed(1)} m`;
   return <Row label={uz.hud.lastHit} value={value} testId="hud-last-hit" />;
+}
+
+/** Live health and armor of the last target hit (it refills when the target stands up again). */
+function TargetRow() {
+  const id = useHudStore((s) => s.hud.lastTargetId);
+  const health = useHudStore((s) => s.hud.lastTargetHealth);
+  const armor = useHudStore((s) => s.hud.lastTargetArmor);
+  let value = '—';
+  if (id !== null && health !== null && armor !== null) {
+    const name = uz.hud.targetNames[id] ?? uz.hud.unknownTarget;
+    value =
+      health === 0
+        ? `${name} · ${uz.hud.targetDown}`
+        : `${name} · ${health} ${uz.hud.healthUnit} · ${armor} ${uz.hud.armorUnit}`;
+  }
+  return <Row label={uz.hud.target} value={value} testId="hud-target" />;
 }
 
 /** Active weapon and ammo: "magazine / reserve", or the reload notice. */
@@ -87,9 +108,11 @@ export function Hud() {
         <StanceRow />
         <SurfaceRow />
         <LastHitRow />
+        <TargetRow />
       </div>
       <AmmoPanel />
       <Fps />
+      <KillFeed />
       <div className="absolute left-4 top-3 text-xs text-hud-dim">{uz.hud.pauseHint}</div>
     </div>
   );

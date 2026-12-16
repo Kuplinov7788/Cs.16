@@ -4,9 +4,9 @@ export const uz = {
   appSubtitle: 'Brauzer uchun taktik shooter — prototip',
   menu: {
     play: "Mashg'ulot maydoni",
-    playHint: "Harakat va otish prototipi: nishonlarga avtomat va to'pponchadan o'q uzing",
-    version: 'Prototip v0.2 · single-player',
-    notYet: "Multiplayer, jon va zirh, granatalar va raundlar keyingi bosqichlarda qo'shiladi.",
+    playHint: "Nishonlarni avtomat va to'pponcha bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
+    version: 'Prototip v0.3 · single-player',
+    notYet: "Multiplayer, bot'lar, granatalar va raundlar keyingi bosqichlarda qo'shiladi.",
   },
   controls: {
     title: 'Boshqaruv',
@@ -49,7 +49,27 @@ export const uz = {
     pauseHint: 'Esc — menyu',
     reloading: "Qayta o'qlanmoqda…",
     lastHit: 'Zarba',
+    target: 'Nishon',
+    healthUnit: 'HP',
+    armorUnit: 'zirh',
+    targetDown: 'yiqildi',
     noWeapon: "Qurol yo'q",
+    you: 'Siz',
+    headshot: 'Boshga',
+    killFeed: 'Yiqitishlar',
+    zones: {
+      head: 'Bosh',
+      chest: "Ko'krak",
+      stomach: 'Qorin',
+      legs: 'Oyoq',
+    },
+    /** Training target names by map target id; unknown ids fall back to `unknownTarget`. */
+    targetNames: {
+      'target-near': 'Yaqin nishon',
+      'target-mid': "O'rta nishon",
+      'target-far': 'Uzoq nishon',
+    } as Readonly<Record<string, string>>,
+    unknownTarget: 'Nishon',
     surfaces: {
       sand: 'Qum',
       concrete: 'Beton',

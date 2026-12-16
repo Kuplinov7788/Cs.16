@@ -1,17 +1,28 @@
 'use client';
 
-import { useHudStore } from '@/stores/hudStore';
+import { useHudStore, type HitKind } from '@/stores/hudStore';
+
+const TICK_COLOR: Readonly<Record<HitKind, string>> = { hit: 'bg-hit', headshot: 'bg-hit-head', kill: 'bg-hit-kill' };
 
 /**
- * Four short diagonal ticks around the centre, shown briefly after each target hit. Keyed by the hit
- * counter, so every hit restarts the fade-out animation.
+ * Four short diagonal ticks around the centre, shown briefly after each target hit: white for a hit,
+ * amber for a headshot, red and longer for a kill. Keyed by the hit counter, so every hit restarts the
+ * fade-out animation.
  */
 function HitMarker() {
   const seq = useHudStore((s) => s.hitSeq);
+  const kind = useHudStore((s) => s.hitKind);
   if (seq === 0) return null;
-  const tick = 'absolute h-[2px] w-[8px] bg-hit shadow-[0_0_2px_rgba(0,0,0,0.9)]';
+  const tick = `absolute h-[2px] w-[8px] ${TICK_COLOR[kind]} shadow-[0_0_2px_rgba(0,0,0,0.9)]`;
+  const animation = kind === 'kill' ? 'animate-kill-marker' : 'animate-hit-marker';
   return (
-    <div key={seq} className="absolute -left-[14px] -top-[14px] h-[28px] w-[28px] animate-hit-marker" data-testid="hit-marker" data-seq={seq}>
+    <div
+      key={seq}
+      className={`absolute -left-[14px] -top-[14px] h-[28px] w-[28px] ${animation}`}
+      data-testid="hit-marker"
+      data-seq={seq}
+      data-kind={kind}
+    >
       <span className={`${tick} left-0 top-[4px] rotate-45`} />
       <span className={`${tick} right-0 top-[4px] -rotate-45`} />
       <span className={`${tick} bottom-[4px] left-0 -rotate-45`} />

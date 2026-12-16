@@ -29,7 +29,10 @@ const RUN_SPEED = 6.4;
 const CROUCH_EYE = 1.02;
 const RIFLE = { name: 'Lochin AR-7', magazine: 30, reserve: 90, reloadMs: 2400 };
 const PISTOL = { id: 'qalqon_p9', name: 'Qalqon P-9', magazine: 13 };
-const TARGET_AHEAD = 'target-mid';
+const TARGET_AHEAD = 'target-mid'; // armor 100 + helmet (D-029)
+const TARGET_AHEAD_NAME = "O'rta nishon";
+const TARGET_RESPAWN_MS = 3000;
+const KILL_FEED_MS = 5000;
 const STAND_EYE = 1.62;
 const PITCH_LIMIT = (89 * Math.PI) / 180;
 
@@ -198,6 +201,48 @@ const run = async () => {
     const magazineHud = await waitSnap(() => document.querySelector('[data-testid="hud-magazine"]')?.textContent === '29');
     check('hit marker and HUD ammo react to the shot', marker && magazineHud, `last hit: ${await text('hud-last-hit')}`);
 
+    // Damage model (TASK 007): eye height is head height; the helmet saves the target from the first headshot.
+    s = await snap();
+    const firstHit = s.targets[TARGET_AHEAD];
+    const headHud = await waitSnap(() => (document.querySelector('[data-testid="hud-last-hit"]')?.textContent ?? '').includes('Bosh'));
+    check(
+      'the first shot hits the head; the helmet saves the target, armor drops',
+      s.lastHitZone === 'head' && firstHit?.alive && firstHit.health > 0 && firstHit.health < 100 && firstHit.armor < 100,
+      JSON.stringify(firstHit),
+    );
+    const targetHud = await waitSnap(
+      ([name, hp]) => (document.querySelector('[data-testid="hud-target"]')?.textContent ?? '').includes(`${name} · ${hp} HP`),
+      [TARGET_AHEAD_NAME, firstHit?.health],
+    );
+    const headMarker = (await page.getByTestId('hit-marker').getAttribute('data-kind')) === 'headshot';
+    check('HUD shows the zone, the target health/armor and a headshot marker', headHud && targetHud && headMarker, `${await text('hud-last-hit')} | ${await text('hud-target')}`);
+
+    await sleep(300); // recoil recovers before the next shot
+    await page.mouse.down();
+    await page.mouse.up();
+    const killed = await waitSnap((id) => window.__TACTICAL_DEBUG__.snapshot().targets[id]?.alive === false, TARGET_AHEAD);
+    const killedAt = Date.now();
+    s = await snap();
+    check('the second headshot kills the target', killed && s.kills === 1 && s.targets[TARGET_AHEAD]?.health === 0, JSON.stringify(s.targets[TARGET_AHEAD]));
+    const feedEntry = page.getByTestId('kill-feed-entry').first();
+    const feedShown = await becomesVisible(feedEntry);
+    const feedText = feedShown ? ((await feedEntry.textContent()) ?? '') : '';
+    check(
+      'kill feed: "Siz · weapon · headshot · target"',
+      feedShown &&
+        feedText.includes('Siz') &&
+        feedText.includes(RIFLE.name) &&
+        feedText.includes(TARGET_AHEAD_NAME) &&
+        (await feedEntry.getAttribute('data-headshot')) === 'true' &&
+        (await page.getByTestId('kill-feed-headshot').count()) === 1,
+      feedText,
+    );
+    const killMarker = (await page.getByTestId('hit-marker').getAttribute('data-kind')) === 'kill';
+    const downHud = await waitSnap(() => (document.querySelector('[data-testid="hud-target"]')?.textContent ?? '').includes('yiqildi'));
+    check('kill marker and HUD "yiqildi"', killMarker && downHud, String(await text('hud-target')));
+    await sleep(500); // fall animation (0.35 s)
+    await page.screenshot({ path: join(artifactsDir, '07-kill.png') });
+
     await page.mouse.down();
     let recoilPeak = 0;
     for (let i = 0; i < 5; i++) {
@@ -231,6 +276,16 @@ const run = async () => {
     check('2 draws the pistol (own magazine, HUD updates)', pistolDrawn && pistolHud && (await snap()).weapon.magazine === PISTOL.magazine);
     await page.keyboard.press('KeyQ');
     check('Q switches back to the rifle', await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().weapon?.id === 'lochin_ar7'));
+    const respawned = await waitSnap(
+      (id) => {
+        const t = window.__TACTICAL_DEBUG__.snapshot().targets[id];
+        return t?.alive && t.health === 100 && t.armor === 100;
+      },
+      TARGET_AHEAD,
+      Math.max(500, killedAt + TARGET_RESPAWN_MS + 1_500 - Date.now()),
+    );
+    const respawnSeconds = (Date.now() - killedAt) / 1000;
+    check('the killed target stands up after ~3 s with full health and armor', respawned && respawnSeconds >= 2.5, `after ${respawnSeconds.toFixed(1)} s`);
     await sleep(900); // rifle deploy time
     s = await snap();
 
@@ -289,6 +344,12 @@ const run = async () => {
     await sleep(400);
     s = await snap();
     check('Space jumps (apex ≈ 1.05 m) and lands', apex > 0.8 && apex < 1.2 && s.grounded, `apex ${fmt(apex)} m`);
+    const feedGone = await waitSnap(
+      () => document.querySelectorAll('[data-testid="kill-feed-entry"]').length === 0,
+      undefined,
+      Math.max(500, killedAt + KILL_FEED_MS + 1_500 - Date.now()),
+    );
+    check('the kill feed entry disappears after ~5 s', feedGone && Date.now() - killedAt >= KILL_FEED_MS - 500, `after ${((Date.now() - killedAt) / 1000).toFixed(1)} s`);
 
     // Ctrl / C — crouch
     for (const key of ['ControlLeft', 'KeyC']) {
