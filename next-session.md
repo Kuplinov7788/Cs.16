@@ -1,24 +1,24 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-16, S-006 yakuni (TASK 011, 0.7.0). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-16, S-006 yakuni (TASK 012, 0.8.0 — Phase 3 nishonlarga qarshi yopildi). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
-**Phase 3 — TASK 012: pul iqtisodi, xarid, scoreboard** (`task.md`). Rejani 012.x qadamlariga bo'lib boshlash:
-- `shared`: iqtisod config (boshlang'ich pul, kill mukofoti qurol turiga qarab, raund g'alaba/mag'lubiyat, ketma-ket mag'lubiyat
-  bonusi, plant bonusi, maksimum) — original qiymatlar (D-009); narxlar `WEAPONS[*].price` da bor; defuse kit (D-035 tayyor);
-- `game-logic`: sof hamyon (raund natijasi, kill, plant → pul), xarid qoidasi (buy zone ichida, buy time ichida, slot band bo'lsa
-  almashtirish, granata `maxCarry`); qurol raunddan raundga saqlanadi (o'lsa yo'qoladi — o'lim Phase 5);
-- xarita: buy zone (spawn atrofi, sof AABB — bombsite kabi), `MatchRulesConfig.buyTimeSeconds`;
-- UI: xarid menyusi (B), pul HUD'da, scoreboard (Tab); e2e.
+**Phase 4 — xaritalar** (`task.md`). Avval bo'linishni taklif qilib, foydalanuvchiga tasdiqlatish (Phase 2/3 dagidek), masalan:
+- TASK 013: xarita formati kengaytmasi (spawn'lar ikkala tomonga, ikkala tomon buy zone'lari, B sayti, validator) + xarita tanlash;
+- TASK 014: Map 1 — original "cho'l shaharchasi" (2 sayt, mid, uzun yo'lak; layout original — D-009), clip ramp'lar (D-023),
+  pog'ona qoidasi (BR-026);
+- TASK 015: Map 2 va performance (instancing, statik geometriyani birlashtirish).
+Muqobil: Phase 5 (bot'lar) oldinroq — o'yinchi HP/o'limi, defuse, zirh xaridi shunda ma'no oladi. Tanlov — foydalanuvchida.
 - Ochiq savol (javob kutmaydi): D-017 (15 raund yoki MR15) — default config'da.
 
+TASK 012 dan qolgan (Phase 5 bilan): zirh/dubulg'a/defuse kit xaridi menyuga (qoida va config tayyor), qurolni yerga tashlash.
 TASK 007 dan qolgan (Phase 5 bilan): o'yinchi HP/o'limi + spectator kamera, harakatlanuvchi hitbox'lar (har tick poza, cho'kish).
 
-TASK 005 qoldig'i — yopildi (0.3.2): BR-003, BR-008 (D-031), BR-015 (D-032), BR-016. Ochiq faqat Low: BR-026 va uchinchi tomon.
+Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 289/289 test, `test:hooks` 11/11, `check:node`, e2e 92/92 ikkala rejimda).
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 318/318 test, `test:hooks` 11/11, `check:node`, e2e 106/106 ikkala rejimda).
 3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play`; avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
@@ -46,6 +46,11 @@ TASK 005 qoldig'i — yopildi (0.3.2): BR-003, BR-008 (D-031), BR-015 (D-032), B
   Raund vaqti tick'larda (`ticksFor`), float emas.
 - Bomba (D-035): o'yinchi qurollari `freshWeapons()` orqali (bomba yo'qolmasin); yangi qurol `kind` — `getDebugConfig` va
   viewmodel kategoriyasi typecheck'da qizil bo'ladi. Esc paneliga qator qo'shsang — BR-027 (720p skrinshot).
+- Iqtisod (D-037): raund boshida qurollar `resetRound(fresh)` — saqlanadi va to'ldiriladi (`restockWeapons`), yangi match/halftime'da
+  yangidan. Menyu ochiq paytda 1–5 xarid qiladi — testda va e2e'da avval B bilan yopish. Rounds rejimi P-9 bilan boshlanadi: AR-7
+  kutadigan runtime testlariga `loadout: TRAINING_LOADOUT`. Yangi xarita buy zone'siz bo'lsa xarid umuman ochilmaydi.
+- E2E raundlar bo'limi: 1-raund to'pponcha bilan (`shootAllHeads(6)`, magazin bo'shasa R), 2-raundda B → 1, 3-raundgacha o'ynaydi;
+  raund/muzlatish vaqtlari o'zgarsa — shu bo'lim vaqtini qayta ko'r.
 - `UserSettings` ga maydon qo'shilsa: `settingsStore` dagi `selectUserSettings` / `partialize` va `parseUserSettings` testlari ham.
 - CSP nonce bilan `apps/web/src/security/csp.ts` + `src/proxy.ts` da (D-032): yangi tashqi resurs (font, CDN, WebSocket) qo'shilsa —
   shu yerda yangila; root layout'dagi `await connection()` ni olib tashlama (statik sahifada skriptlar bloklanadi, o'yin yuklanmaydi).
@@ -64,6 +69,8 @@ TASK 005 qoldig'i — yopildi (0.3.2): BR-003, BR-008 (D-031), BR-015 (D-032), B
 Real sichqoncha hissi (DPI, flick — BR-001), fullscreen + Keyboard Lock (Ctrl+W), turli brauzerlar (Safari/Firefox), past FPS qurilmalar.
 
 ## Tarix
+- **S-006 (TASK 011 dan keyin, 2) handoff:** "TASK 012 — pul iqtisodi, xarid, scoreboard." → foydalanuvchi "go" dedi; avval
+  qonun kod to'sig'i (D-036), keyin TASK 012 bajarildi (D-037), 0.8.0.
 - **S-006 (TASK 010 dan keyin) handoff:** "TASK 011 — bomba." → foydalanuvchi "run qlib ber va ishni davom etir" dedi; TASK 011
   bajarildi (D-035), BR-027 tuzatildi, 0.7.0.
 - **S-006 (TASK 009 dan keyin) handoff:** "Phase 3 — bo'linishni tasdiqlatish, keyin TASK 010." → foydalanuvchi "davom et" dedi,

@@ -378,3 +378,36 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
 - **Tekshiruv:** `npm run test:hooks` 11/11, `tsc -p tsconfig.scripts.json` 0, `eslint scripts` 0; `npm run verify` — quyida (commit oldidan).
 - Avtomatik tekshirilmagan: hook'ning yangi sessiya boshida (startup) va haqiqiy siqilishdan keyin (compact) eslatmani kontekstga
   qo'yishi — keyingi siqilishda ko'rinadi; pipe-test va unit testda tekshirilgan.
+- **Keyin tekshirildi (shu kun, ikki siqilishda):** birinchisida hook Bash'ni blokladi, 12 hujjat o'qilgach ochdi; ikkinchisida
+  `SessionStart(compact)` qonun eslatmasini kontekstga qo'ydi va 12 hujjat birinchi buyruqdan oldin o'qildi. Ochiq qolgan
+  "haqiqiy siqilishdan keyin" bandi yopildi.
+
+## S-006 (davomi, 5) · 2026-12-16 · TASK 012 — pul iqtisodi, xarid, scoreboard (0.8.0)
+
+### Q-035 — Boshlash asosi
+- Foydalanuvchi: **"go"** — `next-session.md` dagi TASK 012. Avval D-036 to'sig'i (Q-034), keyin reja `task.md` 012.1–012.5, D-037.
+- Texnik tanlovlar o'zimniki (D-037 da asoslangan): qiymatlar original; xarid menyusi klaviaturada (pointer lock saqlanadi); raund
+  to'pponcha bilan boshlanadi, qurol raunddan raundga o'tadi va o'qi to'ladi; zirh/kit menyuga qo'yilmadi (ta'sirsiz tugma —
+  MASTER_PROMPT §4.7).
+
+### Q-036 — Natija
+- Commit'lar: `f3e8c02` (shared + game-logic: config, hamyon, xarid qoidasi, buy zone), `752f736` (runtime), `c9b6c4f` (UI, e2e), release.
+- **Mutatsiyalar:** game-logic 9/9 qizil (buy time tugamasligi, zona jamoani e'tiborsiz qoldirishi, bor qurolni qayta sotish, yopiq
+  do'kon, dubulg'a narxi, seriya chegarasi, defense'ga plant bonusi, restock bo'sh magazin, almashtirilgan qurol o'qi); runtime 13/13
+  qizil (raqam ham qurol almashtirsa, kill puli, raund puli, qurol har raundda yo'qolsa, halftime puli, buy time'dan keyin menyu,
+  respawn qurolni yo'qotsa, mashq quroli sotib olinganni almashtirsa, plant puli, restart puli, scoreboard 10 Hz kutsa, zonadan
+  tashqarida menyu, restart'da nishon o'limlari). Bittasi avval yashil qoldi — ekvivalent mutant (`canBuy &&` keyingi qatorda
+  takrorlangan) → kod bitta ifodaga soddalashtirildi, mutant qizil.
+- **O'z xatolarim (test bilan topildi):** shared testida "g'alaba ≥ eng katta mag'lubiyat to'lovi" invarianti noto'g'ri (3000 < 3300,
+  janr buni talab qilmaydi) → "g'alaba > birinchi mag'lubiyat"; runtime testida AR-7 deploy (0.8 s) tugamasdan otilgan; e2e'da
+  `textContent` hujayralarni bo'shliqsiz qo'shadi ("Siz30$2350") → hujayralar alohida o'qiladi.
+- **Skrinshot topgan:** Tab jadvali ostidan "Raund 2 — tayyorlaning" banneri ko'rinib, matn aralashgan (`20-scoreboard`) → jadval
+  ochiq paytda banner yashirinadi, fon quyuqroq; e2e shuni tekshiradi. Skrinshotlar ko'rildi: `14-round-won` ($5050 +3000, P-9
+  kill feed), `19-buy-menu`, `20-scoreboard`.
+- Mavjud testlar to'pponcha starti bilan moslashtirildi: AR-7/granata kutgan 4 ta rounds testiga `loadout: TRAINING_LOADOUT` yoki
+  P-9; "granata keyingi raundda qaytadi" testi endi teskarisini tekshiradi (D-037: ishlatilgan granata qaytmaydi).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 126 fayl, typecheck + scripts, 318 test: web 99, shared 38, game-logic 135,
+  game-physics 46; `test:hooks` 11/11, `check:node`, build), lint 0, `test:e2e` 106/106, `test:e2e:dev` 106/106 (dev server
+  to'xtatilib, qayta ishga tushirildi, `/play?mode=rounds` 200).
+- Avtomatik tekshirilmagan: iqtisod balansi (narxlar, mukofotlar) o'yin hissi bo'yicha; xarid menyusini klaviaturada ishlatish qulayligi
+  real o'yinda.

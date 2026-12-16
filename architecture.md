@@ -31,8 +31,8 @@ brauzerda (prediction) va serverda (authority) ishlaydi.
 
 | Modul | Holat | Mas'uliyat | Mas'uliyati EMAS |
 |---|---|---|---|
-| `packages/shared` | ✅ | Tiplar, `Vec3` math, **barcha config** (movement, physics, controls, mouse, render, weapons, combat, targets), Zod schema'lar (settings, kelajakda protokol), map tiplari, `HitZone`, `CharacterCollider` / `HitscanWorld` interfeyslari | Runtime logika, Rapier, React |
-| `packages/game-logic` | ✅ | Deterministik o'yin qoidalari: harakat (`stepMovement`), qarash (`applyLookDelta`), qurollar (`stepWeapons`, `resolveShot`), zarar modeli (`applyDamage`, HP/zirh — D-029), raundlar (`stepMatch` — D-034), bomba (`rules/bomb.ts` — D-035), xaritalar (data, bombsite'lar). Kelajakda: iqtisod, bot qarorlari | Rendering, DOM, Rapier'ga to'g'ridan bog'lanish |
+| `packages/shared` | ✅ | Tiplar, `Vec3` math, **barcha config** (movement, physics, controls, mouse, render, weapons, combat, targets, rules, economy), Zod schema'lar (settings, kelajakda protokol), map tiplari, `HitZone`, `CharacterCollider` / `HitscanWorld` interfeyslari | Runtime logika, Rapier, React |
+| `packages/game-logic` | ✅ | Deterministik o'yin qoidalari: harakat (`stepMovement`), qarash (`applyLookDelta`), qurollar (`stepWeapons`, `resolveShot`), zarar modeli (`applyDamage`, HP/zirh — D-029), raundlar (`stepMatch` — D-034), bomba (`rules/bomb.ts` — D-035), iqtisod (`economy/`: pul, xarid — D-037), xaritalar (data, bombsite'lar, buy zone'lar). Kelajakda: bot qarorlari | Rendering, DOM, Rapier'ga to'g'ridan bog'lanish |
 | `packages/game-physics` | ✅ | Rapier world, xaritadan collider qurish, `CharacterBody` (KCC), fixed timestep, collision groups, raycast / shape query / projectile / sensor API | O'yin qoidalari, React, three.js |
 | `apps/web` | ✅ | Next.js UI, R3F rendering, `GameRuntime` (modullarni bog'laydi), input, HUD, sozlamalar | Avtoritativ qarorlar (multiplayer'da) |
 | `apps/game-server` | 📋 | Colyseus room'lar, avtoritativ simulyatsiya, input validatsiya, lag compensation, matchmaking, private room | UI |
@@ -93,7 +93,8 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   ├── web/                          # @tactical/web (Next.js App Router)
 │   │   ├── src/app/                  # layout, sahifalar: / (menyu), /play (o'yin)
 │   │   ├── src/components/game/      # R3F: GameShell, GameCanvas, MapView, Lighting, FirstPersonCamera, TargetsView, ImpactMarks
-│   │   ├── src/components/hud/       # Hud (ammo, zarba/nishon qatorlari), Crosshair (hit marker turlari), KillFeed, PauseOverlay
+│   │   ├── src/components/hud/       # Hud (ammo, zarba/nishon qatorlari), Crosshair (hit marker turlari), KillFeed, PauseOverlay,
+│   │   │                             #   RoundPanel, BombPanel, EconomyPanel (pul, xarid menyusi), ScoreboardPanel (Tab)
 │   │   ├── src/game/runtime/         # GameRuntime (React'siz)
 │   │   ├── src/game/input/           # InputManager, pointer lock
 │   │   ├── src/game/runtime/*.test.ts # runtime integration testlari (Vitest, real Rapier)
@@ -106,7 +107,7 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   └── game-server/                  # 📋 README (reja)
 ├── packages/
 │   ├── shared/src/
-│   │   ├── config/                   # movement, physics, controls, mouse, render, weapons, combat, targets, rules, settings (Zod)
+│   │   ├── config/                   # movement, physics, controls, mouse, render, weapons, combat, targets, rules, economy, settings (Zod)
 │   │   ├── math/vec3.ts
 │   │   └── types/                    # input, player, character, combat (HitZone), map, match (Team), weapon, hitscan
 │   ├── game-logic/src/
@@ -115,6 +116,7 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   │   ├── look/                     # applyLookDelta
 │   │   ├── weapons/                  # stepWeapons, resolveShot, aim (spread), random (deterministik hash)
 │   │   ├── rules/                    # stepMatch: raund fazalari, g'alaba, hisob, tomon almashishi (D-034); bomb (D-035)
+│   │   ├── economy/                  # money (kill, raund to'lovi, seriya), buy (buy time, zona, narx, xarid) — D-037
 │   │   └── maps/                     # MapDefinition'lar (training: nishonlar bilan)
 │   └── game-physics/src/
 │       ├── rapier.ts                 # initPhysics (idempotent WASM init)
@@ -156,6 +158,11 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
    Bomba (D-035): qo'yish mumkin bo'lsa harakat `holdStill`; qurollardan keyin `stepBomb()` (G — tashlash, `stepPlant`, yerdagi
    bomba fizikasi va olish), so'ng `stepMatch({ alive, bomb })`; `detonation` → `detonateBomb()` (zarar, katta portlash).
    Render: `BombView` (sayt belgisi — `bombsiteMarkers`, yerdagi bomba — `getBombPose`), HUD: `BombPanel`.
+   Iqtisod (D-037): tick'da qurol inputidan keyin `stepMenus(sampleUi())` — Tab (scoreboard), B (menyu faqat `buyTicksLeft > 0` va
+   o'z buy zone'ida, aks holda yopiladi); menyu ochiq bo'lsa raqam `buy()` ga ketadi va `stepWeapons` ga `selectSlot: null`.
+   Pul: `damageTarget` (o'lim → `killRewardFor`), plant tugaganda `plantReward`, `roundEnd` → `payRound` (`roundPayout` ikkala
+   guruhga, pul faqat o'yinchiga). `roundStart` → `resetRound(fresh)`: yangi match/halftime — yangi loadout va boshlang'ich pul,
+   aks holda `restockWeapons`. HUD: `round.economy` (pul, buy vaqti, menyu bandlari rad sababi bilan), `round.scoreboard`.
 4. HUD: runtime har ~100 ms snapshot'ni Zustand `hudStore` ga yozadi; hit va kill hodisalari store'ga darhol (kill feed: 5 ta, 5 s).
    Nishon animatsiyasi: `targetDeathAge` / `targetRespawnAge` (interpolatsiyalangan) → `TargetsView` yiqilish burchagi; nishon
    harakatlanayotgan kadrlarda soya xaritasi qayta chiziladi (D-027, D-029).

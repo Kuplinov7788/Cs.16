@@ -189,7 +189,7 @@
 - Defuse runtime'ga ulanmagan: nishonlarga qarshi o'yinchi faqat hujumchi; himoyachilar (bot'lar) — Phase 5, defuse kit — TASK 012.
 
 ### TASK 012 — Pul iqtisodi, xarid, scoreboard
-> Qaror: D-037. "Raundlar" rejimi to'pponcha + pichoq bilan boshlanadi, qolgani pulga.
+> ✅ 0.8.0 (2026-12-16). Qaror: D-037. "Raundlar" rejimi to'pponcha + pichoq bilan boshlanadi, qolgani pulga.
 - [x] 012.1 `shared`: `EconomyConfig` (boshlang'ich/maksimal pul, kill mukofoti qurol turiga qarab, raund g'alabasi sababiga qarab,
       mag'lubiyat + ketma-ket bonus, plant mukofoti va bonusi, zirh/dubulg'a/kit narxi), `BUY_MENU`, `MatchRulesConfig.buyTimeSeconds`,
       `BuyZone` xarita turi, raund boshlang'ich loadout'i, `buyMenu` (B) va `scoreboard` (Tab) tugmalari; validatorlar va testlar
@@ -198,22 +198,24 @@
       Training Yard'da hujumchilar buy zone'i; testlar
 - [x] 012.3 Runtime: pul va mag'lubiyat seriyasi, raunddan raundga qurollar, xarid menyusi holati (B; ochiq paytda 1–5 — xarid),
       qayta boshlash/tomon almashishida boshlang'ich pul; HUD (pul, xarid vaqti, menyu, scoreboard), debug; integratsiya testlari
-- [ ] 012.4 UI: pul paneli, xarid menyusi, scoreboard (Tab), boshqaruv ro'yxati; raundlarda mashq qurol tanlovi yashiriladi
-- [ ] 012.5 E2E (pistol raundi, pul, xarid, qurol keyingi raundda, scoreboard, skrinshotlar), hujjatlar, 0.8.0
+- [x] 012.4 UI: pul paneli ("+N", xarid vaqti), xarid menyusi (narx, rad sababi), scoreboard (Tab; banner uning ostida yashirinadi),
+      boshqaruv ro'yxati; raundlarda mashq qurol tanlovi yashiriladi — `c9b6c4f`
+- [x] 012.5 E2E (pistol raundi, pul, xarid, "bor", scoreboard, qurol 3-raundda, restart puli, plant/portlash puli, skrinshotlar),
+      hujjatlar, 0.8.0 — 318 test, e2e 106/106 ikkala rejimda
 
 ### Phase 3 — funksiyalar ro'yxati
 - [x] Jamoalar: Hujumchilar (`attack`) / Himoyachilar (`defense`) (D-009) — TASK 010
 - [ ] 5v5 slotlar, bot bilan to'ldirish
-- [~] Raund state machine: freeze time → buy time → live → bomb planted → round end — freeze → live → planted → round end → match end
-      (TASK 010, 011); buy time — TASK 012
+- [x] Raund state machine: freeze time → buy time → live → bomb planted → round end → match end — TASK 010, 011, 012 (buy time —
+      muzlatish + jonli raundning birinchi 20 s)
 - [x] Bomba: tashish, tushirish, olish, faqat bombsite'da qo'yish, plant vaqti — TASK 011 (sayt — sof AABB, sensor emas, D-035)
 - [~] Defuse: vaqt, defuse kit bilan tezroq, to'xtatilsa qaytadan — TASK 011: mantiq va testlar; o'yinda — bot'lar bilan (Phase 5)
 - [x] G'alaba shartlari (eliminatsiya, portlash, zararsizlantirish, vaqt tugashi) — TASK 010, 011 (zararsizlantirish — mantiqda)
 - [~] Match formati: 15 raund (D-017 tasdiqlash), tomon almashishi — TASK 010: config (default), mantiq va testlar; nishonlarga qarshi
       tomon almashmaydi (D-034). D-017 tasdig'i ochiq
-- [ ] Pul iqtisodi: boshlang'ich pul, kill mukofoti, raund g'alaba/mag'lubiyat bonusi, ketma-ket mag'lubiyat bonusi, plant bonusi, maksimum
-- [ ] Buy menu (UI), buy zone (sensor), buy time
-- [ ] Scoreboard
+- [x] Pul iqtisodi: boshlang'ich pul, kill mukofoti, raund g'alaba/mag'lubiyat bonusi, ketma-ket mag'lubiyat bonusi, plant bonusi, maksimum — TASK 012
+- [x] Buy menu (UI), buy zone (sof AABB, sensor emas — D-037), buy time — TASK 012 (zirh/kit menyuda yo'q: zarar manbai — Phase 5)
+- [x] Scoreboard — TASK 012
 
 ## Phase 4 — Maps
 - [ ] Map format kengaytmasi (zonalar: spawn, buy zone, bombsite A/B, rotation, ramp)

@@ -415,3 +415,11 @@
 - **Rad etilgan:** sichqoncha bilan bosiladigan menyu (pointer lock chiqadi → Esc menyusi bilan to'qnashadi, qayta qulflash klik
   talab qiladi); kill mukofoti har qurol uchun alohida (tur bo'yicha yetarli, keyin qo'shish oson); raund boshida o'q to'ldirmaslik
   (alohida "o'q sotib olish" kerak bo'lardi — janrning yangi avlodi kabi soddaroq); zirhni hozir menyuga qo'yish (ta'sirsiz tugma).
+- **Amalga oshirildi (0.8.0):** runtime tick'ida menyular `stepWeapons` dan oldin (`stepMenus`: menyu ochiq bo'lsa raqam xaridga
+  ketadi va qurol almashtirishga berilmaydi); raund oxirida ikkala guruh seriyasi yuradi (`payRound`), pul faqat o'yinchiga
+  (nishonlarda pul yo'q); raund boshida tirik qolgan o'yinchiga `restockWeapons` (bomba faqat shu raundda o'yinchida bo'lsa).
+  Scoreboard ochiq paytda markazdagi raund banneri yashirinadi (skrinshotda bir-biriga chiqqan edi).
+- **Himoya:** `economy.test.ts` (18: pul, seriya, plant bonusi, buy time tick'lari, zona, narx, rad sabablari, `equipWeapon`,
+  `restockWeapons`), `config.test.ts` (iqtisod va menyu validatorlari), runtime integratsiya testlari (7: start, menyu va xarid,
+  zona, to'lovlar, qurol keyingi raundda, halftime, scoreboard), e2e (14 tekshiruv). Mutatsiyalar: game-logic 9/9, runtime 13/13
+  qizil.

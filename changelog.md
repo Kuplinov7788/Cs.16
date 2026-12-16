@@ -3,10 +3,24 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0.x` — prototip davri).
 
 ## [Unreleased]
-- Phase 3 davomi: TASK 012 (pul iqtisodi, xarid, scoreboard).
+
+## [0.8.0] — 2026-12-16 — TASK 012: pul iqtisodi, xarid, scoreboard (D-037)
 ### Added
+- **Pul** "Raundlar" rejimida: $1000 bilan, to'pponcha (Qalqon P-9) va pichoq bilan boshlaysiz. Yiqitish qurol turiga qarab
+  to'laydi (to'pponcha $350, avtomat $250, snayper $150, pichoq $1200, granata $350), raund g'alabasi $3000 (bomba portlasa
+  $3300), mag'lubiyat $1500 va har ketma-ket mag'lubiyatga +$450, bombani qo'ysangiz +$250; eng ko'pi $12 000.
+- **Xarid menyusi (B):** spawn atrofidagi xarid zonasida, muzlatish va raundning birinchi 20 soniyasida. Ochiq paytda 1–5
+  sotib oladi: Lochin AR-7, Burgut SR-1, Guldurak HE, Chaqin FB, Tuman SG; narx va nega olib bo'lmasligi ko'rinadi
+  ("pul yetmaydi", "sizda bor", "to'la"). Vaqt tugasa yoki zonadan chiqsangiz menyu o'zi yopiladi.
+- Sotib olingan qurol keyingi raundga o'tadi (o'qlari to'ladi); ishlatilgan granata qaytmaydi. "Qaytadan boshlash" — yana $1000
+  va to'pponcha.
+- **Hisob jadvali (Tab):** ikkala tomon, yiqitganlar, yiqilganlar, pulingiz.
+- HUD: pul va oxirgi tushum ("+3000"), "B — xarid · 0:17".
 - CLAUDE.md qonuni Claude Code hook'lari bilan majburiy (D-036): 12 hujjat o'qilmaguncha Bash/Edit/Write bloklanadi, kontekst
   siqilsa qaytadan; `npm run test:hooks` (`verify` ichida).
+- Testlar 289 → 318, e2e 92 → 106.
+### Changed
+- Raundlarda pauza menyusidagi asosiy qurol tanlovi yo'q (qurol sotib olinadi); menyu matnlari v0.8.
 
 ## [0.7.0] — 2026-12-16 — TASK 011: bomba (D-035)
 ### Added
