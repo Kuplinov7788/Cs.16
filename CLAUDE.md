@@ -3,9 +3,17 @@
 Asosiy ko'rsatma: **[MASTER_PROMPT.md](MASTER_PROMPT.md)** (qoidalar, ish jarayoni, Definition of Done).
 Bu fayl faqat Claude Code'ga xos qisqa eslatmalar; MASTER_PROMPT bilan zid bo'lsa — MASTER_PROMPT ustun.
 
-## Sessiya boshida
-1. `AI_MEMORY.md` → `next-session.md` → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. Qaror qabul qilingan savolni qayta muhokama qilma (`decisions.md`).
+## QONUN — har sessiya boshida majburiy o'qish (Emirhan, 2026-12-16)
+Har yangi sessiyada (shu jumladan kontekst siqilgandan keyin davom etganda ham), **birorta kod yoki buyruqdan oldin**,
+quyidagilar shu tartibda, to'liq o'qiladi. Istisno yo'q, "vazifa kichik" degan bahona ham qabul qilinmaydi.
+1. `CLAUDE.md` — shu fayl, to'liq.
+2. `MASTER_PROMPT.md` — asosiy qoidalar, ish jarayoni, Definition of Done.
+3. `AI_MEMORY.md` → `next-session.md` → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
+4. Qolgan root `*.md`: `changelog.md`, `AGENTS.md`, `AGY.md` (boshqa agentlar bilan ziddiyat bo'lmasligi uchun).
+
+Sessiyadagi birinchi javobda shunday qator bo'lishi shart: `O'qildi: CLAUDE.md, MASTER_PROMPT.md, … (N ta fayl)`.
+Fayl juda katta bo'lsa, u bo'laklab, oxirigacha o'qiladi. Faqat sarlavhalarni ko'rib chiqish "o'qildi" hisoblanmaydi.
+Qaror qabul qilingan savol qayta muhokama qilinmaydi (`decisions.md`).
 
 ## Buyruqlar (repo root'dan)
 ```bash

@@ -22,7 +22,8 @@ npm run lint
 npm run build
 npm run test:e2e          # build'dan keyin (next start)
 npm run test:e2e:dev      # next dev rejimida
-npm run verify            # boundaries + typecheck + test + build
+npm run check:node        # packages oddiy Node'da (D-031)
+npm run verify            # boundaries + typecheck + test + check:node + build
 ```
 `apps/web/AGENTS.md` — Next.js 16 avtomatik yaratadigan fayl (D-025); loyiha qoidalari root'dagi hujjatlarda.
 
