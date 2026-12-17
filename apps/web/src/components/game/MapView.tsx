@@ -14,6 +14,8 @@ const ROUGHNESS: Readonly<Record<SolidLook, number>> = {
   stone: 0.92,
   woodCrate: 0.85,
   metalCrate: 0.55,
+  adobe: 0.97,
+  cloth: 1,
 };
 
 const METALNESS: Readonly<Record<SolidLook, number>> = {
@@ -23,6 +25,8 @@ const METALNESS: Readonly<Record<SolidLook, number>> = {
   stone: 0,
   woodCrate: 0,
   metalCrate: 0.35,
+  adobe: 0,
+  cloth: 0,
 };
 
 /** Solids that would only waste shadow-map fill rate. */

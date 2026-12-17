@@ -23,6 +23,7 @@ import {
   type WeaponInput,
 } from '@tactical/shared';
 import {
+  SAROB_LANDMARKS as S,
   TRAINING_GROUND_LANDMARKS as L,
   applyDamage,
   createHealthState,
@@ -1348,5 +1349,113 @@ describe('GameRuntime: money, buying and the scoreboard (TASK 012, D-037)', () =
     input.scoreboard = false;
     run(TICK);
     expect(huds.at(-1)?.round?.scoreboard).toBeNull();
+  });
+});
+
+describe('GameRuntime on Sarob — Map 1 (TASK 014, D-039, real Rapier physics)', () => {
+  const BOMB = WEAPONS[ROUNDS_BOMB];
+  const sarob = getMapDefinition('sarob');
+
+  /**
+   * Holds W (and Shift) and turns towards each waypoint in turn, like a player; fails if the player is stuck for a
+   * second or the route takes too long. Returns the seconds it took.
+   */
+  const walkRoute = (rt: GameRuntime, input: ScriptedInput, route: readonly Vec3[], maxSeconds = 30) => {
+    let ticks = 0;
+    let lastCheck = rt.getDebugSnapshot().position;
+    for (const wp of route) {
+      for (;;) {
+        const s = rt.getDebugSnapshot();
+        if (Math.hypot(wp.x - s.position.x, wp.z - s.position.z) < 0.6) break;
+        input.hold = { forward: 1, sprint: true, yaw: yawTowards(s.position, wp) };
+        rt.tick();
+        ticks++;
+        if (ticks % 64 === 0) {
+          const p = rt.getDebugSnapshot().position;
+          expect(Math.hypot(p.x - lastCheck.x, p.z - lastCheck.z), `stuck at ${JSON.stringify(p)} on the way to ${JSON.stringify(wp)}`).toBeGreaterThan(1);
+          lastCheck = p;
+        }
+        expect(ticks * TICK, `route too long, at ${JSON.stringify(s.position)}`).toBeLessThan(maxSeconds);
+      }
+    }
+    input.hold = {};
+    return ticks * TICK;
+  };
+  const onSite = (p: Vec3, id: string) => {
+    const site = sarob.bombsites!.find((b) => b.id === id)!;
+    return Math.abs(p.x - site.center.x) < site.size.x / 2 && Math.abs(p.z - site.center.z) < site.size.z / 2;
+  };
+
+  it("loads Sarob: the player on the first attackers' spawn, on the sand, facing north-east; five targets; both site floors on the ground", async () => {
+    const { rt } = await setup(undefined, { mapId: 'sarob', mode: 'rounds' });
+    const s = rt.getDebugSnapshot();
+    expect([s.position.x, s.position.z]).toEqual([expect.closeTo(S.attackSpawn.x, 2), expect.closeTo(S.attackSpawn.z, 2)]);
+    expect(s.grounded).toBe(true);
+    expect(s.surface).toBe('sand');
+    expect(s.yaw).toBeCloseTo(-Math.PI / 4, 9);
+    expect(Object.keys(s.targets)).toEqual(['sarob-a-site', 'sarob-a-tower', 'sarob-mid', 'sarob-b-site', 'sarob-b-arcade']);
+    expect(Object.values(s.targets).every((t) => t.alive)).toBe(true);
+    const cfg = rt.getDebugConfig();
+    expect(cfg.mapId).toBe('sarob');
+    expect(cfg.spawns.map((sp) => sp.team)).toEqual([...Array(5).fill('attack'), ...Array(5).fill('defense')]);
+    expect(rt.bombsiteMarkers.map((m) => [m.id, m.floorY])).toEqual([
+      ['A', expect.closeTo(0, 3)],
+      ['B', expect.closeTo(0, 3)],
+    ]);
+  });
+
+  it('walks from the spawn along the long west street into the fortress yard onto site A', async () => {
+    const { rt, input } = await setup(undefined, { mapId: 'sarob' });
+    const seconds = walkRoute(rt, input, [...S.longStreetRoute, S.siteA]);
+    expect(onSite(rt.getDebugSnapshot().position, 'A')).toBe(true);
+    // Sprinting with the rifle: a long way, but well under the round time.
+    expect(seconds).toBeGreaterThan(8);
+    expect(seconds).toBeLessThan(20);
+  });
+
+  it('walks from the spawn along the market street through the caravanserai gate onto site B', async () => {
+    const { rt, input } = await setup(undefined, { mapId: 'sarob' });
+    const seconds = walkRoute(rt, input, [...S.marketRoute, S.siteB]);
+    expect(onSite(rt.getDebugSnapshot().position, 'B')).toBe(true);
+    expect(seconds).toBeGreaterThan(8);
+    expect(seconds).toBeLessThan(20);
+  });
+
+  it("climbs the stairs onto site A's 2 m tower", async () => {
+    const { rt, input, run } = await setup(undefined, { mapId: 'sarob' });
+    rt.teleport(S.towerStairsBottom);
+    run(0.2);
+    input.hold = { forward: 1, yaw: 0 }; // north, up the stairs
+    let top = 0;
+    for (let i = 0; i < 64 * 3; i++) {
+      rt.tick();
+      const s = rt.getDebugSnapshot();
+      if (s.grounded) top = Math.max(top, s.position.y);
+    }
+    expect(top).toBeGreaterThan(S.towerTop.y - 0.05);
+    expect(rt.getDebugSnapshot().position.z).toBeLessThan(S.towerTop.z + 1.5); // on the platform, not stuck on a step
+  });
+
+  it('rounds: the bomb is planted on either site, on the ground', async () => {
+    for (const [id, at] of [['A', S.siteA], ['B', S.siteB]] as const) {
+      const huds: HudSnapshot[] = [];
+      const { rt, input, run } = await setup((h) => huds.push(h), {
+        mapId: 'sarob',
+        mode: 'rounds',
+        rules: { ...TARGET_ROUNDS_RULES, freezeSeconds: 0.2 },
+      });
+      run(0.2);
+      rt.teleport(at);
+      input.tap({ selectSlot: 5 });
+      run(BOMB.deploySeconds + 0.1);
+      input.weaponHold = { attack: true };
+      input.tap({ attackPressed: true });
+      run(TICK);
+      expect(huds.at(-1)?.round?.bomb).toMatchObject({ carried: true, onSite: id });
+      const s = run(BOMB.plantSeconds);
+      expect(s.bomb).toMatchObject({ status: 'planted', siteId: id });
+      expect(s.bomb!.position!.y).toBeLessThan(0.05);
+      rt.dispose();
+    }
   });
 });

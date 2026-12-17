@@ -6,6 +6,10 @@ const maps = {
     name: 'Mashq hovlisi',
     hint: "Ochiq hovli: rampa, zinapoya, tunnel va 3 ta nishon. A sayti qumda, B — sharqiy platforma ustida",
   },
+  sarob: {
+    name: 'Sarob',
+    hint: "Cho'l shaharchasi: A — shimoldagi qal'a hovlisi (minora), B — sharqdagi karvonsaroy, markazda bozor, g'arbda uzun ko'cha. 5 ta himoyachi nishon",
+  },
 } as const satisfies Record<MapId, { readonly name: string; readonly hint: string }>;
 
 /** UI strings (Uzbek, Latin). Game code never hardcodes visible text. */
@@ -18,9 +22,9 @@ export const uz = {
       "Nishonlarni avtomat, snayper, to'pponcha, pichoq yoki granata bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
     playRounds: 'Raundlar',
     playRoundsHint:
-      "Siz — Hujumchilar: to'pponcha bilan boshlaysiz, qolganini pulga olasiz (B). 3 ta nishonni yiqiting yoki bombani A yoki B saytiga qo'yib, portlashini kuting. 15 raund, 8 ta g'alaba o'yinni yutadi",
+      "Siz — Hujumchilar: to'pponcha bilan boshlaysiz, qolganini pulga olasiz (B). Himoyachi nishonlarni yiqiting yoki bombani A yoki B saytiga qo'yib, portlashini kuting. 15 raund, 8 ta g'alaba o'yinni yutadi",
     map: 'Xarita',
-    version: 'Prototip v0.9 · single-player',
+    version: 'Prototip v0.10 · single-player',
     notYet: "Multiplayer va bot'lar keyingi bosqichlarda qo'shiladi.",
   },
   maps,
@@ -156,6 +160,11 @@ export const uz = {
       'target-near': 'Yaqin nishon',
       'target-mid': "O'rta nishon",
       'target-far': 'Uzoq nishon',
+      'sarob-a-site': 'A saytidagi nishon',
+      'sarob-a-tower': 'Minoradagi nishon',
+      'sarob-mid': 'Bozordagi nishon',
+      'sarob-b-site': 'B saytidagi nishon',
+      'sarob-b-arcade': 'Ayvondagi nishon',
     } as Readonly<Record<string, string>>,
     unknownTarget: 'Nishon',
     surfaces: {

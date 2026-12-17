@@ -23,6 +23,8 @@ export const TEXTURE_TILE_METERS: Readonly<Record<SolidLook, number>> = {
   stone: 1.5,
   woodCrate: 1,
   metalCrate: 1,
+  adobe: 2.5,
+  cloth: 2,
 };
 
 const mulberry32 = (seed: number) => () => {
@@ -120,6 +122,33 @@ const painters: Record<SolidLook, (ctx: CanvasRenderingContext2D, rand: () => nu
     ] as const)
       ctx.fillRect(x, y, 2, 2);
   },
+  adobe: (ctx, rand) => {
+    // Sun-dried mud bricks: warm brown, uneven courses with darker mortar and straw specks.
+    noiseFill(ctx, [178, 132, 88], 24, 2, rand);
+    const rows = 8;
+    ctx.fillStyle = 'rgba(96,64,36,0.5)';
+    for (let r = 0; r < rows; r++) {
+      const y = (r * SIZE) / rows;
+      ctx.fillRect(0, y, SIZE, 2);
+      const offset = r % 2 ? SIZE / 6 : 0;
+      for (let c = 0; c < 3; c++) ctx.fillRect(offset + (c * SIZE) / 3 + rand() * 4, y, 2, SIZE / rows);
+    }
+    ctx.fillStyle = 'rgba(226,196,130,0.55)';
+    for (let i = 0; i < 40; i++) ctx.fillRect(rand() * SIZE, rand() * SIZE, 2 + rand() * 3, 1);
+  },
+  cloth: (ctx, rand) => {
+    // Striped market awning: faded red and cream.
+    const stripes = 8;
+    for (let s = 0; s < stripes; s++) {
+      const x = (s * SIZE) / stripes;
+      const base: [number, number, number] = s % 2 ? [226, 214, 186] : [168, 58, 44];
+      for (let y = 0; y < SIZE; y += 4) {
+        const n = (rand() - 0.5) * 14;
+        ctx.fillStyle = hex(base[0] + n, base[1] + n, base[2] + n);
+        ctx.fillRect(x, y, SIZE / stripes, 4);
+      }
+    }
+  },
 };
 
 const LOOK_SEEDS: Record<SolidLook, number> = {
@@ -129,6 +158,8 @@ const LOOK_SEEDS: Record<SolidLook, number> = {
   stone: 41,
   woodCrate: 53,
   metalCrate: 67,
+  adobe: 79,
+  cloth: 83,
 };
 
 export const createLookTexture = (look: SolidLook, maxAnisotropy: number): Texture => {

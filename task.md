@@ -237,9 +237,20 @@
 - [x] 013.5 E2E (menyu havolalari, `?map=`, noma'lum xarita, A va B saytlari, spawn), hujjatlar, 0.9.0 — 335 test, e2e 110/110
       ikkala rejimda
 
-### TASK 014 — Map 1: original "cho'l shaharchasi" (reja)
-- 2 sayt, mid, uzun yo'lak; layout original (D-009); zinapoyalar clip ramp (D-023), pog'ona qoidasi (BR-026, endi validatorda);
-  ikkala tomon spawn'lari va buy zone'lari; raundlar uchun nishonlar (bot'largacha raqib); menyuda tanlanadi.
+### TASK 014 — Map 1: original "cho'l shaharchasi" — **Sarob**
+> 2026-12-17 (S-008): foydalanuvchi "tasklarni davom etiir" dedi → `next-session.md` dagi TASK 014. Qaror: D-039.
+> Layout original (D-009): spawn'lar diagonal (hujumchilar janubi-g'arbda, himoyachilar shimoli-sharqda), A — qal'a hovlisi
+> (minora + zinapoya), B — karvonsaroy (ayvon), markazda bozor maydoni (quduq), g'arbda uzun ko'cha, janubda bozor ko'chasi.
+- [ ] 014.1 `shared`: yangi ko'rinishlar `adobe` (xom g'isht) va `cloth` (soyabon mato); xarita ma'lumoti ularni ishlatadi
+- [ ] 014.2 `game-logic`: Sarob xaritasi — reja ASCII to'r (4 m katak) → binolar (bir xil belgilar birlashtiriladi), zinapoya (clip
+      ramp, D-023), saytlar, buy zone'lar, 5 + 5 spawn, 5 nishon; registr; testlar: validator, to'r → binolar, yurish to'ri
+      (spawn'lardan saytlarga yo'l bor, himoyachilar saytlarga oldinroq yetadi, yerdagi nishonlarga yo'l bor)
+- [ ] 014.3 Web: yangi ko'rinishlar teksturasi, `uz.maps.sarob`, nishon nomlari (har xarita nishoniga nom — test), menyu matni
+      ("3 ta nishon" emas); runtime integratsiya testlari (real Rapier): spawn, uzun ko'cha orqali A ga, bozor ko'chasi orqali B ga
+      yurish, minoraga zinapoya, B ga bomba qo'yish
+- [ ] 014.4 E2E: menyuda Sarob tanlash (havolalar), `/play?mode=rounds&map=sarob`, spawn'dan B saytiga yurib bomba qo'yish,
+      draw call o'lchovi ikkala xaritada (TASK 015 uchun bazaviy), skrinshotlar
+- [ ] 014.5 Hujjatlar, 0.10.0
 
 ### TASK 015 — Map 2 va performance (reja)
 - Original "O'rta yer dengizi qishlog'i"; statik geometriyani birlashtirish / instancing (draw call o'lchovi bilan).
