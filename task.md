@@ -218,11 +218,39 @@
 - [x] Scoreboard — TASK 012
 
 ## Phase 4 — Maps
-- [ ] Map format kengaytmasi (zonalar: spawn, buy zone, bombsite A/B, rotation, ramp)
+> 2026-12-17: Phase 4 bo'linishi — foydalanuvchi "davom et ishni barcha codelarni oqib chiqgan xolda" dedi (S-007), `next-session.md`
+> dagi taklif qabul qilindi deb talqin qilindi (S-002, S-006 dagidek): TASK 013 format + tanlash, TASK 014 Map 1, TASK 015 Map 2 +
+> performance. Bot'lar (Phase 5) — keyin.
+
+### TASK 013 — Xarita formati kengaytmasi va xarita tanlash
+> ✅ 0.9.0 (2026-12-17). Qaror: D-038. Bosh menyuda xarita tanlanadi, `/play?map=<id>`; Training Yard'da ikkala tomon va B sayti.
+- [x] 013.1 `shared`: `SpawnPoint.team` (ixtiyoriy; jamoasiz spawn — ikkala tomonniki), `MapRulesConfig` (pog'ona va sakrab
+      o'tiladigan to'siq orasidagi bo'shliq — BR-026, spawn'lar orasidagi masofa, tegish chegarasi), validator va testlar — `80bf88c`
+- [x] 013.2 `game-logic`: `spawnsFor`, `supportsRounds`, `DEFAULT_MAP_ID`; validator: saytli xaritada har spawn jamoali, har jamoaga
+      spawn va buy zone, spawn o'z buy zone'ida, spawn saytda emas, saytlar va turli jamoa zonalari kesishmaydi, spawn'lar orasidagi
+      masofa, 0.4–0.5 m to'siq (BR-026); Training Yard: himoyachilar spawn'lari va buy zone'i, B sayti (sharqiy platformada); testlar
+      — `80bf88c`
+- [x] 013.3 Runtime: o'yinchi o'z jamoasining spawn'ida (tomon almashsa — himoyachilar spawn'ida, o'z zonasida xarid), debug
+      config'da xarita id va spawn'lar; integratsiya testlari (B saytiga qo'yish, sayt belgisi platforma balandligida) — `d62111a`
+- [x] 013.4 UI: `/play?map=<id>` (noma'lum id — o'yinning xato oynasi), bosh menyuda xarita tanlash (registrdan; "Raundlar" faqat
+      raund o'ynasa bo'ladigan xaritada), pauza menyusida xarita nomi; nomlar `uz.ts` da — `5df8a20`
+- [x] 013.5 E2E (menyu havolalari, `?map=`, noma'lum xarita, A va B saytlari, spawn), hujjatlar, 0.9.0 — 335 test, e2e 110/110
+      ikkala rejimda
+
+### TASK 014 — Map 1: original "cho'l shaharchasi" (reja)
+- 2 sayt, mid, uzun yo'lak; layout original (D-009); zinapoyalar clip ramp (D-023), pog'ona qoidasi (BR-026, endi validatorda);
+  ikkala tomon spawn'lari va buy zone'lari; raundlar uchun nishonlar (bot'largacha raqib); menyuda tanlanadi.
+
+### TASK 015 — Map 2 va performance (reja)
+- Original "O'rta yer dengizi qishlog'i"; statik geometriyani birlashtirish / instancing (draw call o'lchovi bilan).
+
+### Phase 4 — funksiyalar ro'yxati
+- [x] Map format kengaytmasi (zonalar: spawn, buy zone, bombsite A/B, rotation, ramp) — TASK 013 (spawn/buy zone ikkala tomonga,
+      B sayti, validator qoidalari; rotation va clip ramp avvaldan bor)
 - [ ] Map 1: original "cho'l shaharchasi" (2 bombsite, mid, uzun yo'lak) — layout original (D-009)
 - [ ] Map 2: original "O'rta yer dengizi qishlog'i" (tor ko'chalar, 2 bombsite) — layout original
 - [ ] Bot navigatsiya grafi (waypoint/navmesh) har xarita uchun
-- [ ] Map yuklash/tanlash UI
+- [x] Map yuklash/tanlash UI — TASK 013 (bosh menyu, `/play?map=<id>`)
 - [ ] Performance: instancing, static geometry birlashtirish
 
 ## Phase 5 — Bot AI

@@ -170,6 +170,8 @@ test (mutatsiya bilan tekshirildi).
 - Autostep chegarasidan biroz baland qirrada kapsulaning yumaloq tagi qisman chiqib, KCC uni orqaga itaradi (probe: tezlik 0 ↔ 2 m/s).
   0.3.1 da ham bor (HEAD bilan solishtirildi), BR-003 tuzatishi keltirib chiqarmagan.
 - **Yechim:** xarita qoidasi — pog'ona ≤ 0.4 m, sakrab o'tiladigan to'siq ≥ 0.5 m (`architecture.md` §6); kerak bo'lsa xarita validatori.
+- **0.9.0 (D-038):** qoida xarita validatorida — 0.4–0.5 m qirrali quti test va `check:node` da xato (`DEFAULT_MAP_RULES`).
+  Fizik tebranish o'zi qoladi (Low), lekin yangi xaritaga bunday to'siq kirmaydi.
 
 #### BR-027 — Esc paneli ekrandan baland bo'lsa "O'ynash" tugmasiga yetib bo'lmaydi · tasdiqlangan · Tuzatildi (0.7.0)
 - **Qayta hosil qilish:** 1280×720, boshqaruv ro'yxatiga 2 qator (5, G) qo'shilgach `/play` — e2e: `locator.click: … element is
@@ -183,7 +185,7 @@ test (mutatsiya bilan tekshirildi).
 | ID | Severity | Nima qoladi |
 |---|---|---|
 | BR-004, BR-006, BR-018 | Low | Uchinchi tomon (R3F `THREE.Clock`, ESLint 9, kelajakdagi peer diapazonlari) — kuzatiladi (2026-12-16 qayta tekshirildi: hammasi amalda) |
-| BR-026 | Low | 0.43–0.47 m to'siqda tebranish — xarita qoidasi bilan chetlab o'tiladi |
+| BR-026 | Low | 0.43–0.47 m to'siqda tebranish — xarita qoidasi bilan chetlab o'tiladi; 0.9.0 dan validator ushlaydi (D-038) |
 
 ## Tuzatilgan (implementatsiya davomida, 0.1.0)
 `qlindi.md` Q-006 ga qarang: scene query refresh, spawn skin offset, KCC micro-stutter, trigger↔player group, HUD 10 Hz,

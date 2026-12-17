@@ -31,8 +31,8 @@ brauzerda (prediction) va serverda (authority) ishlaydi.
 
 | Modul | Holat | Mas'uliyat | Mas'uliyati EMAS |
 |---|---|---|---|
-| `packages/shared` | ✅ | Tiplar, `Vec3` math, **barcha config** (movement, physics, controls, mouse, render, weapons, combat, targets, rules, economy), Zod schema'lar (settings, kelajakda protokol), map tiplari, `HitZone`, `CharacterCollider` / `HitscanWorld` interfeyslari | Runtime logika, Rapier, React |
-| `packages/game-logic` | ✅ | Deterministik o'yin qoidalari: harakat (`stepMovement`), qarash (`applyLookDelta`), qurollar (`stepWeapons`, `resolveShot`), zarar modeli (`applyDamage`, HP/zirh — D-029), raundlar (`stepMatch` — D-034), bomba (`rules/bomb.ts` — D-035), iqtisod (`economy/`: pul, xarid — D-037), xaritalar (data, bombsite'lar, buy zone'lar). Kelajakda: bot qarorlari | Rendering, DOM, Rapier'ga to'g'ridan bog'lanish |
+| `packages/shared` | ✅ | Tiplar, `Vec3` math, **barcha config** (movement, physics, controls, mouse, render, weapons, combat, targets, rules, economy, maps — xarita qoidalari), Zod schema'lar (settings, kelajakda protokol), map tiplari, `HitZone`, `CharacterCollider` / `HitscanWorld` interfeyslari | Runtime logika, Rapier, React |
+| `packages/game-logic` | ✅ | Deterministik o'yin qoidalari: harakat (`stepMovement`), qarash (`applyLookDelta`), qurollar (`stepWeapons`, `resolveShot`), zarar modeli (`applyDamage`, HP/zirh — D-029), raundlar (`stepMatch` — D-034), bomba (`rules/bomb.ts` — D-035), iqtisod (`economy/`: pul, xarid — D-037), xaritalar (data, registr, tomon spawn'lari, bombsite'lar, buy zone'lar, validator — D-038). Kelajakda: bot qarorlari | Rendering, DOM, Rapier'ga to'g'ridan bog'lanish |
 | `packages/game-physics` | ✅ | Rapier world, xaritadan collider qurish, `CharacterBody` (KCC), fixed timestep, collision groups, raycast / shape query / projectile / sensor API | O'yin qoidalari, React, three.js |
 | `apps/web` | ✅ | Next.js UI, R3F rendering, `GameRuntime` (modullarni bog'laydi), input, HUD, sozlamalar | Avtoritativ qarorlar (multiplayer'da) |
 | `apps/game-server` | 📋 | Colyseus room'lar, avtoritativ simulyatsiya, input validatsiya, lag compensation, matchmaking, private room | UI |
@@ -107,7 +107,7 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   └── game-server/                  # 📋 README (reja)
 ├── packages/
 │   ├── shared/src/
-│   │   ├── config/                   # movement, physics, controls, mouse, render, weapons, combat, targets, rules, economy, settings (Zod)
+│   │   ├── config/                   # movement, physics, controls, mouse, render, weapons, combat, targets, rules, economy, maps, settings (Zod)
 │   │   ├── math/vec3.ts
 │   │   └── types/                    # input, player, character, combat (HitZone), map, match (Team), weapon, hitscan
 │   ├── game-logic/src/
@@ -117,7 +117,7 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   │   ├── weapons/                  # stepWeapons, resolveShot, aim (spread), random (deterministik hash)
 │   │   ├── rules/                    # stepMatch: raund fazalari, g'alaba, hisob, tomon almashishi (D-034); bomb (D-035)
 │   │   ├── economy/                  # money (kill, raund to'lovi, seriya), buy (buy time, zona, narx, xarid) — D-037
-│   │   └── maps/                     # MapDefinition'lar (training: nishonlar bilan)
+│   │   └── maps/                     # registr (MAPS, MAP_IDS, DEFAULT_MAP_ID), queries (spawnsFor, supportsRounds), validateMap, training
 │   └── game-physics/src/
 │       ├── rapier.ts                 # initPhysics (idempotent WASM init)
 │       ├── PhysicsWorld.ts           # world, map colliders, step, queries
@@ -134,8 +134,10 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 
 ## 5. Runtime oqimi (client, single-player prototip)
 
-1. `/play` → `GameShell` (client component) `GameRuntime.create()` ni chaqiradi: Rapier WASM init → `PhysicsWorld` →
-   `loadMap(trainingMap)` → har nishon uchun zonali hitbox'lar + player clip, HP/zirh → `CharacterBody` spawn nuqtada.
+1. `/play?mode=…&map=<id>` → `GameShell` (client component) `parsePlayParams()` (noma'lum xarita — xato oynasi, hech narsa yuklanmaydi,
+   D-038) → `GameRuntime.create({ mapId, mode })`: Rapier WASM init → `PhysicsWorld` → `loadMap(map)` → har nishon uchun zonali
+   hitbox'lar + player clip, HP/zirh → `CharacterBody` o'yinchi tomonining spawn'ida (`spawnsFor`; tomon almashsa — boshqa spawn).
+   Bosh menyu havolalari `playHref(mapId, mode)` (registrdagi xaritalar, "Raundlar" — `supportsRounds`).
 2. Har kadr (`useFrame`): `runtime.update(frameDt)`:
    - sichqoncha delta → `applyLookDelta` (yaw/pitch darhol);
    - `FixedTimestep` → 64 Hz qadamlar: `sampleMovement()` + `sampleWeapon()` → `stepMovement(…, speedScale)` → `CharacterBody.move()`
@@ -187,7 +189,9 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
   `stepAhead()` autostep tekshiruvlarini takrorlaydi (yuqoriga, oldinga, pastga + ustki yuza ray'i); ≤ `autostepMaxHeight` yassi
   pog'ona devor hisoblanmaydi, tezlik saqlanadi va KCC 0–5 tick'da chiqadi (BR-003).
 - **Xarita qoidasi:** yurib chiqiladigan pog'ona ≤ 0.4 m; sakrab o'tiladigan to'siq ≥ 0.5 m; 0.4–0.5 m oralig'idan qochiladi
-  (yumaloq tag qisman chiqib, tebranadi — BR-026). Zinapoyalar — clip ramp bilan (D-023).
+  (yumaloq tag qisman chiqib, tebranadi — BR-026). Zinapoyalar — clip ramp bilan (D-023). 0.9.0 dan validator ushlaydi
+  (`DEFAULT_MAP_RULES`, D-038): qirra = ust − ostidagi eng baland pastroq yuza; raund xaritasi qoidalari ham shu yerda (spawn tomoni,
+  zonalar, saytlar, spawn masofasi).
 - **Surface detection:** oyoq ostiga qisqa raycast → collider'ning `SurfaceMaterial`i (`sand`, `concrete`, `wood`, `metal`) + normal.
 - **Reusable API (keyingi bosqichlar uchun):** `raycast()` (natijada `targetId` va `zone` ham), `castBullet()` (`HitscanWorld`),
   `createHitbox({ targetId, zone })` (faqat o'q ko'radi, harakatni to'smaydi; `setEnabled` — o'chirilgan hitbox va `ignoreTargetId`

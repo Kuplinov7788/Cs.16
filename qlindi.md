@@ -411,3 +411,39 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
   to'xtatilib, qayta ishga tushirildi, `/play?mode=rounds` 200).
 - Avtomatik tekshirilmagan: iqtisod balansi (narxlar, mukofotlar) o'yin hissi bo'yicha; xarid menyusini klaviaturada ishlatish qulayligi
   real o'yinda.
+
+## S-007 · 2026-12-17 · Phase 4 bo'linishi, TASK 013 — xarita formati va xarita tanlash (0.9.0)
+
+### Q-037 — Boshlash asosi
+- Qonun bo'yicha 12 ta hujjat to'liq o'qildi (sessiya boshida va har siqilishdan keyin — hook bilan, D-036).
+- Foydalanuvchi: **"davom et ishni barcha codelarni oqib chiqgan xolda"** — `next-session.md` dagi Phase 4 bo'linishi taklifiga
+  javob; taklif qabul qilindi deb talqin qilindi (S-002, S-006 dagidek): TASK 013 format + tanlash, TASK 014 Map 1, TASK 015 Map 2 +
+  performance (`task.md`). Ish boshlanishidan oldin tegishli kod to'liq o'qildi (runtime, HUD, menyu, xarita, validator, e2e).
+- Foydalanuvchi: **"va menga oyinni run qlib ber"** → `npm run dev` fonda, `/play` va `/play?mode=rounds` 200, brauzerda ochildi.
+- Texnik tanlovlar o'zimniki (D-038): jamoasiz spawn ikkala tomonniki (mashq xaritalari uchun); noma'lum `?map=` almashtirilmaydi,
+  xato ko'rsatiladi; "Raundlar" faqat nishonli xaritada; BR-026 xarita validatoriga (o'lchov emas, qoida).
+
+### Q-038 — Natija
+- Commit'lar: `80bf88c` (shared + game-logic: `SpawnPoint.team`, `MapRulesConfig`, `spawnsFor`, `supportsRounds`, `MAP_IDS`,
+  validator, Training Yard), `d62111a` (runtime: tomon spawn'i, debug config, `playParams`), `5df8a20` (menyu, Esc paneli, e2e), release.
+- **Validator yangi qoidalari** (saytli xarita = raund xaritasi): har spawn jamoali, har tomonga spawn va buy zone, spawn o'z
+  zonasida va saytda emas, saytlar va turli tomon zonalari kesishmaydi, spawn'lar ≥ 0.8 m, 0.4–0.5 m qirra (BR-026: qirra
+  balandligi = ust − ostidagi eng baland yuza, `contactTolerance` 5 sm). Training Yard barcha qoidalardan o'tadi.
+- **Mutatsiyalar (validator, yakuniy 12/12 qizil):** qirra chegaralari ×2, jamoasiz spawn, tomon talabi faqat saytli xaritada,
+  o'z zonasida, saytda, spawn masofasi, saytlar kesishishi, boshqa tomon zonalari, footprint, "ostidagi yuza o'zidan past",
+  `contactTolerance`. Birinchi urinishda ostidagi yuza tanlash shartlari (o'zidan past; tagidan past emas) **yashil qoldi** →
+  shart soddalashtirildi (ostidagi eng baland, o'zidan pastroq yuza; "tagidan past emas" sharti osilib turgan plitani o'tkazib
+  yuborardi), testlar qo'shildi (qutining ustidagi quti, yerga botgan, osilgan plita, baland blokka suyangan bordyur) → qizil;
+  keyin `contactTolerance` mutanti yashil → deyarli tekis ikki quti testi → qizil. Runtime 3/4 qizil (doim hujumchi
+  spawn'i, tomonni e'tiborsiz qoldirish, `spawnIndex`); to'rtinchisi — xarid kontekstidagi jamoa doim `attack` — **ekvivalent**:
+  jamoa faqat defuse kit uchun ahamiyatli, u menyuda yo'q (D-037).
+- **Mavjud testlar moslashtirildi:** halftime testi endi himoyachilar spawn'ini va `canBuy: true` ni kutadi (oldin "Training Yard'da
+  himoyachilar zonasi yo'q"); bombsite testlari A va B; iqtisod testi har tomon spawn'ini o'z zonasida tekshiradi.
+- **O'z xatolarim (test bilan):** B saytida HUD `onSite` hodisada yuboriladi — tekshiruv qo'yish boshlangandan keyinga ko'chirildi;
+  testda jamoasiz spawn ikkala tomonga hisoblanishini (dizayn) unutganman; zona kesishishi testida o'lcham yetmagan.
+- Skrinshotlar ko'rildi: `01-main-menu` (xarita tanlovi, v0.9), `02-play-overlay` ("Xarita: Mashq hovlisi", 720p da tugma joyida —
+  BR-027 buzilmagan), `21-unknown-map` (o'yinning xato oynasi).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 132 fayl, typecheck + scripts, 335 test: web 105, shared 40, game-logic 144,
+  game-physics 46; `test:hooks` 11/11, `check:node` — har xarita validatordan, build), lint 0, `test:e2e` 110/110, `test:e2e:dev`
+  110/110 (dev server to'xtatilib, qayta ishga tushirildi: `/`, `/play?map=training`, `/play?mode=rounds&map=training` 200).
+- Avtomatik tekshirilmagan: B saytiga spawn'dan yurish yo'li va himoyachilar spawn'ining o'yindagi qulayligi — qo'lda o'ynab ko'rish.

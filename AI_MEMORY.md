@@ -3,21 +3,25 @@
 > Loyihaning **hozirgi holati** uchun yagona manba. Har sessiya oxirida yangilanadi.
 > Eski sessiyalar tarixi pastdagi "Sessiyalar tarixi" bo'limida saqlanadi (o'chirilmaydi).
 
-## Hozirgi holat (2026-12-16, S-006 yakuni)
+## Hozirgi holat (2026-12-17, S-007 yakuni)
 
-- **Versiya:** 0.8.0 — single-player harakat/fizika + qurollar (avtomat, snayper prizma bilan, to'pponcha, pichoq, 3 xil granata) +
-  zarar modeli + birinchi shaxs qurol modellari + raundlar (mashq nishonlariga qarshi) + bomba (A sayti) + pul, xarid, scoreboard.
+- **Versiya:** 0.9.0 — single-player harakat/fizika + qurollar (avtomat, snayper prizma bilan, to'pponcha, pichoq, 3 xil granata) +
+  zarar modeli + birinchi shaxs qurol modellari + raundlar (mashq nishonlariga qarshi) + bomba (A va B saytlari) + pul, xarid,
+  scoreboard + xarita tanlash (registr, tomonli spawn'lar, raund xaritasi validatori).
 - **Faza:** Phase 2 ✅ (006–009; o'yinchi o'limi va harakatlanuvchi hitbox'lar — Phase 5). Phase 3 ✅ nishonlarga qarshi
   (010 raundlar · 011 bomba · 012 pul/xarid/scoreboard; 5v5 va defuse o'yinda — bot'lar bilan). D-017 (15 raund) — default, tasdiq ochiq.
-- **Ochiq bug'lar:** faqat Low — BR-026 (0.43–0.47 m to'siqda tebranish, xarita qoidasi bilan) va uchinchi tomon BR-004/006/018.
-  TASK 005 va TASK 007 review'i to'liq yopildi (0.3.2). Tafsilot: `bug-report.md` → "Ochiq".
-- **Keyingi:** Phase 4 (xaritalar) bo'linishini taklif qilish va tasdiqlatish (`next-session.md`).
+  **Phase 4 davom etmoqda:** bo'linish S-007 da qabul qilindi — 013 ✅ format + tanlash (D-038), 014 Map 1 "cho'l shaharchasi",
+  015 Map 2 + performance.
+- **Ochiq bug'lar:** faqat Low — BR-026 (0.43–0.47 m to'siqda tebranish; 0.9.0 dan xarita validatori ushlaydi) va uchinchi tomon
+  BR-004/006/018. TASK 005 va TASK 007 review'i to'liq yopildi (0.3.2). Tafsilot: `bug-report.md` → "Ochiq".
+- **Keyingi:** TASK 014 — Map 1 (`next-session.md`).
 - **Qoida:** `CLAUDE.md` "QONUN" — har sessiya boshida CLAUDE.md, MASTER_PROMPT.md va barcha root `*.md` to'liq o'qiladi.
   Claude Code'da hook bilan majburiy (D-036): o'qilmaguncha Bash/Edit/Write bloklanadi.
 - **Repo:** `~/Desktop/counter 1.6`, git `main`, remote yo'q.
 
 ### Nima ishlaydi (dalil: `qlindi.md` Q-003…Q-007)
-- `/` bosh menyu, `/play` — "Training Yard" xaritasi: devorlar, yashiklar, ramp, zinapoya (clip ramp), crouch tunnel, beton maydoncha.
+- `/` bosh menyu (xarita tanlash), `/play?map=<id>` (yo'q — default, noma'lum — xato oynasi) — "Training Yard" ("Mashq hovlisi"):
+  devorlar, yashiklar, ramp, zinapoya (clip ramp), crouch tunnel, beton maydoncha.
 - WASD, Shift (yugurish), Ctrl yoki C (cho'kish), Space (sakrash), sichqoncha (Pointer Lock), Esc (menyu).
 - Acceleration/deceleration, air control, coyote time, jump buffer, crouch'da kamera balandligi silliq, ship ostida turib bo'lmaydi.
 - Rapier KCC: devor/yashik/yer collision, slope, snap-to-ground, surface detection, killY respawn.
@@ -41,6 +45,9 @@
 - **TASK 012 (D-037):** raundlar $1000 + to'pponcha + pichoq bilan boshlanadi; kill (qurol turiga qarab), raund g'alaba/mag'lubiyat
   (seriya bilan), plant → pul; B — xarid menyusi (spawn zonasi, muzlatish + 20 s; ochiq paytda 1–5 sotib oladi), qurol keyingi
   raundga o'tadi (o'q to'ladi), restart/halftime — boshlang'ich pul; Tab — hisob jadvali; HUD'da pul va "+N".
+- **TASK 013 (D-038):** spawn'lar tomonli (`SpawnPoint.team`), Training Yard'da himoyachilar spawn'i va zonasi, B sayti (rampa
+  platformasi ustida); validator raund xaritasi qoidalari va BR-026 qirrasini tekshiradi; bosh menyuda xarita tanlash, Esc panelida
+  xarita nomi.
 - **Zarar modeli (D-029):** zonalar bosh ×4 / ko'krak ×1 / qorin ×1.25 / oyoq ×0.75; HP 100; tana zirhi + dubulg'a, qurol
   `armorPenetration`. Nishonlar: yaqin — zirhsiz, o'rta — zirh + dubulg'a, uzoq — zirh; o'lsa orqaga yiqiladi, o'q o'tib ketadi,
   3 s dan keyin turadi. HUD: zona, nishon HP/zirh, kill feed (5 ta, 5 s), hit marker turlari.
@@ -49,11 +56,11 @@
 ### Nima YO'Q (hali qilinmagan)
 O'yinchining HP/o'limi va spectator kamera (zarar manbai yo'q — Phase 5), harakatlanuvchi hitbox'lar (o'yinchi/bot), o'yinda defuse
 (mantiq bor, bot'lar kerak), zirh/dubulg'a/kit xaridi menyuda (qoida bor, zarar manbai yo'q), qurolni yerga tashlash, bot AI, multiplayer (game-server), DB/Prisma,
-akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebinding UI, crouch-jump.
+akkaunt, private room, do'stlar, ovoz, haqiqiy xaritalar (Map 1/Map 2 — TASK 014–015), key rebinding UI, crouch-jump.
 
-### Tekshiruv (oxirgi ishga tushirish: 2026-12-16)
-`check:boundaries` ✅ (126 fayl) · `typecheck` ✅ · `test` ✅ 318/318 · `test:hooks` ✅ 11/11 · `check:node` ✅ · `lint` ✅ · `build` ✅ · `test:e2e` ✅ 106/106 ·
-`test:e2e:dev` ✅ 106/106.
+### Tekshiruv (oxirgi ishga tushirish: 2026-12-17)
+`check:boundaries` ✅ (132 fayl) · `typecheck` ✅ · `test` ✅ 335/335 · `test:hooks` ✅ 11/11 · `check:node` ✅ (har xarita) · `lint` ✅ · `build` ✅ ·
+`test:e2e` ✅ 110/110 · `test:e2e:dev` ✅ 110/110.
 
 ## Loyiha qisqacha
 - Brauzerda ishlaydigan 3D tactical FPS, 5v5, bomba qo'yish/zararsizlantirish, pul iqtisodi, 15 raund, bot AI,
@@ -74,7 +81,10 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 | `packages/game-logic/src/economy/` | `money.ts` (`addMoney`, `killRewardFor`, `roundPayout`), `buy.ts` (`buyTicksLeft`, `buyZoneAt`, `buy`, rad sabablari) — D-037; config `shared/config/economy.ts` |
 | `apps/web/src/components/hud/EconomyPanel.tsx` | Pul paneli va xarid menyusi; `ScoreboardPanel.tsx` — Tab jadvali |
 | `apps/web/src/components/game/BombView.tsx` | Sayt chizig'i/harfi va yerdagi bomba; HUD — `hud/BombPanel.tsx`, `RoundPanel.tsx` |
-| `packages/game-logic/src/maps/trainingGround.ts` | Xarita ma'lumoti + `TRAINING_GROUND_LANDMARKS` (testlar uchun) |
+| `packages/game-logic/src/maps/trainingGround.ts` | Xarita ma'lumoti + `TRAINING_GROUND_LANDMARKS` (testlar uchun: saytlar, himoyachilar spawn'i) |
+| `packages/game-logic/src/maps/index.ts` | Registr `MAPS`, `MAP_IDS`, `DEFAULT_MAP_ID`; `queries.ts` — `spawnsFor`, `supportsRounds`; `validateMap.ts` (D-038) |
+| `packages/shared/src/config/maps.ts` | `DEFAULT_MAP_RULES` (qirra, spawn masofasi, tolerance) + `validateMapRules` |
+| `apps/web/src/game/runtime/playParams.ts` | `/play?mode=&map=` o'qish (`parsePlayParams`) va havola (`playHref`) |
 | `packages/game-physics/src/PhysicsWorld.ts` | Rapier world, map colliderlar, query/projectile/sensor API |
 | `packages/game-physics/src/CharacterBody.ts` | KCC capsule, stance, surface probe |
 | `apps/web/src/game/runtime/GameRuntime.ts` | O'yin sikli (fixed 64 Hz), qurollar, nishonlar (HP/zirh, o'lim, respawn), o'q izlari, kamera (interpolatsiya + recoil), HUD snapshot |
@@ -121,6 +131,11 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
   saqlaydi, `setSettings` mashq qurolini faqat `training` da o'zgartiradi. Menyu ochiq paytda `selectSlot` xaridga ketadi
   (`stepMenus`, `stepWeapons` dan oldin) — testda raqam bosishdan oldin menyu yopiqligini tekshir. Rounds runtime testlari
   AR-7/granata kutsa — `loadout: TRAINING_LOADOUT` ber. HUD'ga tick ichidagi o'zgarish (pul, menyu) — `hudDirty`.
+- **Xaritalar (D-038):** saytli xarita = raund xaritasi: har spawn `team` bilan, har tomonga spawn va buy zone, spawn o'z zonasida
+  va saytda emas — validator (`maps.test.ts`, `check:node`) ushlaydi. Yangi xarita: `MAPS` ga qo'sh, `uz.maps` ga nom/tavsif
+  (typecheck talab qiladi), testda `validateMapDefinition(map)` → `[]`. O'yinchi spawn'i `spawnFor(playerTeam)` — `this.spawn`
+  maydoni yo'q. 0.4–0.5 m qirrali to'g'ri quti — validator xatosi (BR-026); zinapoya pog'onalari `collision: false` + clip ramp.
+  B sayti platforma ustida: HUD `onSite` hodisada yuboriladi — testda qo'yish boshlangandan keyin o'qi.
 
 ## Muhim fayllar
 | Fayl | Nima uchun |
@@ -129,7 +144,7 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
 | `task.md` | Barcha vazifalar (checkbox) |
 | `qlindi.md` | Bajarilgan ishlar jurnali (dalil bilan) |
 | `architecture.md` | Modullar, import yo'nalishlari, protokol, xavfsizlik, dependency jadvali |
-| `decisions.md` | Qarorlar D-001 … D-037 |
+| `decisions.md` | Qarorlar D-001 … D-038 |
 | `bug-report.md` | Audit natijalari va ochiq muammolar |
 | `next-session.md` | Keyingi qadam |
 
@@ -151,3 +166,5 @@ akkaunt, private room, do'stlar, ovoz, ikkinchi/uchinchi xaritalar, key rebindin
   Phase 2 yopildi; "davom et" → Phase 3 bo'linishi, TASK 010 raundlar (D-034, 0.6.0); "run qlib ber va davom et" → TASK 011
   bomba (D-035, 0.7.0), BR-027 tuzatildi; "go" → qonun kod to'sig'i (D-036), TASK 012 iqtisod/xarid/scoreboard (D-037, 0.8.0) —
   Phase 3 yopildi; 318 test, e2e 106/106.
+- **S-007 (2026-12-17):** "davom et ishni barcha codelarni oqib chiqgan xolda" → Phase 4 bo'linishi qabul qilindi (013/014/015),
+  "run qlib ber" → dev server; TASK 013 xarita formati va tanlash (D-038, 0.9.0) — 335 test, e2e 110/110.

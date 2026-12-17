@@ -4,6 +4,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-17 — TASK 013: xarita formati va xarita tanlash (D-038)
+### Added
+- **Bosh menyuda xarita tanlash:** ro'yxatdagi har xarita nomi va tavsifi bilan; "Mashg'ulot maydoni" va "Raundlar" tanlangan
+  xaritani ochadi (`/play?map=training`, `/play?mode=rounds&map=training`). Bunday xarita bo'lmasa — "Bunday xarita yo'q".
+- **B sayti** Training Yard'da — sharqiy rampa platformasi ustida (sayt belgisi platformada). Bombani A yoki B ga qo'yish mumkin.
+- **Himoyachilar spawn'i va xarid zonasi** (shimoli-sharqda): tomonlar almashsa o'yinchi u yerda paydo bo'ladi va xarid qiladi.
+- Esc menyusida xarita nomi.
+- Xarita tekshiruvi (testlar va `check:node`): spawn'lar tomonli va o'z xarid zonasida, saytda emas; saytlar va tomonlarning zonalari
+  kesishmaydi; spawn'lar bir-biriga juda yaqin emas; 0.4–0.5 m "noqulay" to'siq yo'q (BR-026).
+- Testlar 318 → 335, e2e 106 → 110.
+### Changed
+- Spawn'lar tomonga bog'landi (`SpawnPoint.team`); menyu matnlari v0.9.
+
 ## [0.8.0] — 2026-12-16 — TASK 012: pul iqtisodi, xarid, scoreboard (D-037)
 ### Added
 - **Pul** "Raundlar" rejimida: $1000 bilan, to'pponcha (Qalqon P-9) va pichoq bilan boshlaysiz. Yiqitish qurol turiga qarab

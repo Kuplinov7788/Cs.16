@@ -1,13 +1,14 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-16, S-006 yakuni (TASK 012, 0.8.0 — Phase 3 nishonlarga qarshi yopildi). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-17, S-007 yakuni (TASK 013, 0.9.0 — xarita formati va tanlash). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
-**Phase 4 — xaritalar** (`task.md`). Avval bo'linishni taklif qilib, foydalanuvchiga tasdiqlatish (Phase 2/3 dagidek), masalan:
-- TASK 013: xarita formati kengaytmasi (spawn'lar ikkala tomonga, ikkala tomon buy zone'lari, B sayti, validator) + xarita tanlash;
-- TASK 014: Map 1 — original "cho'l shaharchasi" (2 sayt, mid, uzun yo'lak; layout original — D-009), clip ramp'lar (D-023),
-  pog'ona qoidasi (BR-026);
-- TASK 015: Map 2 va performance (instancing, statik geometriyani birlashtirish).
+**TASK 014 — Map 1: original "cho'l shaharchasi"** (`task.md`; Phase 4 bo'linishi S-007 da qabul qilingan). Reja tuzib, `task.md` da
+014.x qadamlarga bo'lish (TASK 013 dagidek), keyin:
+- layout original (D-009): 2 sayt (A, B), mid, uzun yo'lak, ikkala tomon spawn'lari va buy zone'lari (D-038 validatori o'tishi shart);
+- zinapoyalar — vizual pog'ona + clip ramp (D-023); to'siqlar ≤ 0.4 m yoki ≥ 0.5 m (validator, BR-026);
+- raundlar uchun nishonlar (bot'largacha raqib) va `uz.maps` nomi/tavsifi; menyuda o'zi chiqadi (`MAP_IDS`);
+- e2e: Map 1 yuklanadi, spawn'dan saytga yo'l (Training Yard `BOMBSITE_ROUTE` namunasi), draw call o'lchovi (TASK 015 uchun bazaviy).
 Muqobil: Phase 5 (bot'lar) oldinroq — o'yinchi HP/o'limi, defuse, zirh xaridi shunda ma'no oladi. Tanlov — foydalanuvchida.
 - Ochiq savol (javob kutmaydi): D-017 (15 raund yoki MR15) — default config'da.
 
@@ -18,7 +19,7 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 318/318 test, `test:hooks` 11/11, `check:node`, e2e 106/106 ikkala rejimda).
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 335/335 test, `test:hooks` 11/11, `check:node`, e2e 110/110 ikkala rejimda).
 3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play`; avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
@@ -57,7 +58,11 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 - E2E'da pointer lock'dan keyingi UI'ni darhol o'qima — `becomesVisible` / `waitForFunction` (BR-019).
 - Packages oddiy Node'da (D-031): relative import doim mavjud `.ts` faylni nomlaydi (`./x/index.ts`), enum/namespace/parameter
   properties yo'q (`erasableSyntaxOnly`); `check:boundaries` va `check:node` ushlaydi.
-- Xarita: pog'ona ≤ 0.4 m, sakrab o'tiladigan to'siq ≥ 0.5 m (BR-026); bordyur `stepAhead` bilan silliq (BR-003).
+- Xarita: pog'ona ≤ 0.4 m, sakrab o'tiladigan to'siq ≥ 0.5 m (BR-026, validator ushlaydi); bordyur `stepAhead` bilan silliq (BR-003).
+- Xaritalar (D-038): saytli xarita = raund xaritasi — har spawn `team` bilan, o'z buy zone'ida, saytda emas; tomonlar zonalari va
+  saytlar kesishmaydi; spawn'lar ≥ 0.8 m. Yangi xarita — `MAPS` + `uz.maps` (typecheck talab qiladi) + `validateMapDefinition` testi.
+  O'yinchi spawn'i `spawnFor(playerTeam)`; Training Yard e2e'si `/play?mode=rounds&map=training` va saytni id bo'yicha topadi
+  (`bombsites[0]` ga tayanma). Esc paneliga qator qo'shsang — BR-027 (720p skrinshot).
 - `apps/web/AGENTS.md` — Next.js avtomatik fayli (D-025), o'chirma.
 - Kontent original (D-009): jamoalar Hujumchilar/Himoyachilar, xaritalar original layout, real o'yin nomi/asset'lari ishlatilmaydi.
 - E2E `KNOWN_WARNINGS` faqat `THREE.Clock` (BR-004); yangi warning chiqsa — tekshir, allowlist'ga avtomatik qo'shma.
@@ -69,6 +74,8 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 Real sichqoncha hissi (DPI, flick — BR-001), fullscreen + Keyboard Lock (Ctrl+W), turli brauzerlar (Safari/Firefox), past FPS qurilmalar.
 
 ## Tarix
+- **S-006 (TASK 012 dan keyin) handoff:** "Phase 4 — bo'linishni taklif qilib tasdiqlatish." → S-007 da foydalanuvchi "davom et ishni
+  barcha codelarni oqib chiqgan xolda" dedi, taklif qabul qilindi (013/014/015), TASK 013 bajarildi (D-038), 0.9.0.
 - **S-006 (TASK 011 dan keyin, 2) handoff:** "TASK 012 — pul iqtisodi, xarid, scoreboard." → foydalanuvchi "go" dedi; avval
   qonun kod to'sig'i (D-036), keyin TASK 012 bajarildi (D-037), 0.8.0.
 - **S-006 (TASK 010 dan keyin) handoff:** "TASK 011 — bomba." → foydalanuvchi "run qlib ber va ishni davom etir" dedi; TASK 011

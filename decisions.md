@@ -423,3 +423,33 @@
   `restockWeapons`), `config.test.ts` (iqtisod va menyu validatorlari), runtime integratsiya testlari (7: start, menyu va xarid,
   zona, to'lovlar, qurol keyingi raundda, halftime, scoreboard), e2e (14 tekshiruv). Mutatsiyalar: game-logic 9/9, runtime 13/13
   qizil.
+
+## D-038 — Xarita formati: tomonli spawn'lar, raund xaritasi qoidalari, xarita tanlash
+- **Sana:** 2026-12-17 · **Holat:** Qabul qilindi (TASK 013, 0.9.0; Phase 4 bo'linishiga foydalanuvchi "davom et" dedi)
+- **Qaror:**
+  - `SpawnPoint.team` ixtiyoriy: berilmasa spawn ikkala tomonniki (erkin mashq xaritalari). `spawnsFor(map, team)` — tomonning
+    spawn'lari va jamoasizlar, xarita tartibida. `supportsRounds(map)` — nishonli xarita (bot'largacha raqib — nishonlar, D-034).
+  - **Saytli xarita = raund xaritasi**, validator (`validateMapDefinition(map, { combat, physics, rules })`, hammasi default
+    config) talab qiladi: har spawn jamoali; har tomonga ≥ 1 spawn va ≥ 1 buy zone; spawn o'z tomoni zonasida (zona bo'lsa) va
+    hech bir saytda emas; saytlar bir-birini, turli tomon zonalari bir-birini kesmaydi (bir tomon zonalari kesishishi mumkin);
+    istalgan ikki spawn ≥ `minSpawnSpacing` (0.8 m — ikki kapsula + bo'shliq).
+  - **BR-026 validatorda:** to'g'ri, to'qnashuvli qutining qirrasi = ust − uning ostidagi eng baland, o'zidan pastroq yuza
+    (`contactTolerance` 5 sm ichida teng yuzalar bitta hisoblanadi). `autostepMaxHeight` (0.4) < qirra < `minObstacleHeight` (0.5)
+    — xato. Ostida hech narsa bo'lmasa — tekshirilmaydi; aylantirilgan va ko'rinmas (clip) qutilar — o'z testlarida.
+    Qiymatlar `shared/config/maps.ts` (`DEFAULT_MAP_RULES`, `validateMapRules` — physics config bilan moslik).
+  - Runtime: o'yinchi spawn'i `spawnsFor(map, o'yinchi tomoni)[spawnIndex % n]`; mashqda va 1-raundda — hujumchi, tomon almashsa
+    — himoyachilar spawn'i (va o'z zonasida xarid). Debug config'da `mapId` va `spawns`.
+  - Xarita tanlash: registr `MAPS` / `MAP_IDS` / `DEFAULT_MAP_ID`; `/play?map=<id>&mode=rounds`. `map` yo'q — default xarita;
+    noma'lum yoki bo'sh id (`__proto__`, katta harf ham) almashtirilmaydi — o'yinning o'z xato oynasi ("Bunday xarita yo'q"), hech
+    narsa yuklanmaydi. Bosh menyuda registrdagi har xarita (nom va tavsif `uz.maps`, typecheck har xaritaga matn talab qiladi),
+    "Raundlar" faqat `supportsRounds` xaritada. Esc panelida xarita nomi.
+  - Training Yard: hujumchilar janubda (2 spawn), himoyachilar shimoli-sharqda (2 spawn, yuzi janubga) va ularning buy zone'i;
+    **B sayti** sharqiy rampa platformasi ustida (oyoq platformada — ichida, yonidagi qumda — tashqarida).
+- **Sabab:** Map 1 / Map 2 (TASK 014–015) va bot'lar (Phase 5) ikkala tomonni talab qiladi; xato xarita ma'lumotini o'yin emas,
+  test ushlashi kerak (D-011); BR-026 o'lchov bilan tuzatib bo'lmaydi (KCC kapsula geometriyasi) — qoida bilan chetlab o'tiladi.
+- **Rad etilgan:** noma'lum `?map=` da default xaritani ochish (eskirgan havola jimgina boshqa xaritaga olib boradi); xarita
+  tanlashni pauza menyusida (o'yin ichida xarita almashtirish runtime'ni qayta yaratadi — menyudan yangi sahifa soddaroq);
+  qirra qoidasini faqat hujjatda qoldirish (BR-026 — yangi xaritalarda takrorlanadi).
+- **Himoya:** `maps.test.ts` (+9: registr, `spawnsFor`, raund qoidalari, qirralar), `config.test.ts` (+2), `economy.test.ts`,
+  runtime integratsiya testlari (+2, 2 moslashtirildi: spawn, B saytiga qo'yish, halftime'da himoyachilar spawn'i), `playParams.test.ts`
+  (4), `check:node` har xaritani tekshiradi, e2e (+4, 3 moslashtirildi). Mutatsiyalar: validator 12/12, runtime 3/3 (+1 ekvivalent) qizil.
