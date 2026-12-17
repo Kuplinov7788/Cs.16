@@ -98,7 +98,8 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   │   ├── src/game/runtime/         # GameRuntime (React'siz)
 │   │   ├── src/game/input/           # InputManager, pointer lock
 │   │   ├── src/game/runtime/*.test.ts # runtime integration testlari (Vitest, real Rapier)
-│   │   ├── src/game/render/          # protsedural teksturalar, world-UV box geometriya, nishon maketi (zonalar, zirh, yiqilish)
+│   │   ├── src/game/render/          # protsedural teksturalar, world-UV box geometriya, birlashtirilgan xarita mesh'lari
+│   │   │                             #   (mapMesh, D-040), nishon maketi (zonalar, zirh, yiqilish)
 │   │   ├── src/stores/               # Zustand: settings (persist + Zod), hud (snapshot, hit marker turi, kill feed)
 │   │   ├── src/i18n/uz.ts            # UI matnlari
 │   │   ├── src/app/icon.svg          # favicon (original)
@@ -118,7 +119,8 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   │   ├── rules/                    # stepMatch: raund fazalari, g'alaba, hisob, tomon almashishi (D-034); bomb (D-035)
 │   │   ├── economy/                  # money (kill, raund to'lovi, seriya), buy (buy time, zona, narx, xarid) — D-037
 │   │   └── maps/                     # registr (MAPS, MAP_IDS, DEFAULT_MAP_ID), queries (spawnsFor, supportsRounds), validateMap,
-│   │                                 #   build (ASCII reja → qutilar, zinapoya — D-039), trainingGround, sarob (Map 1)
+│   │                                 #   build (ASCII reja → qutilar, tom plitasi, istalgan yo'nalishdagi zinapoya — D-039, D-040),
+│   │                                 #   trainingGround, sarob (Map 1), sohil (Map 2)
 │   └── game-physics/src/
 │       ├── rapier.ts                 # initPhysics (idempotent WASM init)
 │       ├── PhysicsWorld.ts           # world, map colliders, step, queries
@@ -170,6 +172,8 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
    Nishon animatsiyasi: `targetDeathAge` / `targetRespawnAge` (interpolatsiyalangan) → `TargetsView` yiqilish burchagi; nishon
    harakatlanayotgan kadrlarda soya xaritasi qayta chiziladi (D-027, D-029).
    Render: shadow map bir marta chiziladi; menyu ochiq bo'lsa canvas har 100 ms render qilinadi, simulyatsiya 64 Hz da davom etadi (D-027).
+   Xarita `MapView` da `buildMapMeshes(map)` guruhlari bilan: har `(look, castShadow)` — bitta mesh (qutilar world-UV va aylanishi
+   bilan bitta geometriyaga pishirilgan, ko'rinmas clip'lar yo'q), draw call xarita qutilari soniga bog'liq emas (D-040).
    Canvas xatosi (masalan WebGL yo'q) `CanvasErrorBoundary` → menyudagi xato oynasi. O'yin boshlangach `beforeunload` tasdig'i (Ctrl+W).
 5. Unmount: `runtime.dispose()` — listener'lar, Rapier world, pointer lock bo'shatiladi.
 

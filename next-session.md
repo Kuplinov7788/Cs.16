@@ -1,18 +1,22 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-17, S-008 yakuni (TASK 014, 0.10.0 — Map 1 "Sarob"). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-17, S-009 (TASK 015, 0.11.0 — Map 2 "Sohil" va birlashtirilgan mesh'lar). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
-**TASK 015 — Map 2 va performance** (`task.md`; Phase 4 bo'linishi S-007 da qabul qilingan). Reja tuzib, `task.md` da 015.x qadamlarga
-bo'lish (TASK 014 dagidek), keyin:
-- Map 2: original "O'rta yer dengizi qishlog'i" (tor ko'chalar, 2 sayt; D-009) — Sarob usulida: ASCII reja (`layoutSolids`),
-  zinapoya `stairsNorth` (kerak bo'lsa boshqa yo'nalishlar ham), yangi ko'rinishlar (masalan oq suvoq, cherepitsa) `SolidLook` +
-  `textures.ts` + `MapView` (roughness/metalness); `maps.test.ts` dagi Sarob testlari namunasi (yo'llar, himoyachilar ≤ 3/4, tom
-  qoidasi), runtime yo'l testlari, `uz.maps` va `uz.hud.targetNames`, e2e yo'li.
-- Performance: statik geometriyani birlashtirish (bir xil `look` → bitta mesh, world-UV saqlanadi) yoki instancing; bazaviy o'lchov
-  (0.10.0, e2e, spawn'da): Training Yard **45**, Sarob **89** draw call/kadr. Natija e2e'da o'lchanadi, nishon/bomba/viewmodel
-  draw call'lari alohida qoladi; statik shadow map (D-027) buzilmasin.
-Muqobil: Phase 5 (bot'lar) oldinroq — o'yinchi HP/o'limi, defuse, zirh xaridi shunda ma'no oladi. Tanlov — foydalanuvchida.
+**TASK 016 — Ovoz (audio)** (`task.md` 016.1–016.4). Navbatni foydalanuvchi belgilagan (S-009): 016 ovoz → **017 barcha qurollar** →
+Phase 5 (bot'lar). Boshlash:
+- 016.1 — reja va qaror (D-041): ovoz hodisalari ro'yxati, `shared/config/audio.ts` (balandliklar, masofa so'nishi, bir vaqtdagi
+  tovushlar chegarasi), sozlama (umumiy balandlik, o'chirish) — `UserSettings` (Zod) + menyu; `settingsStore` dagi `selectUserSettings`
+  / `partialize` va `parseUserSettings` testlari ham.
+- Hodisalar React'siz runtime'da yig'iladi (hozir tashqariga faqat `onHudUpdate`, `onTargetHit`, `onKill` callback'lari bor —
+  `GameRuntime.ts` ~156–166): masalan tick ichida navbatga yoziladigan `SoundEvent` (tur, pozitsiya, sirt, qurol) va `onSound`
+  yoki kadrda o'qiladigan buffer; runtime testlari hodisani tekshiradi (ovozsiz, Node'da). Qadam — sirt (`surface`: sand/concrete/
+  wood/metal) va tezlik bo'yicha, cho'kkanda va sekin yurishda jim.
+- Sintez faqat `apps/web` da (Web Audio: Oscillator, generatsiya qilingan shovqin buffer'lari, filtrlar, `PannerNode`) — tashqi fayl
+  yo'q (D-009, D-016 ruhida). AudioWorklet ishlatma: blob/modul skripti CSP (D-032) ga tegadi. `AudioContext` faqat foydalanuvchi
+  harakatidan keyin ishlaydi — o'yinga kirish klikida `resume()`; pauza menyusida ovozni o'chir/pasaytir.
+- E2E: headless Chrome'da AudioContext ishlaydi (klik — gesture), lekin eshitib bo'lmaydi → debug hook orqali hodisalar soni/turlari
+  va konsolda xato yo'qligi. Tovush sifati va balans — "avtomatik tekshirilmagan".
 - Ochiq savol (javob kutmaydi): D-017 (15 raund yoki MR15) — default config'da.
 
 TASK 012 dan qolgan (Phase 5 bilan): zirh/dubulg'a/defuse kit xaridi menyuga (qoida va config tayyor), qurolni yerga tashlash.
@@ -22,8 +26,8 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 353/353 test, `test:hooks` 11/11, `check:node`, e2e 118/118 ikkala rejimda).
-3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play` (Sarob: `/play?mode=rounds&map=sarob`); avtomatik: `npm run build && npm run test:e2e`.
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 382/382 test, `test:hooks` 11/11, `check:node`, e2e 125/125 ikkala rejimda).
+3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play` (Sohil: `/play?mode=rounds&map=sohil`); avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
 - Qonun to'sig'i (D-036): Bash/Edit/Write "QONUN … bloklandi" desa — ro'yxatdagi hujjatlarni Read bilan oxirigacha o'qi; har
@@ -69,7 +73,10 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 - Sarob (D-039): binolar ASCII `PLAN` dan (`maps/sarob.ts`), qatorlar bir xil uzunlikda; o'zgartirsang — `maps.test.ts` (yo'llar,
   himoyachilar ≤ 3/4, tom qoidasi), runtime yo'l testlari va e2e yo'li (`SAROB_MARKET_ROUTE`) qayta. Yurish to'ri (`test/floorGrid.ts`)
   ehtiyotkor: aylantirilgan quti (clip ramp) doira bilan to'sadi. Bino yonidagi buyum tomdan sakrash + 0.3 m dan past bo'lsin.
-  Yangi nishon — `uz.hud.targetNames` da nom (`uz.test`). Draw call chegarasi e2e'da `MAX_DRAW_CALLS_PER_FRAME` (400).
+  Yangi nishon — `uz.hud.targetNames` da nom (`uz.test`). Draw call chegarasi e2e'da `MAX_DRAW_CALLS_PER_FRAME` (50, D-040).
+- Mesh va Sohil (D-040): xarita `buildMapMeshes` guruhlarida chiziladi — yangi `SolidLook`: `textures.ts` + `MapView` jadvallari
+  (typecheck talab qiladi); harakatlanuvchi buyum statik solid bo'lmasin. Sohil o'zgarsa — `maps.test.ts`, runtime `SOHIL_LANDMARKS`
+  va e2e `SOHIL_MID_A_ROUTE`. Zinapoya `stairs({ climb })`. E2E'da o'yinga kirgandan keyin sirt bir tick kechikadi — kut.
 - `apps/web/AGENTS.md` — Next.js avtomatik fayli (D-025), o'chirma.
 - Kontent original (D-009): jamoalar Hujumchilar/Himoyachilar, xaritalar original layout, real o'yin nomi/asset'lari ishlatilmaydi.
 - E2E `KNOWN_WARNINGS` faqat `THREE.Clock` (BR-004); yangi warning chiqsa — tekshir, allowlist'ga avtomatik qo'shma.
@@ -81,6 +88,9 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 Real sichqoncha hissi (DPI, flick — BR-001), fullscreen + Keyboard Lock (Ctrl+W), turli brauzerlar (Safari/Firefox), past FPS qurilmalar.
 
 ## Tarix
+- **S-008 handoff:** "TASK 015 — Map 2 va performance." → S-009 da foydalanuvchi "xali ochiq tasklar bor shularni qlishni boshla,
+  audio ham qo'shish kerak, taskga qo'shib qo'y, undan keyin qurollarni barchasini" dedi; TASK 016/017 qo'shildi, TASK 015 bajarildi
+  (Sohil, D-040), 0.11.0.
 - **S-007 handoff:** "TASK 014 — Map 1: original cho'l shaharchasi." → S-008 da foydalanuvchi "tasklarni davom etiir" va "va run qlib
   ber" dedi; TASK 014 bajarildi (Sarob, D-039), 0.10.0, dev server ochiq qoldirildi.
 - **S-006 (TASK 012 dan keyin) handoff:** "Phase 4 — bo'linishni taklif qilib tasdiqlatish." → S-007 da foydalanuvchi "davom et ishni

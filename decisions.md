@@ -489,3 +489,44 @@
   testlari (+5, real Rapier: spawn, uzun ko'cha → A, bozor ko'chasi → B, minora zinapoyasi, A va B ga bomba), `uz.test.ts` (2),
   `check:node` (Sarob validatori), e2e (+8). Mutatsiyalar qizil: uzun ko'chani yopish (to'r + runtime "stuck"), qal'a shimolidagi
   o'tishni yopish (himoyachilar 65.9 m — balans testi), shop yonida 2.4 m yashik (tom testi), nishon nomini o'chirish (`uz.test`).
+
+## D-040 — Statik xarita birlashtirilgan mesh'larda; Map 2 "Sohil"; istalgan yo'nalishdagi zinapoya va tom plitasi
+- **Sana:** 2026-12-17 · **Holat:** Qabul qilindi (TASK 015, 0.11.0; foydalanuvchi: "xali ochiq tasklar bor shularni qilishni boshla")
+- **Qaror:**
+  - **Performance:** xaritaning ko'rinadigan qutilari `(look, castShadow)` bo'yicha guruhlanadi va har guruh bitta `BufferGeometry`
+    ga birlashtiriladi (`apps/web/src/game/render/mapMesh.ts`, `buildMapMeshes`, three `mergeGeometries`). Har quti avval o'z
+    world-UV geometriyasi bilan quriladi (`createWorldUvBox` — tekstura plitkasi o'zgarmaydi), keyin pozitsiya va aylanish (Euler
+    XYZ — fizika bilan bir xil) cho'qqilarga "pishiriladi". Ko'rinmas qutilar (clip ramp) kirmaydi; `ground` soya tashlamaydi
+    (`NO_SHADOW_CAST`), soya qabul qiladi. Guruh chegaralari (bounding box/sphere) hisoblanadi. `MapView` har guruhga bitta
+    `<mesh name="map-<kalit>">`, material ko'rinish bo'yicha. Natija (e2e, spawn'da): draw call/kadr **Training Yard 45 → 24,
+    Sarob 89 → 29**, Sohil 30. E2E chegarasi 400 → **50** (`MAX_DRAW_CALLS_PER_FRAME`) — har quti yana alohida chizilsa qizil bo'ladi.
+    Statik shadow map (D-027) o'zgarmadi: Sarob spawn skrinshoti 0.10.0 dagi bilan bir xil.
+  - **Zinapoya istalgan yo'nalishda:** `stairs({ climb: 'north' | 'south' | 'east' | 'west', x, z, … })` (`maps/build.ts`) —
+    D-023 dagi hisob (vizual pog'onalar + ko'rinmas clip ramp) aylantirilgan; `x, z` — eng pastki pog'ona old qirrasining o'rtasi.
+    `stairsNorth` qoladi (Sarob o'zgarmagan) va `stairs({ climb: 'north' })` ga teng (test).
+  - **Tom plitasi:** ASCII reja bloki (`LayoutBlock.roof`) bino ustiga shu izdagi plita qo'shadi (`<id>-roof`, o'z ko'rinishi bilan).
+  - Yangi ko'rinishlar (`SolidLook`): `whitewash` (oq suvoq), `roofTile` (cherepitsa), `cobble` (tosh yo'l), `shutter` (bo'yalgan
+    darcha/eshik) — protsedural teksturalar (D-016), roughness/metalness `MapView` da.
+  - **Map 2 "Sohil" (original, D-009):** 72 × 88 m qirg'oq qishlog'i, tosh qoyalar ichida (9 m). Hujumchilar janubda, himoyachilar
+    shimolda (5 + 5 spawn). **A** — shimoli-sharqdagi bandargoh: 2 m yuk supasi (g'arbdan sharqqa chiquvchi zinapoya), konteyner, past
+    devor; **B** — g'arbdagi zaytun hovlisi: juvoz, bochkalar, yashiklar; markazda **maydon** (gulzor, arava); sharqda **sohil yo'li**
+    (uzun yo'lak, 51 m ochiq); orasida 4 m li tor ko'chalar. Uylar 7 m va 5 m, oq suvoq, cherepitsa tom plitasi (0.3 m); omborlar
+    6 m suvoq. Darcha va eshiklar — faqat vizual (`collision: false`, 8 sm, devorga yopishgan — test). Yer — tosh yo'l, sirt `concrete`.
+    Yurish to'ri (D-039 qoidalari): A — hujumchilar 64.4 m, himoyachilar 29.7 m; B — 57.7 / 26.7 m (nisbat 0.46 ≤ 0.75).
+    5 nishon: A saytida (zirh + dubulg'a), supada (zirh), maydonda, B saytida (zirh + dubulg'a), zaytunzorda (zirh).
+- **Sabab:** 0.10.0 da har quti alohida draw call edi (Sarob 89) — Map 2 va keyingi xaritalar bilan chiziqli o'sardi; birlashtirish
+  bir marta, yuklanganda, o'yin sikliga xarajatsiz. Sohil uchun zinapoya boshqa yo'nalishda va tom ko'rinishi kerak edi — umumiy
+  yordamchilar, qo'lda koordinata emas (D-039 usuli).
+- **Rad etilgan:** `InstancedMesh` — qutilar o'lchami har xil va UV dunyo koordinatasida, instancing uchun shader o'zgarishi kerak;
+  birlashtirish soddaroq va yetarli. Butun xaritani bitta mesh qilish — ko'rinishlar har xil material. Qiya (ikki tomonli) tom —
+  tomga chiqib bo'lmaydi (D-039 qoidasi), ko'chadan plita yetarli ko'rinadi, aylantirilgan quti yurish to'rini ehtiyotkor qiladi.
+  Darchalarga collision — devordan 8 sm chiqqan to'siq kapsulani ilib qoladi.
+- **Cheklov:** birlashtirilgan guruh bitta frustum culling birligi — ekrandan tashqaridagi uchburchaklar ham GPU'ga ketadi (xarita
+  kichik: Sohil ~2.5 ming cho'qqi). Xarita o'zgarmas deb hisoblanadi; buziladigan/harakatlanuvchi buyumlar alohida mesh bo'ladi.
+- **Himoya:** `mapMesh.test.ts` (7: har xaritada guruhlar, har ko'rinadigan quti bir marta, cho'qqilar soni, chegaralar, aylanish,
+  UV, yer soya tashlamaydi), `mapBuild.test.ts` (+6: tom plitasi, 4 yo'nalish — old qirra, ramp tekisligi, normal), `maps.test.ts`
+  (+8 Sohil: registr/validator, yo'llar, balans, sohil yo'li, tor ko'chalar, nishonlar, tom qoidasi, tom plitalari, darchalar),
+  runtime integratsiya testlari (+5, real Rapier: spawn, sohil yo'li → A, mid → B, supaga sharqqa zinapoya, A va B ga bomba),
+  `check:node` (Sohil validatori), e2e (+7). Mutatsiyalar qizil: aylanish e'tiborsiz, soya bayrog'i e'tiborsiz, ko'rinmas quti
+  kiritilsa (3/3); sharq og'ishi teskari (1 test), iz o'qlari almashsa (5 test); eshik noto'g'ri tomonda, `h` blokda tom yo'q, sohil
+  yo'lida yashik (3/3); runtime — zinapoya og'ishi teskari, sohil yo'li to'silsa ("stuck at … z 14.87") (2/2).

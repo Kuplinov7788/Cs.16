@@ -484,3 +484,44 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
   `test:e2e:dev` 118/118 (dev server to'xtatilib, qayta ishga tushirildi: `/`, `/play?map=sarob`, `/play?mode=rounds&map=sarob` 200).
 - Avtomatik tekshirilmagan: Sarob'ning o'yin hissi (ko'rish chiziqlari, saytlar orasidagi aylanish vaqti, yashiklar joyi) — bot'lar
   (Phase 5) bilan va qo'lda o'ynab baholanadi; past quvvatli qurilmada FPS (draw call headless swiftshader'da o'lchangan).
+
+## S-009 · 2026-12-17 · TASK 015 — Map 2 "Sohil" va performance (0.11.0)
+
+### Q-041 — Boshlash asosi
+- Qonun bo'yicha 12 ta hujjat to'liq o'qildi (sessiya boshida va har siqilishdan keyin qaytadan — hook, D-036).
+- Foydalanuvchi: **"nima ishlar qoldi"** → `task.md` dan javob; **"va menga run qlib ber"** → dev server ishlab turgan edi, `/`,
+  `/play?map=sarob`, `/play?mode=rounds&map=sarob` 200, brauzerda ochildi.
+- Foydalanuvchi: **"xali ochiq tasklar bor shularni qlishni boshla va audio xam qoshish kerak boladi taskga qoshib qoy undan keyin
+  qirollarni barchasini qoshib qoyishing kerak boladi"** → talqin: navbat **TASK 015** (ochiq task) → **TASK 016 ovoz** (yangi,
+  `task.md` ga qo'shildi; Phase 8 dagi "Ovoz" oldinga olindi) → **TASK 017 barcha qurollar** (yangi) → Phase 5.
+- Texnik tanlovlar o'zimniki (D-040): geometriyani birlashtirish (instancing emas), Sohil layout'i, zinapoya/tom yordamchilari.
+
+### Q-042 — Natija
+- Commit'lar: `207c87a` (015.1 birlashtirilgan mesh'lar), `7e3cdd1` (015.2 ko'rinishlar, `stairs`/tom plitasi, Sohil, testlar,
+  teksturalar, matnlar), `84a0365` (015.3 runtime testlari), `0b5ae74` (015.4 e2e), release.
+- **Performance (o'lchov, headless Chrome, spawn'da, WebGL `draw*` sanaldi):** Training Yard **45 → 24**, Sarob **89 → 29**, Sohil
+  **30** draw call/kadr. Sarob spawn skrinshoti 0.10.0 dagi `23-sarob-spawn.png` bilan bir xil (soya va teksturalar buzilmagan).
+  Konsolda xato yo'q.
+- **Sohil:** 104 solid (103 ko'rinadigan; 28 bino qutisi ASCII rejadan, 22 tom plitasi, 18 darcha/eshik), 8 ko'rinish. Validator
+  `[]` (test va `check:node`). Yurish to'ri: A — hujumchilar 64.4 m / himoyachilar 29.7 m, B — 57.7 / 26.7 m; sohil yo'li 51 m ochiq.
+- **Real fizika (runtime, Rapier):** spawn tosh yo'lda, yuz shimolga, 5 nishon, sayt belgilari yerda; sohil yo'li → A va mid → B
+  yugurib (har soniyada ≥ 1 m — qotmaydi; A 12–25 s, B 8–20 s); supaga sharqqa zinapoya ≥ 1.95 m; A va B ga bomba (yerda).
+- **Brauzer (probe va e2e):** menyuda Sohil → `/play?map=sohil`, `/play?mode=rounds&map=sohil`, tavsif; spawn'dan mid va sharqiy
+  tor ko'cha orqali A ga sichqoncha bilan yurish (12.7 s `next start`, 18.1 s `next dev`), bomba A ga qo'yildi ("BOMBA QO'YILDI —
+  A sayti", +$250). Probe turlari (mid → B, sohil yo'li → A, supa) — har `walkTo` muvaffaqiyatli, konsolda xato yo'q.
+- **Mutatsiyalar (hammasi qizil):** mesh — aylanish e'tiborsiz, soya bayrog'i e'tiborsiz, ko'rinmas quti kiritilsa (3/3); zinapoya —
+  sharq og'ishi teskari (1 test), iz o'qlari almashsa (5 test); Sohil to'r testlari — eshik noto'g'ri tomonda, `h` blokda tom yo'q,
+  sohil yo'lida yashik (3/3); runtime — zinapoya og'ishi teskari, sohil yo'li to'silsa ("stuck at … z 14.87") (2/2).
+- **O'z xatolarim (test, probe va skrinshot bilan topildi, commit'dan oldin tuzatildi):** mesh testi Float32 cho'qqilarni 9 xona
+  aniqlikda solishtirgan → 6 xona; sohil yo'li konteyner va past devor ustidan o'tgan, metall yashik yo'l nuqtasida turgan, `door-b`
+  teskari tomonda, maydon belgisi gulzor ichida — joylari o'zgartirildi; skrinshotda omborlar qoya bilan bir xil tosh bo'lib
+  qo'shilib ketgan → omborlar suvoq. E2E birinchi ishga tushirishda "sirt" `null` — o'yinchi birinchi kirganda match qayta boshlanadi
+  (D-034) va sirt keyingi tick'da o'qiladi → tekshiruv kutadi (o'yin xatosi emas).
+- Skrinshotlar ko'rildi: probe — spawn (oq devor, cherepitsa, ko'k darcha), mid ko'chasi, maydon, B (juvoz, nishon), sohil yo'li,
+  bandargoh (konteyner), A (supa, zinapoya); e2e — `25-main-menu-sohil` (v0.11, tavsif), `26-sohil-spawn`, `27-sohil-site-a`
+  (banner, supa, zinapoya).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 140 fayl, typecheck + scripts, 382 test: web 126, shared 40, game-logic 170,
+  game-physics 46; `test:hooks` 11/11, `check:node` — training, sarob, sohil validatordan, build), lint 0, `test:e2e` 125/125,
+  `test:e2e:dev` 125/125 (dev server to'xtatilib, qayta ishga tushirildi: `/`, `/play?mode=rounds&map=sohil` 200).
+- Avtomatik tekshirilmagan: Sohil'ning o'yin hissi (tor ko'chalardagi ko'rish chiziqlari, supa ustidagi pozitsiya, sohil yo'li
+  uzunligi) — bot'lar bilan va qo'lda o'ynab; past quvvatli GPU'da FPS (o'lchov headless swiftshader'da).

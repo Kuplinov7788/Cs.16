@@ -220,7 +220,7 @@
 ## Phase 4 — Maps
 > 2026-12-17: Phase 4 bo'linishi — foydalanuvchi "davom et ishni barcha codelarni oqib chiqgan xolda" dedi (S-007), `next-session.md`
 > dagi taklif qabul qilindi deb talqin qilindi (S-002, S-006 dagidek): TASK 013 format + tanlash, TASK 014 Map 1, TASK 015 Map 2 +
-> performance. Bot'lar (Phase 5) — keyin.
+> performance. Bot'lar (Phase 5) — keyin. S-009: foydalanuvchi navbatni belgiladi — 015 → **016 ovoz** → **017 barcha qurollar**, keyin Phase 5.
 
 ### TASK 013 — Xarita formati kengaytmasi va xarita tanlash
 > ✅ 0.9.0 (2026-12-17). Qaror: D-038. Bosh menyuda xarita tanlanadi, `/play?map=<id>`; Training Yard'da ikkala tomon va B sayti.
@@ -252,18 +252,20 @@
       draw call o'lchovi ikkala xaritada (Training Yard 45, Sarob 89 — TASK 015 uchun bazaviy), skrinshotlar — `6231276`
 - [x] 014.5 Hujjatlar, 0.10.0 — 353 test, e2e 118/118 ikkala rejimda
 
-### TASK 015 — Map 2 va performance
-> 2026-12-17 (S-009): foydalanuvchi "xali ochiq tasklar bor shularni qilishni boshla" dedi → navbatdagi TASK 015. Bazaviy o'lchov
-> (0.10.0, e2e, spawn'da, headless Chrome): Training Yard 45, Sarob 89 draw call/kadr.
-- [ ] 015.1 Performance: xaritaning statik qutilari bir xil ko'rinish (`look`) va soya bo'yicha bitta mesh'ga birlashtiriladi (world-UV
+### TASK 015 — Map 2 **Sohil** va performance
+> ✅ 0.11.0 (2026-12-17, S-009): foydalanuvchi "xali ochiq tasklar bor shularni qilishni boshla" dedi → navbatdagi TASK 015. Qaror: D-040.
+> Bazaviy o'lchov (0.10.0, e2e, spawn'da, headless Chrome): Training Yard 45, Sarob 89 draw call/kadr → 0.11.0: 24 / 29, Sohil 30.
+- [x] 015.1 Performance: xaritaning statik qutilari bir xil ko'rinish (`look`) va soya bo'yicha bitta mesh'ga birlashtiriladi (world-UV
       saqlanadi, aylantirilgan qutilar ham); sof modul + test (cho'qqilar soni, chegaralar, ko'rinmas quti yo'q); e2e'da yangi o'lchov
-      va qat'iyroq chegara; statik shadow map (D-027) buzilmaydi
-- [ ] 015.2 `shared` + `game-logic`: Map 2 uchun yangi ko'rinishlar (oq suvoq, cherepitsa, tosh yo'l, bo'yalgan darcha); zinapoya istalgan
-      yo'nalishda (`stairs`); Map 2 — original "O'rta yer dengizi qishlog'i" ASCII rejadan, 2 sayt, 5 + 5 spawn, nishonlar; testlar
-      (validator, yo'llar, himoyachilar ≤ 3/4, tom qoidasi)
-- [ ] 015.3 Web: teksturalar, `uz.maps`, nishon nomlari; runtime integratsiya testlari (real Rapier: yo'llar, zinapoya, A va B ga bomba)
-- [ ] 015.4 E2E: menyuda Map 2, spawn'dan saytga yurib bomba qo'yish, draw call uchala xaritada, skrinshotlar
-- [ ] 015.5 Hujjatlar, 0.11.0
+      va qat'iyroq chegara (400 → 50); statik shadow map (D-027) buzilmaydi — `207c87a`
+- [x] 015.2 `shared` + `game-logic`: yangi ko'rinishlar (oq suvoq, cherepitsa, tosh yo'l, bo'yalgan darcha); zinapoya istalgan yo'nalishda
+      (`stairs`), reja blokiga tom plitasi (`roof`); Map 2 **Sohil** — original qirg'oq qishlog'i ASCII rejadan, 2 sayt, 5 + 5 spawn, 5 nishon;
+      testlar (validator, yo'llar, himoyachilar ≤ 3/4, tor ko'chalar, tom qoidasi, tom plitalari, darchalar devorda) — `7e3cdd1`
+- [x] 015.3 Web: teksturalar, `uz.maps.sohil`, nishon nomlari; runtime integratsiya testlari (real Rapier: sohil yo'li → A, mid → B,
+      yuk supasiga sharqqa zinapoya, A va B ga bomba) — `84a0365` (teksturalar va matnlar `7e3cdd1` da)
+- [x] 015.4 E2E: menyuda Sohil, spawn'dan mid va sharqiy tor ko'cha orqali A ga yurib bomba qo'yish, draw call uchala xaritada,
+      skrinshotlar — `0b5ae74`
+- [x] 015.5 Hujjatlar, 0.11.0 — 382 test, e2e 125/125 ikkala rejimda
 
 ### TASK 016 — Ovoz (audio)
 > 2026-12-17 (S-009): foydalanuvchi "audio xam qo'shish kerak bo'ladi taskga qo'shib qo'y" dedi. Phase 8 dagi "Ovoz" bandi shu taskka
@@ -292,10 +294,11 @@
 - [x] Map format kengaytmasi (zonalar: spawn, buy zone, bombsite A/B, rotation, ramp) — TASK 013 (spawn/buy zone ikkala tomonga,
       B sayti, validator qoidalari; rotation va clip ramp avvaldan bor)
 - [x] Map 1: original "cho'l shaharchasi" (2 bombsite, mid, uzun yo'lak) — layout original (D-009) — TASK 014 **Sarob** (D-039)
-- [ ] Map 2: original "O'rta yer dengizi qishlog'i" (tor ko'chalar, 2 bombsite) — layout original
+- [x] Map 2: original "O'rta yer dengizi qishlog'i" (tor ko'chalar, 2 bombsite) — layout original — TASK 015 **Sohil** (D-040)
 - [ ] Bot navigatsiya grafi (waypoint/navmesh) har xarita uchun
 - [x] Map yuklash/tanlash UI — TASK 013 (bosh menyu, `/play?map=<id>`)
-- [ ] Performance: instancing, static geometry birlashtirish
+- [x] Performance: static geometry birlashtirish — TASK 015 (bir xil ko'rinish → bitta mesh; draw call 45/89 → 24/29). Instancing kerak
+      bo'lmadi: xarita statik, birlashtirish yetarli (D-040)
 
 ## Phase 5 — Bot AI
 - [ ] Navigatsiya (A* waypoint grafida)

@@ -4,6 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-17 — TASK 015: Map 2 "Sohil" va performance (D-040)
+### Added
+- **Sohil** — original qirg'oq qishlog'i (bosh menyuda tanlanadi, `/play?mode=rounds&map=sohil`): hujumchilar janubda, himoyachilar
+  shimolda. **A** — bandargoh (zinapoyali 2 m yuk supasi, konteyner), **B** — zaytun hovlisi (juvoz, bochkalar), markazda maydon,
+  sharqda uzun sohil yo'li, orasida tor ko'chalar. Oq suvoqli uylar, cherepitsa tomlar, ko'k darcha va eshiklar, tosh yo'l.
+  5 ta himoyachi nishon, har birining o'z nomi.
+- Yangi teksturalar: oq suvoq, cherepitsa, tosh yo'l, bo'yalgan taxta.
+- Xarita yordamchilari: zinapoya istalgan yo'nalishda, reja blokiga tom plitasi.
+- Testlar 353 → 382, e2e 118 → 125 (Sohil menyuda, spawn'dan A ga yurib bomba qo'yish, draw call uchala xaritada).
+### Changed
+- **Performance:** xarita bir xil ko'rinishdagi qutilar bitta mesh qilib chiziladi — draw call/kadr Training Yard 45 → 24,
+  Sarob 89 → 29 (Sohil 30); ko'rinish va soyalar o'zgarmadi. E2E chegarasi 400 → 50.
+- `task.md`: yangi TASK 016 (ovoz) va TASK 017 (barcha qurollar) — foydalanuvchi navbati; menyu matnlari v0.11.
+
 ## [0.10.0] — 2026-12-17 — TASK 014: Map 1 "Sarob" (D-039)
 ### Added
 - **Sarob** — original cho'l shaharchasi (bosh menyuda tanlanadi, `/play?mode=rounds&map=sarob`): hujumchilar janubi-g'arbda,
