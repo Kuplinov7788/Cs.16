@@ -9,8 +9,22 @@ export const SURFACE_MATERIALS: readonly SurfaceMaterial[] = ['sand', 'concrete'
 /**
  * Visual look of a solid (renderer picks texture/material). Independent of `surface`.
  * `adobe` — sun-dried mud brick (desert houses), `cloth` — striped market awning (TASK 014).
+ * `whitewash` — lime-washed white wall, `roofTile` — terracotta roof tiles, `cobble` — cobblestone paving,
+ * `shutter` — painted wooden shutter or door (coastal village, TASK 015).
  */
-export type SolidLook = 'sand' | 'plaster' | 'concrete' | 'woodCrate' | 'metalCrate' | 'stone' | 'adobe' | 'cloth';
+export type SolidLook =
+  | 'sand'
+  | 'plaster'
+  | 'concrete'
+  | 'woodCrate'
+  | 'metalCrate'
+  | 'stone'
+  | 'adobe'
+  | 'cloth'
+  | 'whitewash'
+  | 'roofTile'
+  | 'cobble'
+  | 'shutter';
 
 /** Axis-aligned (optionally rotated) box solid. Pure data, shared by renderer, physics and server. */
 export interface MapBox {

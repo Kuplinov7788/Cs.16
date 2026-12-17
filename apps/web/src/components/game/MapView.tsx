@@ -16,6 +16,10 @@ const ROUGHNESS: Readonly<Record<SolidLook, number>> = {
   metalCrate: 0.55,
   adobe: 0.97,
   cloth: 1,
+  whitewash: 0.9,
+  roofTile: 0.85,
+  cobble: 0.95,
+  shutter: 0.7,
 };
 
 const METALNESS: Readonly<Record<SolidLook, number>> = {
@@ -27,6 +31,10 @@ const METALNESS: Readonly<Record<SolidLook, number>> = {
   metalCrate: 0.35,
   adobe: 0,
   cloth: 0,
+  whitewash: 0,
+  roofTile: 0,
+  cobble: 0,
+  shutter: 0,
 };
 
 interface MapResources {

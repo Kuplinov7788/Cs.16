@@ -5,6 +5,7 @@ import {
   MAPS,
   MAP_IDS,
   SAROB_LANDMARKS as S,
+  SOHIL_LANDMARKS as K,
   TRAINING_GROUND_LANDMARKS as L,
   getMapDefinition,
   isMapId,
@@ -272,7 +273,7 @@ describe('Sarob — Map 1 (TASK 014, D-039)', () => {
   };
 
   it('is a rounds map listed after Training Yard: sites A and B, five spawns and a buy zone per side, five targets', () => {
-    expect(MAP_IDS).toEqual(['training', 'sarob']);
+    expect(MAP_IDS.indexOf('sarob')).toBe(1);
     expect(supportsRounds(map)).toBe(true);
     expect(sites.map((s) => s.id)).toEqual(['A', 'B']);
     expect(spawnsFor(map, 'attack')).toHaveLength(5);
@@ -334,6 +335,127 @@ describe('Sarob — Map 1 (TASK 014, D-039)', () => {
       for (const p of props.filter((p) => near(p, b, 1))) {
         expect(roof - (p.center.y + p.size.y / 2), `${p.id} by ${b.id}`).toBeGreaterThan(jump + 0.3);
       }
+    }
+  });
+});
+
+describe('Sohil — Map 2 (TASK 015)', () => {
+  const map = getMapDefinition('sohil');
+  const grid = buildFloorGrid(map);
+  const sites = map.bombsites ?? [];
+  const site = (id: string) => sites.find((s) => s.id === id)!;
+  const reach = (from: Vec3) => {
+    const dist = walkDistances(grid, from);
+    return { dist, toSite: (id: string) => distanceToArea(grid, dist, site(id)) };
+  };
+  const isBuilding = (s: MapBox) => /^(cliff|house|low-house|warehouse)-/.test(s.id);
+
+  it('is a rounds map listed after Sarob: sites A and B, five spawns and a buy zone per side, five targets', () => {
+    expect(MAP_IDS).toEqual(['training', 'sarob', 'sohil']);
+    expect(supportsRounds(map)).toBe(true);
+    expect(sites.map((s) => s.id)).toEqual(['A', 'B']);
+    expect(spawnsFor(map, 'attack')).toHaveLength(5);
+    expect(spawnsFor(map, 'defense')).toHaveLength(5);
+    expect(map.buyZones?.map((z) => z.team)).toEqual(['attack', 'defense']);
+    expect(map.targets).toHaveLength(5);
+    expect(validateMapDefinition(map)).toEqual([]);
+  });
+
+  it('every spawn of both sides walks to both sites on the ground', () => {
+    for (const spawn of map.spawns) {
+      expect(isFree(grid, spawn.position), JSON.stringify(spawn.position)).toBe(true);
+      const r = reach(spawn.position);
+      for (const s of sites) expect(r.toSite(s.id), `${spawn.team} ${JSON.stringify(spawn.position)} → ${s.id}`).toBeLessThan(Infinity);
+    }
+  });
+
+  it('the defenders reach each site well before the attackers (at most 3/4 of the way), the attackers walk over 50 m', () => {
+    const attack = reach(K.attackSpawn);
+    const defense = reach(K.defenseSpawn);
+    for (const id of ['A', 'B']) {
+      const t = attack.toSite(id);
+      const d = defense.toSite(id);
+      expect(d, `${id}: defenders ${d.toFixed(1)} m, attackers ${t.toFixed(1)} m`).toBeLessThan(0.75 * t);
+      expect(t).toBeGreaterThan(50);
+    }
+  });
+
+  it('the quay road is one open lane of more than 40 m to the harbour; the waypoints of both routes are on the floor', () => {
+    const [, laneSouth, laneNorth] = K.quayRoute;
+    for (let z = laneSouth!.z; z >= laneNorth!.z; z -= grid.cell) expect(isFree(grid, { x: laneSouth!.x, z }), `z ${z}`).toBe(true);
+    expect(laneSouth!.z - laneNorth!.z).toBeGreaterThan(40);
+    for (const wp of [...K.quayRoute, ...K.midRoute, K.siteA, K.siteB, K.plaza, K.deckStairsBottom]) expect(isFree(grid, wp), JSON.stringify(wp)).toBe(true);
+  });
+
+  it('the streets are narrow: every plan street is one 4 m cell wide (a lane, not a square)', () => {
+    // Mid street, west street and the quay road: walls on both sides, 4 m apart.
+    for (const [x, z] of [[2, 14], [-30, 8], [30, 6]] as const) {
+      expect(isFree(grid, { x, z }), `${x},${z}`).toBe(true);
+      expect(isFree(grid, { x: x - 2.1, z }), `${x - 2.1},${z}`).toBe(false);
+      expect(isFree(grid, { x: x + 2.1, z }), `${x + 2.1},${z}`).toBe(false);
+    }
+  });
+
+  it('the attackers can walk up to every target on the ground (the deck one by the stairs — runtime test)', () => {
+    const attack = reach(K.attackSpawn);
+    const ground = (map.targets ?? []).filter((t) => t.position.y === 0);
+    expect(ground.map((t) => t.id)).toEqual(['sohil-a-site', 'sohil-mid', 'sohil-b-site', 'sohil-b-yard']);
+    for (const t of ground) expect(attack.dist[cellOf(grid, t.position)], t.id).toBeLessThan(Infinity);
+    const deck = map.solids.find((s) => s.id === 'deck')!;
+    const onDeck = map.targets!.find((t) => t.id === 'sohil-a-deck')!;
+    expect(onDeck.position.y).toBe(deck.center.y + deck.size.y / 2);
+    expect(K.deckTop.y).toBe(onDeck.position.y);
+  });
+
+  it('no roof is within jumping reach: whatever stands next to a building is lower by more than a jump', () => {
+    const jump = DEFAULT_MOVEMENT_CONFIG.jumpHeight;
+    const buildings = map.solids.filter(isBuilding);
+    const props = map.solids.filter((s) => !isBuilding(s) && s.id !== 'ground' && s.collision !== false && s.visible !== false);
+    const near = (a: MapBox, b: MapBox, gap: number) =>
+      (['x', 'z'] as const).every((axis) => Math.abs(a.center[axis] - b.center[axis]) <= (a.size[axis] + b.size[axis]) / 2 + gap);
+    expect(buildings.length).toBeGreaterThan(20);
+    for (const b of buildings) {
+      const roof = b.center.y + b.size.y / 2;
+      expect(roof, b.id).toBeGreaterThan(DEFAULT_MAP_RULES.minObstacleHeight + jump * 2);
+      for (const p of props.filter((p) => near(p, b, 1))) {
+        expect(roof - (p.center.y + p.size.y / 2), `${p.id} by ${b.id}`).toBeGreaterThan(jump + 0.3);
+      }
+    }
+  });
+
+  it('every house wears a tiled roof of its own footprint; the cliff wall and the warehouses do not', () => {
+    const houses = map.solids.filter((s) => /^(house|low-house)-\d+-\d+$/.test(s.id));
+    expect(houses.length).toBeGreaterThan(10);
+    for (const house of houses) {
+      const roof = map.solids.find((s) => s.id === `${house.id}-roof`);
+      expect(roof?.look, house.id).toBe('roofTile');
+      expect(roof!.center.y - roof!.size.y / 2).toBeCloseTo(house.center.y + house.size.y / 2, 9);
+      expect([roof!.center.x, roof!.center.z, roof!.size.x, roof!.size.z]).toEqual([house.center.x, house.center.z, house.size.x, house.size.z]);
+    }
+    expect(map.solids.filter((s) => s.look === 'roofTile')).toHaveLength(houses.length);
+    expect(map.solids.some((s) => /^(cliff|warehouse)-.*-roof$/.test(s.id))).toBe(false);
+  });
+
+  it('doors and shutters are decoration hung on a house wall: no collider, back flush with the wall, within it', () => {
+    const shutters = map.solids.filter((s) => s.look === 'shutter');
+    expect(shutters.length).toBeGreaterThan(10);
+    const walls = map.solids.filter((s) => isBuilding(s) && !s.id.endsWith('-roof'));
+    for (const sh of shutters) {
+      expect(sh.collision, sh.id).toBe(false);
+      const thin = sh.size.x < sh.size.z ? 'x' : 'z';
+      const along = thin === 'x' ? 'z' : 'x';
+      const hung = walls.some((w) =>
+        [-1, 1].some((side) => {
+          const face = w.center[thin] + (side * w.size[thin]) / 2;
+          const back = sh.center[thin] - (side * sh.size[thin]) / 2;
+          return (
+            Math.abs(face - back) < 1e-9 &&
+            Math.abs(sh.center[along] - w.center[along]) + sh.size[along] / 2 <= w.size[along] / 2 + 4 && // may span two houses in a row
+            sh.center.y + sh.size.y / 2 <= w.center.y + w.size.y / 2
+          );
+        }),
+      );
+      expect(hung, sh.id).toBe(true);
     }
   });
 });

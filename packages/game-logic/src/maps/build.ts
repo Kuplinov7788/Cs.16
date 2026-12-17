@@ -8,6 +8,11 @@ export interface LayoutBlock {
   readonly height: number;
   readonly look: SolidLook;
   readonly surface: SurfaceMaterial;
+  /**
+   * A roof slab of another look on top of every box of this block, the same footprint (TASK 015: tiled roofs). Id
+   * `<box id>-roof`. Same footprint, so neighbouring slabs of one block meet without overlapping (no z-fighting).
+   */
+  readonly roof?: { readonly look: SolidLook; readonly thickness: number };
 }
 
 /**
@@ -53,30 +58,49 @@ export const layoutSolids = (plan: LayoutPlan): MapBox[] => {
       while (r + h < plan.rows.length && spanRepeats(r + h)) h++;
       for (let rr = r; rr < r + h; rr++) for (let k = 0; k < w; k++) used[rr]![c + k] = true;
       const block = plan.blocks[ch]!;
+      const id = `${block.prefix}-${r}-${c}`;
+      const x = plan.originX + (c + w / 2) * plan.cell;
+      const z = plan.originZ + (r + h / 2) * plan.cell;
       boxes.push({
-        id: `${block.prefix}-${r}-${c}`,
-        center: {
-          x: plan.originX + (c + w / 2) * plan.cell,
-          y: block.height / 2,
-          z: plan.originZ + (r + h / 2) * plan.cell,
-        },
+        id,
+        center: { x, y: block.height / 2, z },
         size: { x: w * plan.cell, y: block.height, z: h * plan.cell },
         surface: block.surface,
         look: block.look,
       });
+      if (block.roof) {
+        boxes.push({
+          id: `${id}-roof`,
+          center: { x, y: block.height + block.roof.thickness / 2, z },
+          size: { x: w * plan.cell, y: block.roof.thickness, z: h * plan.cell },
+          surface: block.surface,
+          look: block.roof.look,
+        });
+      }
     }
   });
   return boxes;
 };
 
-/** A flight of stairs that climbs towards −Z, built the way the genre does it (D-023). */
-export interface StairsSpec {
+/** Which way a flight of stairs climbs: north is −Z, east is +X (D-008). */
+export type StairsClimb = 'north' | 'south' | 'east' | 'west';
+
+const CLIMB: Readonly<Record<StairsClimb, { readonly dx: number; readonly dz: number }>> = {
+  north: { dx: 0, dz: -1 },
+  south: { dx: 0, dz: 1 },
+  east: { dx: 1, dz: 0 },
+  west: { dx: -1, dz: 0 },
+};
+
+/** A flight of stairs, built the way the genre does it (D-023). */
+export interface StairsFlight {
   /** Ids: `<id>-1` … `<id>-<steps>` for the steps, `<id>-clip` for the ramp. */
   readonly id: string;
-  /** Centre X of the flight. */
+  readonly climb: StairsClimb;
+  /** The middle of the lowest step's front edge, on the ground: the flight climbs from here. */
   readonly x: number;
-  /** Z of the front edge of the lowest step (the flight climbs from here towards −Z). */
-  readonly zFront: number;
+  readonly z: number;
+  /** Across the climb, m. */
   readonly width: number;
   /** Height of the top step (= the floor it leads to), m. */
   readonly rise: number;
@@ -92,38 +116,51 @@ const CLIP_THICKNESS = 0.2;
 /**
  * Visual steps plus an invisible clip ramp through their front edges (D-023): Rapier's autostep hitches on every
  * step (BR-003), the ramp carries the player smoothly. Only the top step (flush with the floor above) collides.
+ * Built for a climb towards −Z and turned to `climb` (TASK 015): the ramp tilts about X for north/south, about Z for
+ * east/west, so its high end is always the far one.
  */
-export const stairsNorth = (spec: StairsSpec): MapBox[] => {
-  const riser = spec.rise / spec.steps;
-  const steps: MapBox[] = Array.from({ length: spec.steps }, (_, i) => {
+export const stairs = (flight: StairsFlight): MapBox[] => {
+  const { dx, dz } = CLIMB[flight.climb];
+  const alongX = dx !== 0;
+  /** A point `along` metres from the front edge in the climb direction. */
+  const at = (along: number, y: number) => ({ x: flight.x + dx * along, y, z: flight.z + dz * along });
+  const footprint = (depth: number, height: number) =>
+    alongX ? { x: depth, y: height, z: flight.width } : { x: flight.width, y: height, z: depth };
+  const riser = flight.rise / flight.steps;
+  const steps: MapBox[] = Array.from({ length: flight.steps }, (_, i) => {
     const step = i + 1;
     const height = step * riser;
     return {
-      id: `${spec.id}-${step}`,
-      center: { x: spec.x, y: height / 2, z: spec.zFront - (step - 0.5) * spec.tread },
-      size: { x: spec.width, y: height, z: spec.tread },
-      surface: spec.surface,
-      look: spec.look,
-      collision: step === spec.steps,
+      id: `${flight.id}-${step}`,
+      center: at((step - 0.5) * flight.tread, height / 2),
+      size: footprint(flight.tread, height),
+      surface: flight.surface,
+      look: flight.look,
+      collision: step === flight.steps,
     };
   });
   // From the ground one tread in front of the first step up to the top step's front edge: the line through every
-  // step's front top edge.
-  const run = spec.steps * spec.tread;
-  const angle = Math.atan2(spec.rise, run);
-  const start = spec.zFront + spec.tread;
+  // step's front top edge. The box hangs below that line by its thickness.
+  const run = flight.steps * flight.tread;
+  const angle = Math.atan2(flight.rise, run);
+  const tilt = { north: { x: angle, y: 0, z: 0 }, south: { x: -angle, y: 0, z: 0 }, east: { x: 0, y: 0, z: angle }, west: { x: 0, y: 0, z: -angle } }[
+    flight.climb
+  ];
   const clip: MapBox = {
-    id: `${spec.id}-clip`,
-    center: {
-      x: spec.x,
-      y: spec.rise / 2 - (CLIP_THICKNESS / 2) * Math.cos(angle),
-      z: start - run / 2 - (CLIP_THICKNESS / 2) * Math.sin(angle),
-    },
-    size: { x: spec.width, y: CLIP_THICKNESS, z: Math.hypot(spec.rise, run) + 0.05 },
-    rotation: { x: angle, y: 0, z: 0 },
-    surface: spec.surface,
-    look: spec.look,
+    id: `${flight.id}-clip`,
+    center: at(run / 2 - flight.tread + (CLIP_THICKNESS / 2) * Math.sin(angle), flight.rise / 2 - (CLIP_THICKNESS / 2) * Math.cos(angle)),
+    size: footprint(Math.hypot(flight.rise, run) + 0.05, CLIP_THICKNESS),
+    rotation: tilt,
+    surface: flight.surface,
+    look: flight.look,
     visible: false,
   };
   return [...steps, clip];
 };
+
+/** A flight that climbs towards −Z (TASK 014), `zFront` the lowest step's front edge. */
+export interface StairsSpec extends Omit<StairsFlight, 'climb' | 'z'> {
+  readonly zFront: number;
+}
+
+export const stairsNorth = ({ zFront, ...spec }: StairsSpec): MapBox[] => stairs({ ...spec, climb: 'north', z: zFront });

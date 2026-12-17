@@ -1,10 +1,12 @@
 import type { MapDefinition } from '@tactical/shared';
 import { SAROB } from './sarob.ts';
+import { SOHIL } from './sohil.ts';
 import { TRAINING_GROUND } from './trainingGround.ts';
 
 export * from './build.ts';
 export * from './queries.ts';
 export * from './sarob.ts';
+export * from './sohil.ts';
 export * from './trainingGround.ts';
 export * from './validateMap.ts';
 
@@ -12,6 +14,7 @@ export * from './validateMap.ts';
 export const MAPS = {
   training: TRAINING_GROUND,
   sarob: SAROB,
+  sohil: SOHIL,
 } as const satisfies Record<string, MapDefinition>;
 
 export type MapId = keyof typeof MAPS;

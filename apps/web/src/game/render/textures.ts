@@ -25,6 +25,10 @@ export const TEXTURE_TILE_METERS: Readonly<Record<SolidLook, number>> = {
   metalCrate: 1,
   adobe: 2.5,
   cloth: 2,
+  whitewash: 2,
+  roofTile: 1.5,
+  cobble: 2,
+  shutter: 1,
 };
 
 const mulberry32 = (seed: number) => () => {
@@ -149,6 +153,70 @@ const painters: Record<SolidLook, (ctx: CanvasRenderingContext2D, rand: () => nu
       }
     }
   },
+  whitewash: (ctx, rand) => {
+    // Lime-washed wall: near white with a cool tint, uneven brush patches and a few hairline cracks.
+    noiseFill(ctx, [236, 234, 226], 10, 2, rand);
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = '#8f9aa6';
+    for (let i = 0; i < 10; i++) ctx.fillRect(rand() * SIZE, rand() * SIZE, 8 + rand() * 18, 4 + rand() * 10);
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = '#9a9488';
+    for (let i = 0; i < 3; i++) {
+      let x = rand() * SIZE;
+      let y = rand() * SIZE;
+      for (let k = 0; k < 10; k++) {
+        ctx.fillRect(x, y, 1, 2);
+        x += Math.round((rand() - 0.5) * 3);
+        y += 2;
+      }
+    }
+    ctx.globalAlpha = 1;
+  },
+  roofTile: (ctx, rand) => {
+    // Terracotta tiles: rows of rounded tiles, a shadow under each row, joints offset row to row.
+    noiseFill(ctx, [176, 84, 52], 18, 2, rand);
+    const rows = 8;
+    const h = SIZE / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = r * h;
+      ctx.fillStyle = 'rgba(92,36,20,0.6)';
+      ctx.fillRect(0, y + h - 3, SIZE, 3);
+      ctx.fillStyle = 'rgba(232,150,104,0.35)';
+      ctx.fillRect(0, y + 1, SIZE, 2);
+      const offset = r % 2 ? h / 2 : 0;
+      ctx.fillStyle = 'rgba(92,36,20,0.45)';
+      for (let c = 0; c <= rows; c++) ctx.fillRect(offset + c * h, y, 2, h);
+    }
+  },
+  cobble: (ctx, rand) => {
+    // Cobblestones: rounded grey-beige stones in loose rows, dark joints between them.
+    ctx.fillStyle = '#6f675c';
+    ctx.fillRect(0, 0, SIZE, SIZE);
+    const rows = 8;
+    const h = SIZE / rows;
+    for (let r = 0; r < rows; r++) {
+      let x = r % 2 ? -h / 2 : 0;
+      while (x < SIZE) {
+        const w = h * (0.8 + rand() * 0.6);
+        const shade = 150 + rand() * 40;
+        ctx.fillStyle = hex(shade, shade - 6, shade - 16);
+        ctx.fillRect(x + 2, r * h + 2, w - 3, h - 3);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fillRect(x + 3, r * h + 3, w - 6, 2);
+        x += w;
+      }
+    }
+  },
+  shutter: (ctx, rand) => {
+    // Painted wooden shutter: faded blue vertical planks, dark gaps, worn spots showing the wood.
+    noiseFill(ctx, [52, 104, 156], 16, 2, rand);
+    ctx.fillStyle = 'rgba(16,34,56,0.6)';
+    for (let i = 1; i < 6; i++) ctx.fillRect((i * SIZE) / 6, 0, 2, SIZE);
+    ctx.fillRect(0, SIZE / 3, SIZE, 3);
+    ctx.fillRect(0, (2 * SIZE) / 3, SIZE, 3);
+    ctx.fillStyle = 'rgba(150,112,70,0.7)';
+    for (let i = 0; i < 12; i++) ctx.fillRect(rand() * SIZE, rand() * SIZE, 2 + rand() * 4, 1 + rand() * 2);
+  },
 };
 
 const LOOK_SEEDS: Record<SolidLook, number> = {
@@ -160,6 +228,10 @@ const LOOK_SEEDS: Record<SolidLook, number> = {
   metalCrate: 67,
   adobe: 79,
   cloth: 83,
+  whitewash: 89,
+  roofTile: 97,
+  cobble: 101,
+  shutter: 107,
 };
 
 export const createLookTexture = (look: SolidLook, maxAnisotropy: number): Texture => {

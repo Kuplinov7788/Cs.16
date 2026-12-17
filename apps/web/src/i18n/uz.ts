@@ -10,6 +10,10 @@ const maps = {
     name: 'Sarob',
     hint: "Cho'l shaharchasi: A — shimoldagi qal'a hovlisi (minora), B — sharqdagi karvonsaroy, markazda bozor, g'arbda uzun ko'cha. 5 ta himoyachi nishon",
   },
+  sohil: {
+    name: 'Sohil',
+    hint: "Dengiz bo'yidagi qishloq, tor ko'chalar: A — bandargoh (yuk supasi), B — zaytun hovlisi (juvoz), markazda maydon, sharqda sohil yo'li. 5 ta himoyachi nishon",
+  },
 } as const satisfies Record<MapId, { readonly name: string; readonly hint: string }>;
 
 /** UI strings (Uzbek, Latin). Game code never hardcodes visible text. */
@@ -165,6 +169,11 @@ export const uz = {
       'sarob-mid': 'Bozordagi nishon',
       'sarob-b-site': 'B saytidagi nishon',
       'sarob-b-arcade': 'Ayvondagi nishon',
+      'sohil-a-site': 'Bandargohdagi nishon',
+      'sohil-a-deck': 'Yuk supasidagi nishon',
+      'sohil-mid': 'Maydondagi nishon',
+      'sohil-b-site': 'Juvoz yonidagi nishon',
+      'sohil-b-yard': 'Zaytunzordagi nishon',
     } as Readonly<Record<string, string>>,
     unknownTarget: 'Nishon',
     surfaces: {
