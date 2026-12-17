@@ -328,6 +328,9 @@ export interface DebugConfig {
   readonly targetRespawnSeconds: number;
   readonly baseFovDeg: number;
   readonly mode: GameMode;
+  /** The map being played and its spawn points (`team` null: either side), D-038. */
+  readonly mapId: string;
+  readonly spawns: readonly { readonly team: Team | null; readonly position: Vec3; readonly yaw: number }[];
   /** Match rules in rounds mode, null in free practice. */
   readonly rules: MatchRulesConfig | null;
   /** World centre of each target's head hitbox (e2e aims at it). */

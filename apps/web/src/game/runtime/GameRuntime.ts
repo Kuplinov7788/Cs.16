@@ -45,6 +45,7 @@ import {
   type SpawnPoint,
   type TargetConfig,
   type TargetSpawn,
+  type Team,
   type UserSettings,
   type Vec3,
   type WeaponDefinition,
@@ -92,6 +93,7 @@ import {
   resolveStrike,
   scopeFovDeg,
   smokeRadiusAt,
+  spawnsFor,
   stepMatch,
   stepMovement,
   stepWeapons,
@@ -148,6 +150,7 @@ export interface GameRuntimeOptions {
   readonly movement?: MovementConfig;
   readonly physics?: PhysicsConfig;
   readonly mouse?: MouseConfig;
+  /** Which of the side's spawn points the player uses (D-038), wrapped around their count. Default 0. */
   readonly spawnIndex?: number;
   /** Called about every `hudIntervalSeconds` with HUD values (keeps React renders at ~10 Hz, D-012). */
   readonly onHudUpdate?: (snapshot: HudSnapshot) => void;
@@ -254,7 +257,6 @@ export class GameRuntime {
   private readonly stepper: FixedTimestep;
   private readonly ctx: MovementContext;
   private readonly mouse: MouseConfig;
-  private readonly spawn: SpawnPoint;
   private settings: UserSettings;
   private state: PlayerMovementState;
   private previousPosition: Vec3;
@@ -333,9 +335,8 @@ export class GameRuntime {
     private readonly options: GameRuntimeOptions,
   ) {
     this.map = getMapDefinition(options.mapId);
-    const spawn = this.map.spawns[(options.spawnIndex ?? 0) % Math.max(1, this.map.spawns.length)];
-    if (!spawn) throw new Error(`Map "${this.map.id}" has no spawn points`);
-    this.spawn = spawn;
+    // Practice and round 1 of a match: the player starts with the attackers (D-034, D-038).
+    const spawn = this.spawnFor('attack');
     this.ctx = { movement: options.movement ?? DEFAULT_MOVEMENT_CONFIG, physics: physics.config };
     this.mouse = options.mouse ?? DEFAULT_MOUSE_CONFIG;
     this.settings = parseUserSettings(options.settings);
@@ -372,6 +373,19 @@ export class GameRuntime {
 
   private get bombsites(): readonly Bombsite[] {
     return this.map.bombsites ?? [];
+  }
+
+  /** The player's side: the attackers in practice, in rounds the side of the player's squad this round. */
+  private get playerTeam(): Team {
+    return this.match ? teamOfSquad(PLAYER_SQUAD, this.match) : 'attack';
+  }
+
+  /** The side's spawn point the player uses (`spawnIndex`, D-038). */
+  private spawnFor(team: Team): SpawnPoint {
+    const spawns = spawnsFor(this.map, team);
+    const spawn = spawns[(this.options.spawnIndex ?? 0) % Math.max(1, spawns.length)];
+    if (!spawn) throw new Error(`Map "${this.map.id}" has no spawn points for the ${team} side`);
+    return spawn;
   }
 
   /** The floor under each site's centre (a ray down from the top of its box; the bottom if nothing is hit). */
@@ -500,13 +514,15 @@ export class GameRuntime {
     this.respawnCount++;
   }
 
+  /** Puts the player on the own side's spawn (after a swap of sides: the other spawn, D-038). */
   private placeAtSpawn(): void {
-    this.character.teleport(this.spawn.position);
+    const spawn = this.spawnFor(this.playerTeam);
+    this.character.teleport(spawn.position);
     this.character.setStance('standing');
-    this.state = createMovementState(this.spawn.position);
-    this.previousPosition = cloneVec3(this.spawn.position);
+    this.state = createMovementState(spawn.position);
+    this.previousPosition = cloneVec3(spawn.position);
     this.previousCrouch = 0;
-    this.look = { yaw: this.spawn.yaw, pitch: 0 };
+    this.look = { yaw: spawn.yaw, pitch: 0 };
     this.lastAttackTick = null;
     this.blindStartTick = null;
     this.stepper.reset();
@@ -691,8 +707,7 @@ export class GameRuntime {
   }
 
   private buyContext(open: boolean) {
-    const team = this.match ? teamOfSquad(PLAYER_SQUAD, this.match) : 'attack';
-    return { weapons: this.weaponCtx.weapons, economy: this.economy, combat: this.combat, team, open } as const;
+    return { weapons: this.weaponCtx.weapons, economy: this.economy, combat: this.combat, team: this.playerTeam, open } as const;
   }
 
   /**
@@ -1037,6 +1052,8 @@ export class GameRuntime {
       targetRespawnSeconds: this.targetConfig.respawnSeconds,
       baseFovDeg: DEFAULT_RENDER_CONFIG.baseFovDeg,
       mode: this.mode,
+      mapId: this.map.id,
+      spawns: this.map.spawns.map((spawn) => ({ team: spawn.team ?? null, position: cloneVec3(spawn.position), yaw: spawn.yaw })),
       rules: this.match ? this.rules : null,
       targetHeads: Object.fromEntries([...this.targets].map(([id, t]) => [id, cloneVec3(t.head)])),
       bombsites: this.bombsites,

@@ -28,6 +28,7 @@ import {
   createHealthState,
   damageAtDistance,
   getMapDefinition,
+  spawnsFor,
 } from '@tactical/game-logic';
 import { GameRuntime, type GameRuntimeOptions } from './GameRuntime';
 import { LOCAL_PLAYER_ID, createBombPose, createViewmodelState, type CameraPose, type HudSnapshot, type InputSource, type KillEvent, type TargetHitEvent, type UiInput } from './types';
@@ -127,6 +128,20 @@ describe('GameRuntime on the training map (real Rapier physics)', () => {
     expect(s.position.z).toBeCloseTo(L.spawn.z, 1);
     expect(s.surface).toBe('sand');
     expect(s.stance).toBe('standing');
+  });
+
+  it("starts on an attackers' spawn: spawnIndex picks one of them and wraps around (D-038)", async () => {
+    const attack = spawnsFor(getMapDefinition('training'), 'attack');
+    for (const [index, spawn] of [[0, attack[0]!], [1, attack[1]!], [attack.length, attack[0]!]] as const) {
+      const { rt } = await setup(undefined, { spawnIndex: index });
+      const s = rt.getDebugSnapshot();
+      expect([s.position.x, s.position.z]).toEqual([expect.closeTo(spawn.position.x, 2), expect.closeTo(spawn.position.z, 2)]);
+      expect(s.yaw).toBe(spawn.yaw);
+      rt.dispose();
+    }
+    const { rt } = await setup();
+    expect(rt.getDebugConfig()).toMatchObject({ mapId: 'training' });
+    expect(rt.getDebugConfig().spawns.map((sp) => sp.team)).toEqual(['attack', 'attack', 'defense', 'defense']);
   });
 
   it('walks forward (-Z) at walk speed, sprints at run speed', async () => {
@@ -931,10 +946,13 @@ describe('GameRuntime: the bomb (TASK 011, D-035)', () => {
 
   it('in rounds the player carries the bomb in slot 5; free practice has none', async () => {
     const { rt } = await setup(undefined, { mode: 'rounds' });
-    // Site A is painted on the sand: its floor is found with a ray.
-    expect(rt.bombsiteMarkers).toEqual([{ id: 'A', x: L.bombsiteA.x, z: L.bombsiteA.z, floorY: expect.closeTo(0, 3), sizeX: 6, sizeZ: 6 }]);
+    // Site A is painted on the sand, site B on top of the ramp platform: each floor is found with a ray.
+    expect(rt.bombsiteMarkers).toEqual([
+      { id: 'A', x: L.bombsiteA.x, z: L.bombsiteA.z, floorY: expect.closeTo(0, 3), sizeX: 6, sizeZ: 6 },
+      { id: 'B', x: L.bombsiteB.x, z: L.bombsiteB.z, floorY: expect.closeTo(L.bombsiteB.y, 3), sizeX: 5, sizeZ: 5 },
+    ]);
     expect(rt.getDebugSnapshot().bomb).toMatchObject({ status: 'carried', holderId: LOCAL_PLAYER_ID, position: null, plantProgress: 0 });
-    expect(rt.getDebugConfig()).toMatchObject({ bombsites: [{ id: 'A' }], bomb: { id: ROUNDS_BOMB, slot: 5, plantSeconds: BOMB.plantSeconds, fuseSeconds: TARGET_ROUNDS_RULES.bombSeconds } });
+    expect(rt.getDebugConfig()).toMatchObject({ bombsites: [{ id: 'A' }, { id: 'B' }], bomb: { id: ROUNDS_BOMB, slot: 5, plantSeconds: BOMB.plantSeconds, fuseSeconds: TARGET_ROUNDS_RULES.bombSeconds } });
     rt.dispose();
     const practice = await setup();
     expect(practice.rt.getDebugSnapshot().bomb).toBeNull();
@@ -972,6 +990,26 @@ describe('GameRuntime: the bomb (TASK 011, D-035)', () => {
     input.weaponHold = {};
     s = run(0.5);
     expect(s.position.z).toBeLessThan(start.z - 1); // free to move again
+  });
+
+  it('site B on top of the ramp platform: the HUD names it, the bomb is planted there and lies on the platform (D-038)', async () => {
+    const huds: HudSnapshot[] = [];
+    const { rt, input, run } = await setup((h) => huds.push(h), { mode: 'rounds', rules: rules({ freezeSeconds: 0.2 }) });
+    run(0.2);
+    rt.teleport(L.bombsiteB);
+    input.tap({ selectSlot: 5 });
+    let s = run(BOMB.deploySeconds + 0.1);
+    expect(s.grounded).toBe(true);
+    expect(s.position.y).toBeCloseTo(L.bombsiteB.y, 1);
+    expect(s.weapon?.id).toBe(ROUNDS_BOMB);
+    input.weaponHold = { attack: true };
+    input.tap({ attackPressed: true });
+    run(TICK);
+    expect(huds.at(-1)?.round?.bomb).toMatchObject({ carried: true, onSite: 'B' }); // pushed when planting started
+    s = run(BOMB.plantSeconds);
+    expect(s.bomb).toMatchObject({ status: 'planted', siteId: 'B' });
+    expect(s.bomb!.position!.y).toBeCloseTo(L.bombsiteB.y, 1);
+    expect(s.match?.phase).toBe('planted');
   });
 
   it('letting go starts over; off a site or in the freeze time the button does nothing and the player can walk', async () => {
@@ -1273,7 +1311,11 @@ describe('GameRuntime: money, buying and the scoreboard (TASK 012, D-037)', () =
     expect(s.economy).toMatchObject({ money: 5000 - WEAPONS.lochin_ar7.price + E.lossReward, lossStreak: [1, 0] });
     s = run(r.roundEndSeconds);
     expect(s.match).toMatchObject({ round: 2, phase: 'freeze', swapped: true, playerTeam: 'defense' });
-    expect(s.economy).toMatchObject({ money: 5000, lossStreak: [0, 0], canBuy: false }); // Training Yard has no defenders' zone
+    // Now a defender: on the defenders' spawn by the north wall, buying in their zone (D-038).
+    expect([s.position.x, s.position.z]).toEqual([expect.closeTo(L.defenseSpawn.x, 2), expect.closeTo(L.defenseSpawn.z, 2)]);
+    expect(s.yaw).toBe(Math.PI);
+    expect(s.economy).toMatchObject({ money: 5000, lossStreak: [0, 0], canBuy: true });
+    expect(s.bomb).toBeNull(); // defenders carry no bomb
     expect(s.weapon?.id).toBe('qalqon_p9');
     input.tap({ selectSlot: 1 }); // the rifle is gone: slot 1 is empty
     expect(run(0.1).weapon?.id).toBe('qalqon_p9');
