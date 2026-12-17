@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_RENDER_CONFIG } from '@tactical/shared';
 import { GameRuntime } from '@/game/runtime/GameRuntime';
-import type { GameMode } from '@/game/runtime/types';
+import { parsePlayParams } from '@/game/runtime/playParams';
 import { InputManager } from '@/game/input/InputManager';
+import { uz } from '@/i18n/uz';
 import { selectUserSettings, useSettingsStore } from '@/stores/settingsStore';
 import { useHudStore } from '@/stores/hudStore';
 import { FlashOverlay } from '@/components/hud/FlashOverlay';
@@ -12,10 +13,6 @@ import { Hud } from '@/components/hud/Hud';
 import { PauseOverlay, type GameStatus } from '@/components/hud/PauseOverlay';
 import { CanvasErrorBoundary } from './CanvasErrorBoundary';
 import { GameCanvas } from './GameCanvas';
-
-/** `/play?mode=rounds` plays rounds against the targets (D-034); anything else is free practice. */
-const modeFromUrl = (): GameMode =>
-  new URLSearchParams(window.location.search).get('mode') === 'rounds' ? 'rounds' : 'training';
 
 /**
  * Owns the lifetime of the React-independent game core (InputManager + GameRuntime) and
@@ -29,11 +26,14 @@ export function GameShell() {
   const [locked, setLocked] = useState(false);
   const [started, setStarted] = useState(false);
   const [lockFailed, setLockFailed] = useState(false);
-  const [mode] = useState(modeFromUrl); // client only (no SSR): window exists
+  // `/play?mode=rounds&map=<id>` (D-034, D-038). Client only (no SSR): window exists.
+  const [params] = useState(() => parsePlayParams(window.location.search));
+  const { mode } = params;
+  const mapId = params.ok ? params.mapId : null;
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return undefined;
+    if (!container || mapId === null) return undefined; // an unknown map: nothing to load
     let cancelled = false;
     let created: GameRuntime | null = null;
 
@@ -53,7 +53,7 @@ export function GameShell() {
     hud.reset(); // no hit marker or kill feed left over from a previous game
 
     GameRuntime.create({
-      mapId: 'training',
+      mapId,
       mode,
       input,
       settings: selectUserSettings(useSettingsStore.getState()),
@@ -82,7 +82,7 @@ export function GameShell() {
       inputRef.current = null;
       created?.dispose();
     };
-  }, [mode]);
+  }, [mode, mapId]);
 
   // Rounds: the match starts when the player first enters the game, not while the menu is still open
   // (the simulation keeps running under the menu, D-027).
@@ -131,7 +131,8 @@ export function GameShell() {
     void inputRef.current?.requestPointerLock();
   }, [runtime]);
 
-  const status: GameStatus = error ? 'error' : runtime ? 'ready' : 'loading';
+  const loadError = mapId === null ? uz.overlay.unknownMap : error;
+  const status: GameStatus = loadError ? 'error' : runtime ? 'ready' : 'loading';
 
   return (
     <div ref={containerRef} className="relative h-dvh w-full select-none overflow-hidden bg-black">
@@ -145,8 +146,9 @@ export function GameShell() {
       {!locked && (
         <PauseOverlay
           mode={mode}
+          mapName={mapId === null ? null : uz.maps[mapId].name}
           status={status}
-          error={error}
+          error={loadError}
           lockFailed={lockFailed}
           started={started}
           onPlay={() => void handlePlay()}

@@ -155,8 +155,22 @@ const run = async () => {
       `${nonced}/${scriptTags.length} scripts`,
     );
     check('main menu title visible', await page.getByRole('heading', { name: 'TACTICAL FPS' }).isVisible());
+    // Map choice (TASK 013, D-038): every map is listed, the default one pressed; both links start the chosen map.
+    const trainingChoice = page.getByTestId('map-training');
+    check(
+      'main menu lists the maps, Training Yard chosen, with its description',
+      (await trainingChoice.getAttribute('aria-pressed')) === 'true' &&
+        (await trainingChoice.textContent()) === 'Mashq hovlisi' &&
+        String(await page.getByTestId('map-hint').textContent()).includes('B'),
+      String(await trainingChoice.textContent()),
+    );
     const playLink = page.getByRole('link', { name: "Mashg'ulot maydoni" });
-    check('play link points to /play', (await playLink.getAttribute('href')) === '/play');
+    const roundsLink = page.getByRole('link', { name: 'Raundlar' });
+    check(
+      'menu links start the chosen map: /play?map=training and /play?mode=rounds&map=training',
+      (await playLink.getAttribute('href')) === '/play?map=training' && (await roundsLink.getAttribute('href')) === '/play?mode=rounds&map=training',
+      `${await playLink.getAttribute('href')} · ${await roundsLink.getAttribute('href')}`,
+    );
     await page.screenshot({ path: join(artifactsDir, '01-main-menu.png') });
 
     // ---- Game page -------------------------------------------------------------------------------
@@ -180,6 +194,22 @@ const run = async () => {
       'debug config is exposed (loadout rifle + pistol + knife)',
       rifleCfg?.id === 'lochin_ar7' && pistolCfg?.id === 'qalqon_p9' && knifeCfg?.kind === 'melee' && WALK_SPEED > 0 && TARGET_RESPAWN_MS > 0 && KILL_FEED_MS > 0,
       JSON.stringify(cfg.loadout.map((w) => w.id)),
+    );
+    // No ?map= is the default map; both sides have spawns, the player starts on the first attackers' spawn (D-038).
+    const attackSpawn = cfg.spawns.find((sp) => sp.team === 'attack');
+    const startPos = (await page.evaluate(() => window.__TACTICAL_DEBUG__.snapshot())).position;
+    check(
+      '/play without ?map= plays Training Yard; the player starts on an attackers\' spawn',
+      cfg.mapId === 'training' &&
+        cfg.spawns.some((sp) => sp.team === 'defense') &&
+        attackSpawn !== undefined &&
+        Math.hypot(startPos.x - attackSpawn.position.x, startPos.z - attackSpawn.position.z) < 0.05,
+      `${cfg.mapId} · ${JSON.stringify(startPos)}`,
+    );
+    check(
+      'the menu names the map',
+      String(await page.getByTestId('overlay-map').textContent()).includes('Mashq hovlisi'),
+      String(await page.getByTestId('overlay-map').textContent()),
     );
     // R3F sizes the canvas after its first ResizeObserver callback (default canvas size is 300x150).
     await page
@@ -601,12 +631,12 @@ const run = async () => {
     await page.screenshot({ path: join(artifactsDir, '04-menu-overlay.png') });
 
     // ---- Rounds against the targets (TASK 010, D-034) -------------------------------------------
-    await page.goto(`${BASE}/play?mode=rounds&debug=1`);
+    await page.goto(`${BASE}/play?mode=rounds&map=training&debug=1`);
     await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });
     await page.waitForFunction(() => Boolean(window.__TACTICAL_DEBUG__), null, { timeout: 10_000 });
     const roundsCfg = await page.evaluate(() => window.__TACTICAL_DEBUG__.config());
     const rules = roundsCfg.rules;
-    check('/play?mode=rounds runs the rounds mode', roundsCfg.mode === 'rounds' && rules !== null, JSON.stringify(rules));
+    check('/play?mode=rounds&map=training runs the rounds mode', roundsCfg.mode === 'rounds' && roundsCfg.mapId === 'training' && rules !== null, JSON.stringify(rules));
     if (!rules) throw new Error('Rounds mode did not start.');
     check('no restart button before the game has started', (await page.getByTestId('restart-button').count()) === 0);
     // Rounds start with the pistol and the knife; the rest is bought (TASK 012, D-037). No training primary here.
@@ -797,8 +827,12 @@ const run = async () => {
 
     // ---- The bomb (TASK 011, D-035): walk to site A, drop and pick it up, plant it, let it go off ----------
     const bombCfg = roundsCfg.bomb;
-    const site = roundsCfg.bombsites[0];
-    check('rounds come with the bomb and bombsite A', bombCfg !== null && roundsCfg.bombsites.length === 1 && site?.id === 'A', JSON.stringify(roundsCfg.bombsites));
+    const site = roundsCfg.bombsites.find((b) => b.id === 'A');
+    check(
+      'rounds come with the bomb and bombsites A and B',
+      bombCfg !== null && roundsCfg.bombsites.map((b) => b.id).join(',') === 'A,B' && site !== undefined,
+      JSON.stringify(roundsCfg.bombsites),
+    );
     if (!bombCfg || !site) throw new Error('No bomb in rounds mode.');
     s = await snap();
     check(
@@ -913,6 +947,21 @@ const run = async () => {
       String(s.economy?.money),
     );
     await page.keyboard.press('Escape');
+
+    // ---- An unknown map (TASK 013, D-038): the game's own error, nothing is loaded ----------------
+    await page.goto(`${BASE}/play?map=nope&debug=1`);
+    const mapAlert = page.getByTestId('pause-overlay').getByRole('alert');
+    const mapAlertShown = await mapAlert.waitFor({ state: 'visible', timeout: 30_000 }).then(
+      () => true,
+      () => false,
+    );
+    const mapAlertText = mapAlertShown ? ((await mapAlert.textContent()) ?? '') : '';
+    check(
+      '/play?map=nope → "no such map" error, no game canvas',
+      mapAlertText.includes("Bunday xarita yo'q") && (await page.getByTestId('game-canvas').count()) === 0,
+      mapAlertText.slice(0, 120),
+    );
+    await page.screenshot({ path: join(artifactsDir, '21-unknown-map.png') });
 
     // ---- WebGL unavailable: the game's own error overlay, not Next's generic error page (BR-012) ----
     const noGl = await browser.newContext({ viewport: { width: 1280, height: 720 } });

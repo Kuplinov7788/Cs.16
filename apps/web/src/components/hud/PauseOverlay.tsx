@@ -16,6 +16,8 @@ interface PauseOverlayProps {
   readonly status: GameStatus;
   /** Free practice offers the training primary; rounds do not (weapons are bought there, D-037). */
   readonly mode: GameMode;
+  /** The map being played (shown in the header); null when the requested map does not exist (D-038). */
+  readonly mapName: string | null;
   readonly error: string | null;
   readonly lockFailed: boolean;
   readonly started: boolean;
@@ -25,7 +27,7 @@ interface PauseOverlayProps {
   readonly fullscreenTarget: RefObject<HTMLDivElement | null>;
 }
 
-export function PauseOverlay({ status, mode, error, lockFailed, started, onPlay, onRestart, fullscreenTarget }: PauseOverlayProps) {
+export function PauseOverlay({ status, mode, mapName, error, lockFailed, started, onPlay, onRestart, fullscreenTarget }: PauseOverlayProps) {
   const sensitivity = useSettingsStore((s) => s.mouseSensitivity);
   const invertY = useSettingsStore((s) => s.invertY);
   const setSensitivity = useSettingsStore((s) => s.setMouseSensitivity);
@@ -54,7 +56,14 @@ export function PauseOverlay({ status, mode, error, lockFailed, started, onPlay,
       data-testid="pause-overlay"
     >
       <div className="m-auto w-full max-w-md rounded-sm border border-stone-700/70 bg-black/75 p-6 font-mono text-stone-200 shadow-2xl">
-        <h1 className="text-xs uppercase tracking-[0.3em] text-stone-500">{uz.overlay.menuTitle}</h1>
+        <h1 className="flex justify-between text-xs uppercase tracking-[0.3em] text-stone-500">
+          <span>{uz.overlay.menuTitle}</span>
+          {mapName && (
+            <span className="tracking-widest" data-testid="overlay-map">
+              {uz.overlay.map}: <span className="text-stone-300">{mapName}</span>
+            </span>
+          )}
+        </h1>
 
         {status === 'loading' && <p className="mt-4 text-hud">{uz.overlay.loading}</p>}
         {status === 'error' && (

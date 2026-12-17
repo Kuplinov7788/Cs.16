@@ -1,3 +1,13 @@
+import type { MapId } from '@tactical/game-logic';
+
+/** Map names and one-line descriptions for the menus; every registered map needs one (typecheck, D-038). */
+const maps = {
+  training: {
+    name: 'Mashq hovlisi',
+    hint: "Ochiq hovli: rampa, zinapoya, tunnel va 3 ta nishon. A sayti qumda, B — sharqiy platforma ustida",
+  },
+} as const satisfies Record<MapId, { readonly name: string; readonly hint: string }>;
+
 /** UI strings (Uzbek, Latin). Game code never hardcodes visible text. */
 export const uz = {
   appTitle: 'TACTICAL FPS',
@@ -8,10 +18,12 @@ export const uz = {
       "Nishonlarni avtomat, snayper, to'pponcha, pichoq yoki granata bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
     playRounds: 'Raundlar',
     playRoundsHint:
-      "Siz — Hujumchilar: to'pponcha bilan boshlaysiz, qolganini pulga olasiz (B). 3 ta nishonni yiqiting yoki bombani A saytiga qo'yib, portlashini kuting. 15 raund, 8 ta g'alaba o'yinni yutadi",
-    version: 'Prototip v0.8 · single-player',
+      "Siz — Hujumchilar: to'pponcha bilan boshlaysiz, qolganini pulga olasiz (B). 3 ta nishonni yiqiting yoki bombani A yoki B saytiga qo'yib, portlashini kuting. 15 raund, 8 ta g'alaba o'yinni yutadi",
+    map: 'Xarita',
+    version: 'Prototip v0.9 · single-player',
     notYet: "Multiplayer va bot'lar keyingi bosqichlarda qo'shiladi.",
   },
+  maps,
   rounds: {
     attack: 'Hujumchilar',
     defense: 'Himoyachilar',
@@ -98,10 +110,12 @@ export const uz = {
   overlay: {
     loading: 'Yuklanmoqda…',
     loadError: "O'yinni yuklab bo'lmadi",
+    unknownMap: "Bunday xarita yo'q. Bosh menyudan xaritani tanlang.",
     play: "O'ynash uchun bosing",
     resume: 'Davom etish',
     lockFailed: "Sichqonchani qulflab bo'lmadi. Bir soniyadan keyin qayta bosing.",
     menuTitle: 'Menyu',
+    map: 'Xarita',
     sensitivity: 'Sichqoncha sezgirligi',
     invertY: "Vertikal o'qni teskari qilish",
     fullscreen: "To'liq ekran (Ctrl+W himoyasi)",
