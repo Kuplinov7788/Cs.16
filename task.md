@@ -252,11 +252,41 @@
       draw call o'lchovi ikkala xaritada (Training Yard 45, Sarob 89 — TASK 015 uchun bazaviy), skrinshotlar — `6231276`
 - [x] 014.5 Hujjatlar, 0.10.0 — 353 test, e2e 118/118 ikkala rejimda
 
-### TASK 015 — Map 2 va performance (reja)
-- Original "O'rta yer dengizi qishlog'i" (tor ko'chalar, 2 sayt) — Sarob usulida: ASCII reja (`layoutSolids`), `stairsNorth`, yurish
-  to'ri testlari (`test/floorGrid.ts`), runtime va e2e yo'llari.
-- Performance: statik geometriyani birlashtirish / instancing. Bazaviy o'lchov (0.10.0, e2e, spawn'da, headless Chrome): Training Yard
-  45, Sarob 89 draw call/kadr; maqsad — ko'rinish bir xil turib kamroq, o'lchov e2e'da qoladi.
+### TASK 015 — Map 2 va performance
+> 2026-12-17 (S-009): foydalanuvchi "xali ochiq tasklar bor shularni qilishni boshla" dedi → navbatdagi TASK 015. Bazaviy o'lchov
+> (0.10.0, e2e, spawn'da, headless Chrome): Training Yard 45, Sarob 89 draw call/kadr.
+- [ ] 015.1 Performance: xaritaning statik qutilari bir xil ko'rinish (`look`) va soya bo'yicha bitta mesh'ga birlashtiriladi (world-UV
+      saqlanadi, aylantirilgan qutilar ham); sof modul + test (cho'qqilar soni, chegaralar, ko'rinmas quti yo'q); e2e'da yangi o'lchov
+      va qat'iyroq chegara; statik shadow map (D-027) buzilmaydi
+- [ ] 015.2 `shared` + `game-logic`: Map 2 uchun yangi ko'rinishlar (oq suvoq, cherepitsa, tosh yo'l, bo'yalgan darcha); zinapoya istalgan
+      yo'nalishda (`stairs`); Map 2 — original "O'rta yer dengizi qishlog'i" ASCII rejadan, 2 sayt, 5 + 5 spawn, nishonlar; testlar
+      (validator, yo'llar, himoyachilar ≤ 3/4, tom qoidasi)
+- [ ] 015.3 Web: teksturalar, `uz.maps`, nishon nomlari; runtime integratsiya testlari (real Rapier: yo'llar, zinapoya, A va B ga bomba)
+- [ ] 015.4 E2E: menyuda Map 2, spawn'dan saytga yurib bomba qo'yish, draw call uchala xaritada, skrinshotlar
+- [ ] 015.5 Hujjatlar, 0.11.0
+
+### TASK 016 — Ovoz (audio)
+> 2026-12-17 (S-009): foydalanuvchi "audio xam qo'shish kerak bo'ladi taskga qo'shib qo'y" dedi. Phase 8 dagi "Ovoz" bandi shu taskka
+> oldinga olindi. Tovushlar original (D-009): kod bilan yaratiladi (Web Audio), tashqi fayl yo'q; keyin litsenziyali fayl qo'shish mumkin.
+- [ ] 016.1 Reja va qaror (D-raqam): ovoz hodisalari ro'yxati, config (`shared/config/audio.ts`: balandliklar, masofa so'nishi), sozlama
+      (umumiy balandlik, o'chirish — Zod, menyuda)
+- [ ] 016.2 Runtime hodisalari (React'siz): qadam (sirt bo'yicha: qum, beton, yog'och, metall; yurish/yugurish, cho'kkanda jim),
+      sakrash/qo'nish, otish (qurol turiga qarab), reload, bo'sh magazin, qurol almashtirish, o'q tegishi (devor/nishon/bosh), granata
+      (otish, sakrash, portlash, flash, tutun), bomba (qo'yish, "pip" — fuse oxiriga yaqin tezlashadi, portlash), raund (boshlanish,
+      g'alaba/mag'lubiyat), xarid, UI
+- [ ] 016.3 Web Audio sintez (protsedural tovushlar), 3D joylashuv (panner, masofa), bir vaqtdagi tovushlar chegarasi; testlar
+- [ ] 016.4 E2E (ovoz hodisalari debug hook orqali, konsolda xato yo'q), hujjatlar, versiya
+- Avtomatik tekshirilmaydi: tovush "sifati" va balandlik balansi — qo'lda eshitib ko'rish kerak.
+
+### TASK 017 — Barcha qurollar
+> 2026-12-17 (S-009): foydalanuvchi "undan keyin qurollarni barchasini qo'shib qo'yishing kerak bo'ladi" dedi. Janrning to'liq arsenali,
+> nomlar va modellar original (D-009), qurol faqat ma'lumot (`WEAPONS`, D-028) + viewmodel modeli + ovozi (TASK 016).
+- [ ] 017.1 Reja va qaror: ro'yxat (to'pponchalar, pistolet-pulemyotlar, drobovik, avtomatlar, snayperlar, pulemyot), har biriga original
+      nom, narx va balans; jamoaga xos qurollar; zirh/dubulg'a/kit menyuga (zarar manbai Phase 5 da — qaror bilan)
+- [ ] 017.2 `shared`: yangi qurol turlari (masalan drobovik — bir o'qda bir nechta "pellet"), katalog va validator testlari
+- [ ] 017.3 `game-logic` + runtime: yangi mexanikalar (pellet, otish rejimlari), xarid menyusi kategoriyalar bilan (5 banddan ko'p)
+- [ ] 017.4 Render: har qurolning birinchi shaxs modeli, HUD; ovozlari
+- [ ] 017.5 E2E (har kategoriyadan xarid va otish), hujjatlar, versiya
 
 ### Phase 4 — funksiyalar ro'yxati
 - [x] Map format kengaytmasi (zonalar: spawn, buy zone, bombsite A/B, rotation, ramp) — TASK 013 (spawn/buy zone ikkala tomonga,
@@ -295,7 +325,7 @@
 - [ ] Match tarixi va statistika
 
 ## Phase 8 — Polish
-- [ ] Ovoz: qadam (surface bo'yicha), qurol, UI — original/litsenziyali
+- [ ] Ovoz: qadam (surface bo'yicha), qurol, UI — original/litsenziyali → **TASK 016** ga oldinga olindi (S-009)
 - [ ] Sozlamalar: grafik, ovoz, key rebinding
 - [ ] Menyu va UI animatsiyalari (Framer Motion)
 - [ ] Wallhack'ga qarshi: PVS asosida pozitsiya yuborishni cheklash

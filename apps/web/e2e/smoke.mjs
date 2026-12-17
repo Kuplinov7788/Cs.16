@@ -43,8 +43,11 @@ const SAROB_MARKET_ROUTE = [
   { x: 24, z: 31 },
   { x: 24, z: 20 },
 ];
-/** Draw calls per frame are a baseline for TASK 015 (static geometry merging); this only catches a blow-up. */
-const MAX_DRAW_CALLS_PER_FRAME = 400;
+/**
+ * Draw calls per frame at the spawn. TASK 015 merged the static map into one mesh per look: 0.10.0 drew one per box
+ * (Training Yard 45, Sarob 89), 0.11.0 about 25–30 on every map. A map's draw calls must not grow with its boxes.
+ */
+const MAX_DRAW_CALLS_PER_FRAME = 50;
 
 /**
  * Third-party warnings we cannot fix in our code. Every entry must reference bug-report.md.
@@ -299,7 +302,7 @@ const run = async () => {
     // The crosshair container is 0x0 (centre anchor); its four lines are what is visible.
     check('crosshair visible', await becomesVisible(page.getByTestId('crosshair').locator('span').first()));
     const trainingDraws = await drawCallsPerFrame();
-    check('Training Yard: draw calls per frame at the spawn (TASK 015 baseline)', trainingDraws > 0 && trainingDraws < MAX_DRAW_CALLS_PER_FRAME, String(trainingDraws));
+    check(`Training Yard: draw calls per frame at the spawn (< ${MAX_DRAW_CALLS_PER_FRAME}, merged map)`, trainingDraws > 0 && trainingDraws < MAX_DRAW_CALLS_PER_FRAME, String(trainingDraws));
 
     let s = await snap();
     check('player stands on the ground at spawn', s.grounded && Math.abs(s.position.y) < 0.03, `y=${fmt(s.position.y)}`);
@@ -1042,7 +1045,7 @@ const run = async () => {
     );
     await sleep(500);
     const sarobDraws = await drawCallsPerFrame();
-    check('Sarob: draw calls per frame at the spawn (TASK 015 baseline)', sarobDraws > 0 && sarobDraws < MAX_DRAW_CALLS_PER_FRAME, String(sarobDraws));
+    check(`Sarob: draw calls per frame at the spawn (< ${MAX_DRAW_CALLS_PER_FRAME}, merged map)`, sarobDraws > 0 && sarobDraws < MAX_DRAW_CALLS_PER_FRAME, String(sarobDraws));
     await page.screenshot({ path: join(artifactsDir, '23-sarob-spawn.png') });
     await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'live', undefined, rules.freezeSeconds * 1000 + 2_000);
     const onSiteB = (v) => Math.abs(v.position.x - siteB.center.x) < siteB.size.x / 2 - 0.8 && Math.abs(v.position.z - siteB.center.z) < siteB.size.z / 2 - 0.8;

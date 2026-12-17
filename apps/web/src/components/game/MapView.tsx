@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
-import { MeshStandardMaterial, type BufferGeometry, type Texture } from 'three';
+import { MeshStandardMaterial, type Texture } from 'three';
 import type { MapDefinition, SolidLook } from '@tactical/shared';
-import { createWorldUvBox } from '@/game/render/geometry';
-import { createLookTexture, TEXTURE_TILE_METERS } from '@/game/render/textures';
+import { buildMapMeshes, type MapMeshGroup } from '@/game/render/mapMesh';
+import { createLookTexture } from '@/game/render/textures';
 
 const ROUGHNESS: Readonly<Record<SolidLook, number>> = {
   sand: 1,
@@ -29,16 +29,16 @@ const METALNESS: Readonly<Record<SolidLook, number>> = {
   cloth: 0,
 };
 
-/** Solids that would only waste shadow-map fill rate. */
-const NO_SHADOW_CAST = new Set(['ground']);
-
 interface MapResources {
   readonly textures: Texture[];
   readonly materials: Map<SolidLook, MeshStandardMaterial>;
-  readonly geometries: Map<string, BufferGeometry>;
+  readonly groups: MapMeshGroup[];
 }
 
-/** Renders the static map from the same `MapDefinition` the physics uses (D-011). */
+/**
+ * Renders the static map from the same `MapDefinition` the physics uses (D-011): one merged mesh per look and shadow
+ * flag (TASK 015), so the draw calls do not grow with the number of boxes.
+ */
 export function MapView({ map }: { map: MapDefinition }) {
   const gl = useThree((state) => state.gl);
 
@@ -46,28 +46,19 @@ export function MapView({ map }: { map: MapDefinition }) {
     const maxAnisotropy = gl.capabilities.getMaxAnisotropy();
     const textures: Texture[] = [];
     const materials = new Map<SolidLook, MeshStandardMaterial>();
-    const geometries = new Map<string, BufferGeometry>();
-    for (const solid of map.solids) {
-      if (solid.visible === false) continue;
-      if (!materials.has(solid.look)) {
-        const texture = createLookTexture(solid.look, maxAnisotropy);
-        textures.push(texture);
-        materials.set(
-          solid.look,
-          new MeshStandardMaterial({ map: texture, roughness: ROUGHNESS[solid.look], metalness: METALNESS[solid.look] }),
-        );
-      }
-      geometries.set(
-        solid.id,
-        createWorldUvBox(solid.size.x, solid.size.y, solid.size.z, TEXTURE_TILE_METERS[solid.look]),
-      );
+    const groups = buildMapMeshes(map);
+    for (const { look } of groups) {
+      if (materials.has(look)) continue;
+      const texture = createLookTexture(look, maxAnisotropy);
+      textures.push(texture);
+      materials.set(look, new MeshStandardMaterial({ map: texture, roughness: ROUGHNESS[look], metalness: METALNESS[look] }));
     }
-    return { textures, materials, geometries };
+    return { textures, materials, groups };
   }, [map, gl]);
 
   useEffect(
     () => () => {
-      resources.geometries.forEach((g) => g.dispose());
+      resources.groups.forEach((g) => g.geometry.dispose());
       resources.materials.forEach((m) => m.dispose());
       resources.textures.forEach((t) => t.dispose());
     },
@@ -76,15 +67,13 @@ export function MapView({ map }: { map: MapDefinition }) {
 
   return (
     <group name={`map:${map.id}`}>
-      {map.solids.filter((solid) => solid.visible !== false).map((solid) => (
+      {resources.groups.map((group) => (
         <mesh
-          key={solid.id}
-          name={solid.id}
-          position={[solid.center.x, solid.center.y, solid.center.z]}
-          rotation={solid.rotation ? [solid.rotation.x, solid.rotation.y, solid.rotation.z] : [0, 0, 0]}
-          geometry={resources.geometries.get(solid.id)}
-          material={resources.materials.get(solid.look)}
-          castShadow={!NO_SHADOW_CAST.has(solid.id)}
+          key={group.key}
+          name={`map-${group.key}`}
+          geometry={group.geometry}
+          material={resources.materials.get(group.look)}
+          castShadow={group.castShadow}
           receiveShadow
         />
       ))}
