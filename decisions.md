@@ -453,3 +453,39 @@
 - **Himoya:** `maps.test.ts` (+9: registr, `spawnsFor`, raund qoidalari, qirralar), `config.test.ts` (+2), `economy.test.ts`,
   runtime integratsiya testlari (+2, 2 moslashtirildi: spawn, B saytiga qo'yish, halftime'da himoyachilar spawn'i), `playParams.test.ts`
   (4), `check:node` har xaritani tekshiradi, e2e (+4, 3 moslashtirildi). Mutatsiyalar: validator 12/12, runtime 3/3 (+1 ekvivalent) qizil.
+
+## D-039 — Map 1 "Sarob": ASCII reja → binolar, yurish to'ri testlari, original layout
+- **Sana:** 2026-12-17 · **Holat:** Qabul qilindi (TASK 014, 0.10.0; foydalanuvchi: "tasklarni davom etiir")
+- **Qaror:**
+  - **Layout (original, D-009):** 80 × 80 m shaharcha devor ichida. Spawn'lar diagonal: hujumchilar janubi-g'arbda, himoyachilar
+    shimoli-sharqda. **A** — shimoldagi qal'a hovlisi: 2 m tosh minora (zinapoya bilan) va yashiklar; **B** — sharqdagi karvonsaroy:
+    ayvon (ustunlar + tom), yashiklar, suv oxuri; markazda **bozor maydoni** (quduq, rastalar); g'arbda **uzun ko'cha** (A ga, > 40 m
+    ochiq yo'lak); janubda **bozor ko'chasi** (B ga, karvonsaroy darvozasi orqali). Ko'rinishlar: tosh qal'a va devor, suvoqli uylar,
+    xom g'isht (`adobe`) uylar va do'konlar, yo'l-yo'l soyabonlar (`cloth`). Mavjud o'yin xaritasidan nusxa yo'q — faqat janr
+    tuzilmasi (2 sayt, mid, uzun yo'l).
+  - **Binolar ASCII rejadan** (`maps/build.ts`, `layoutSolids`): 4 m katakli to'r, har belgi — blok turi (balandlik, ko'rinish, sirt).
+    Bir xil belgilar ochko'z usulda to'rtburchaklarga birlashtiriladi (avval qator bo'yicha eni, keyin pastga) → kam quti (Sarob:
+    20 bino qutisi, jami 71 solid, 70 ko'rinadigan). Qator uzunligi yoki noma'lum belgi — xato (throw). Id `${prefix}-${qator}-${ustun}`.
+  - **Zinapoya** `stairsNorth` (`build.ts`): Training Yard'dagi bilan bir xil hisob — vizual pog'onalar (faqat eng yuqorisi to'qnashadi)
+    + ko'rinmas clip ramp (D-023), testi bor (har pog'ona qirrasi ramp ustida).
+  - **Yurish to'ri testlari** (`test/floorGrid.ts`, faqat test): 0.25 m to'r, ehtiyotkor — to'qnashuvli quti tagi bosh balandligidan
+    past va usti autostep'dan baland bo'lsa to'sadi (kapsula radiusiga kengaytirilgan, aylantirilgan quti — o'rab turgan doira);
+    Dijkstra (8 qo'shni, burchak kesmaydi). Qoidalar: har spawn ikkala saytga yetadi; **himoyachilar har saytga hujumchilar yo'lining
+    ≤ 3/4 qismida yetadi** va hujumchi yo'li > 50 m (Sarob: A 24.5 / 67.4 m, B 34.6 / 65.0 m); uzun ko'cha ochiq; yerdagi nishonlarga
+    yo'l bor; **tomga chiqib bo'lmaydi** — bino tomi > `minObstacleHeight` + 2 × sakrash, bino yonidagi (1 m) buyum tomdan
+    sakrash + 0.3 m dan ko'proq past (xaritadan chiqish yoki tomdan otish yo'q).
+  - Raund xaritasi (D-038): 5 + 5 spawn (1.5 m oraliq, o'z buy zone'ida), A 12 × 10 m, B 12 × 12 m, 5 nishon — A saytida (zirh +
+    dubulg'a), minorada (zirh), bozorda, B saytida (zirh + dubulg'a), ayvonda (zirh); har nishonning HUD nomi `uz.hud.targetNames`
+    da (test: har xaritaning har nishoni). Muhit: och osmon, qumli tuman 60–170 m, `shadowExtent` 60.
+  - Draw call — har ko'rinadigan solid bitta mesh (TASK 015 gacha o'zgarmaydi). Bazaviy o'lchov e2e'da (WebGL `draw*` sanaladi):
+    spawn'da Training Yard 45, Sarob 89; e2e chegara 400 (faqat portlashni ushlaydi).
+- **Sabab:** xarita ma'lumot (D-011), shuning uchun uning "o'ynaladiganligi" ham test bilan tekshiriladi — brauzerga chiqmasdan
+  yo'l, balans va tomga chiqish xatolari ushlanadi. ASCII reja binolarni o'qish va o'zgartirishni osonlashtiradi, qo'lda yozilgan
+  koordinatalardagi tirqish/kesishish xatolarini yo'qotadi.
+- **Rad etilgan:** har binoni qo'lda koordinata bilan yozish (Sarob'da ~20 bino, xatolar ko'p); tashqi muharrir/format (glTF, Tiled)
+  — hozir dependency va import kodi kerak, keyin qayta ko'riladi; yurish to'rini runtime navmesh sifatida ishlatish — faqat test
+  uchun ehtiyotkor model, bot navigatsiyasi (Phase 4/5) alohida.
+- **Himoya:** `mapBuild.test.ts` (to'r → qutilar, qamrov, xato kirish, zinapoya), `maps.test.ts` (+6 Sarob), runtime integratsiya
+  testlari (+5, real Rapier: spawn, uzun ko'cha → A, bozor ko'chasi → B, minora zinapoyasi, A va B ga bomba), `uz.test.ts` (2),
+  `check:node` (Sarob validatori), e2e (+8). Mutatsiyalar qizil: uzun ko'chani yopish (to'r + runtime "stuck"), qal'a shimolidagi
+  o'tishni yopish (himoyachilar 65.9 m — balans testi), shop yonida 2.4 m yashik (tom testi), nishon nomini o'chirish (`uz.test`).

@@ -447,3 +447,40 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
   game-physics 46; `test:hooks` 11/11, `check:node` — har xarita validatordan, build), lint 0, `test:e2e` 110/110, `test:e2e:dev`
   110/110 (dev server to'xtatilib, qayta ishga tushirildi: `/`, `/play?map=training`, `/play?mode=rounds&map=training` 200).
 - Avtomatik tekshirilmagan: B saytiga spawn'dan yurish yo'li va himoyachilar spawn'ining o'yindagi qulayligi — qo'lda o'ynab ko'rish.
+
+## S-008 · 2026-12-17 · TASK 014 — Map 1 "Sarob" (0.10.0)
+
+### Q-039 — Boshlash asosi
+- Qonun bo'yicha 12 ta hujjat to'liq o'qildi (sessiya boshida va kontekst siqilgandan keyin qaytadan — hook, D-036).
+- Foydalanuvchi: **"tasklarni davom etiir"** → `next-session.md` dagi TASK 014 (Phase 4 bo'linishi S-007 da qabul qilingan); reja
+  `task.md` 014.1–014.5, qaror D-039. Keyin **"va run qlib ber"** → `npm run dev` fonda, `/play` va `/play?mode=rounds&map=training`
+  200, brauzerda ochildi.
+- Texnik tanlovlar o'zimniki (D-039): layout (diagonal spawn'lar, qal'a hovlisi A, karvonsaroy B, bozor mid, uzun ko'cha), ASCII
+  reja → qutilar, yurish to'ri testlari va "himoyachilar oldinroq" qoidasi (≤ 3/4), tomga chiqib bo'lmaslik qoidasi.
+
+### Q-040 — Natija
+- Commit'lar: `5655f51` (shared + game-logic: `adobe`/`cloth`, `build.ts`, `sarob.ts`, registr, testlar), `af50b33` (teksturalar,
+  `uz.maps.sarob`, nishon nomlari, runtime testlari), `6231276` (e2e), release.
+- **Xarita:** 71 solid (20 bino qutisi ASCII rejadan, zinapoya 6 pog'ona + clip ramp, 2 m minora, ayvon, rastalar, yashiklar),
+  A 12 × 10, B 12 × 12, 5 + 5 spawn, 2 buy zone, 5 nishon. Validator `[]` (testda va `check:node` da).
+- **Yurish to'ri o'lchovi (spawn → sayt):** A — hujumchilar 67.4 m, himoyachilar 24.5 m; B — 65.0 / 34.6 m.
+- **Real fizika (runtime testlari, Rapier):** spawn qumda, yuz shimoli-sharqqa; uzun ko'cha → A va bozor ko'chasi → B yugurib
+  8–20 s ichida (har soniyada ≥ 1 m siljish — qotmaydi); minora zinapoyasi 2 m gacha; A va B ga bomba qo'yiladi (yerda).
+- **Brauzer (probe va e2e, headless Chrome):** menyuda Sarob → havolalar `/play?map=sarob`, `/play?mode=rounds&map=sarob`, tavsif;
+  spawn'dan bozor ko'chasi orqali B ga sichqoncha bilan yurish **13.0 s**, bomba B ga qo'yildi ("BOMBA QO'YILDI — B sayti", +$250).
+  Draw call/kadr (spawn'da): **Training Yard 45, Sarob 89** — TASK 015 bazasi. Konsolda xato yo'q.
+- **Mutatsiyalar (4/4 qizil):** uzun ko'chani bino bilan yopish → to'r testi va runtime "stuck at … z 8.37"; qal'a shimolidagi
+  o'tishni yopish → balans testi ("A: defenders 65.9 m, attackers 67.4 m"); do'kon yonida 2.4 m yashik → tom testi ("t-crate-1 by
+  shop-16-5"); `sarob-mid` nomini o'chirish → `uz.test` ("sarob-mid: expected undefined").
+- **O'z xatolarim (test va skrinshot bilan topildi):** `layoutSolids` qamrov testida qo'lda yozgan kutilgan id ro'yxati noto'g'ri
+  edi (hisob qayta tekshirildi, 13 katak → 6 quti); `towerStairsBottom` clip ramp'ning o'rab turgan kvadratiga tushgan (to'r
+  ehtiyotkor) → 3 m oldinga; minoradagi nishon belgi nuqtasida turgan; yashik tor ko'cha og'zida; rasta soyaboni devorga 0.2 m
+  kirgan — hammasi tuzatildi. Probe skriptidagi to'g'ri chiziqli yo'l uy burchagiga urildi — o'yin xatosi emas (e2e va landmark
+  burchak nuqtasi `(24, 31)` orqali boradi).
+- Skrinshotlar ko'rildi: `22-main-menu-sarob` (tanlangan Sarob, tavsif, v0.10), `23-sarob-spawn`, `24-sarob-site-b` (ayvon, banner);
+  probe: spawn, uzun ko'cha, qal'a hovlisi, A sayti (minora, yashiklar, nishon), bozor ko'chasi (soyabonlar), B ayvoni, bozor (quduq).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 137 fayl, typecheck + scripts, 353 test: web 112, shared 40, game-logic 155,
+  game-physics 46; `test:hooks` 11/11, `check:node` — training va sarob validatordan, build), lint 0, `test:e2e` 118/118,
+  `test:e2e:dev` 118/118 (dev server to'xtatilib, qayta ishga tushirildi: `/`, `/play?map=sarob`, `/play?mode=rounds&map=sarob` 200).
+- Avtomatik tekshirilmagan: Sarob'ning o'yin hissi (ko'rish chiziqlari, saytlar orasidagi aylanish vaqti, yashiklar joyi) — bot'lar
+  (Phase 5) bilan va qo'lda o'ynab baholanadi; past quvvatli qurilmada FPS (draw call headless swiftshader'da o'lchangan).

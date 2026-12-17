@@ -238,27 +238,30 @@
       ikkala rejimda
 
 ### TASK 014 — Map 1: original "cho'l shaharchasi" — **Sarob**
-> 2026-12-17 (S-008): foydalanuvchi "tasklarni davom etiir" dedi → `next-session.md` dagi TASK 014. Qaror: D-039.
+> ✅ 0.10.0 (2026-12-17, S-008): foydalanuvchi "tasklarni davom etiir" dedi → `next-session.md` dagi TASK 014. Qaror: D-039.
 > Layout original (D-009): spawn'lar diagonal (hujumchilar janubi-g'arbda, himoyachilar shimoli-sharqda), A — qal'a hovlisi
 > (minora + zinapoya), B — karvonsaroy (ayvon), markazda bozor maydoni (quduq), g'arbda uzun ko'cha, janubda bozor ko'chasi.
-- [ ] 014.1 `shared`: yangi ko'rinishlar `adobe` (xom g'isht) va `cloth` (soyabon mato); xarita ma'lumoti ularni ishlatadi
-- [ ] 014.2 `game-logic`: Sarob xaritasi — reja ASCII to'r (4 m katak) → binolar (bir xil belgilar birlashtiriladi), zinapoya (clip
+- [x] 014.1 `shared`: yangi ko'rinishlar `adobe` (xom g'isht) va `cloth` (soyabon mato); xarita ma'lumoti ularni ishlatadi — `5655f51`
+- [x] 014.2 `game-logic`: Sarob xaritasi — reja ASCII to'r (4 m katak) → binolar (bir xil belgilar birlashtiriladi), zinapoya (clip
       ramp, D-023), saytlar, buy zone'lar, 5 + 5 spawn, 5 nishon; registr; testlar: validator, to'r → binolar, yurish to'ri
-      (spawn'lardan saytlarga yo'l bor, himoyachilar saytlarga oldinroq yetadi, yerdagi nishonlarga yo'l bor)
-- [ ] 014.3 Web: yangi ko'rinishlar teksturasi, `uz.maps.sarob`, nishon nomlari (har xarita nishoniga nom — test), menyu matni
+      (spawn'lardan saytlarga yo'l bor, himoyachilar saytlarga oldinroq yetadi, yerdagi nishonlarga yo'l bor) — `5655f51`
+- [x] 014.3 Web: yangi ko'rinishlar teksturasi, `uz.maps.sarob`, nishon nomlari (har xarita nishoniga nom — test), menyu matni
       ("3 ta nishon" emas); runtime integratsiya testlari (real Rapier): spawn, uzun ko'cha orqali A ga, bozor ko'chasi orqali B ga
-      yurish, minoraga zinapoya, B ga bomba qo'yish
-- [ ] 014.4 E2E: menyuda Sarob tanlash (havolalar), `/play?mode=rounds&map=sarob`, spawn'dan B saytiga yurib bomba qo'yish,
-      draw call o'lchovi ikkala xaritada (TASK 015 uchun bazaviy), skrinshotlar
-- [ ] 014.5 Hujjatlar, 0.10.0
+      yurish, minoraga zinapoya, A va B ga bomba qo'yish — `af50b33`
+- [x] 014.4 E2E: menyuda Sarob tanlash (havolalar), `/play?mode=rounds&map=sarob`, spawn'dan B saytiga yurib bomba qo'yish,
+      draw call o'lchovi ikkala xaritada (Training Yard 45, Sarob 89 — TASK 015 uchun bazaviy), skrinshotlar — `6231276`
+- [x] 014.5 Hujjatlar, 0.10.0 — 353 test, e2e 118/118 ikkala rejimda
 
 ### TASK 015 — Map 2 va performance (reja)
-- Original "O'rta yer dengizi qishlog'i"; statik geometriyani birlashtirish / instancing (draw call o'lchovi bilan).
+- Original "O'rta yer dengizi qishlog'i" (tor ko'chalar, 2 sayt) — Sarob usulida: ASCII reja (`layoutSolids`), `stairsNorth`, yurish
+  to'ri testlari (`test/floorGrid.ts`), runtime va e2e yo'llari.
+- Performance: statik geometriyani birlashtirish / instancing. Bazaviy o'lchov (0.10.0, e2e, spawn'da, headless Chrome): Training Yard
+  45, Sarob 89 draw call/kadr; maqsad — ko'rinish bir xil turib kamroq, o'lchov e2e'da qoladi.
 
 ### Phase 4 — funksiyalar ro'yxati
 - [x] Map format kengaytmasi (zonalar: spawn, buy zone, bombsite A/B, rotation, ramp) — TASK 013 (spawn/buy zone ikkala tomonga,
       B sayti, validator qoidalari; rotation va clip ramp avvaldan bor)
-- [ ] Map 1: original "cho'l shaharchasi" (2 bombsite, mid, uzun yo'lak) — layout original (D-009)
+- [x] Map 1: original "cho'l shaharchasi" (2 bombsite, mid, uzun yo'lak) — layout original (D-009) — TASK 014 **Sarob** (D-039)
 - [ ] Map 2: original "O'rta yer dengizi qishlog'i" (tor ko'chalar, 2 bombsite) — layout original
 - [ ] Bot navigatsiya grafi (waypoint/navmesh) har xarita uchun
 - [x] Map yuklash/tanlash UI — TASK 013 (bosh menyu, `/play?map=<id>`)

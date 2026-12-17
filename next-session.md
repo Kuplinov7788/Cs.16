@@ -1,14 +1,17 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-17, S-007 yakuni (TASK 013, 0.9.0 — xarita formati va tanlash). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-17, S-008 yakuni (TASK 014, 0.10.0 — Map 1 "Sarob"). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
-**TASK 014 — Map 1: original "cho'l shaharchasi"** (`task.md`; Phase 4 bo'linishi S-007 da qabul qilingan). Reja tuzib, `task.md` da
-014.x qadamlarga bo'lish (TASK 013 dagidek), keyin:
-- layout original (D-009): 2 sayt (A, B), mid, uzun yo'lak, ikkala tomon spawn'lari va buy zone'lari (D-038 validatori o'tishi shart);
-- zinapoyalar — vizual pog'ona + clip ramp (D-023); to'siqlar ≤ 0.4 m yoki ≥ 0.5 m (validator, BR-026);
-- raundlar uchun nishonlar (bot'largacha raqib) va `uz.maps` nomi/tavsifi; menyuda o'zi chiqadi (`MAP_IDS`);
-- e2e: Map 1 yuklanadi, spawn'dan saytga yo'l (Training Yard `BOMBSITE_ROUTE` namunasi), draw call o'lchovi (TASK 015 uchun bazaviy).
+**TASK 015 — Map 2 va performance** (`task.md`; Phase 4 bo'linishi S-007 da qabul qilingan). Reja tuzib, `task.md` da 015.x qadamlarga
+bo'lish (TASK 014 dagidek), keyin:
+- Map 2: original "O'rta yer dengizi qishlog'i" (tor ko'chalar, 2 sayt; D-009) — Sarob usulida: ASCII reja (`layoutSolids`),
+  zinapoya `stairsNorth` (kerak bo'lsa boshqa yo'nalishlar ham), yangi ko'rinishlar (masalan oq suvoq, cherepitsa) `SolidLook` +
+  `textures.ts` + `MapView` (roughness/metalness); `maps.test.ts` dagi Sarob testlari namunasi (yo'llar, himoyachilar ≤ 3/4, tom
+  qoidasi), runtime yo'l testlari, `uz.maps` va `uz.hud.targetNames`, e2e yo'li.
+- Performance: statik geometriyani birlashtirish (bir xil `look` → bitta mesh, world-UV saqlanadi) yoki instancing; bazaviy o'lchov
+  (0.10.0, e2e, spawn'da): Training Yard **45**, Sarob **89** draw call/kadr. Natija e2e'da o'lchanadi, nishon/bomba/viewmodel
+  draw call'lari alohida qoladi; statik shadow map (D-027) buzilmasin.
 Muqobil: Phase 5 (bot'lar) oldinroq — o'yinchi HP/o'limi, defuse, zirh xaridi shunda ma'no oladi. Tanlov — foydalanuvchida.
 - Ochiq savol (javob kutmaydi): D-017 (15 raund yoki MR15) — default config'da.
 
@@ -19,8 +22,8 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 335/335 test, `test:hooks` 11/11, `check:node`, e2e 110/110 ikkala rejimda).
-3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play`; avtomatik: `npm run build && npm run test:e2e`.
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 353/353 test, `test:hooks` 11/11, `check:node`, e2e 118/118 ikkala rejimda).
+3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play` (Sarob: `/play?mode=rounds&map=sarob`); avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
 - Qonun to'sig'i (D-036): Bash/Edit/Write "QONUN … bloklandi" desa — ro'yxatdagi hujjatlarni Read bilan oxirigacha o'qi; har
@@ -63,6 +66,10 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
   saytlar kesishmaydi; spawn'lar ≥ 0.8 m. Yangi xarita — `MAPS` + `uz.maps` (typecheck talab qiladi) + `validateMapDefinition` testi.
   O'yinchi spawn'i `spawnFor(playerTeam)`; Training Yard e2e'si `/play?mode=rounds&map=training` va saytni id bo'yicha topadi
   (`bombsites[0]` ga tayanma). Esc paneliga qator qo'shsang — BR-027 (720p skrinshot).
+- Sarob (D-039): binolar ASCII `PLAN` dan (`maps/sarob.ts`), qatorlar bir xil uzunlikda; o'zgartirsang — `maps.test.ts` (yo'llar,
+  himoyachilar ≤ 3/4, tom qoidasi), runtime yo'l testlari va e2e yo'li (`SAROB_MARKET_ROUTE`) qayta. Yurish to'ri (`test/floorGrid.ts`)
+  ehtiyotkor: aylantirilgan quti (clip ramp) doira bilan to'sadi. Bino yonidagi buyum tomdan sakrash + 0.3 m dan past bo'lsin.
+  Yangi nishon — `uz.hud.targetNames` da nom (`uz.test`). Draw call chegarasi e2e'da `MAX_DRAW_CALLS_PER_FRAME` (400).
 - `apps/web/AGENTS.md` — Next.js avtomatik fayli (D-025), o'chirma.
 - Kontent original (D-009): jamoalar Hujumchilar/Himoyachilar, xaritalar original layout, real o'yin nomi/asset'lari ishlatilmaydi.
 - E2E `KNOWN_WARNINGS` faqat `THREE.Clock` (BR-004); yangi warning chiqsa — tekshir, allowlist'ga avtomatik qo'shma.
@@ -74,6 +81,8 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 Real sichqoncha hissi (DPI, flick — BR-001), fullscreen + Keyboard Lock (Ctrl+W), turli brauzerlar (Safari/Firefox), past FPS qurilmalar.
 
 ## Tarix
+- **S-007 handoff:** "TASK 014 — Map 1: original cho'l shaharchasi." → S-008 da foydalanuvchi "tasklarni davom etiir" va "va run qlib
+  ber" dedi; TASK 014 bajarildi (Sarob, D-039), 0.10.0, dev server ochiq qoldirildi.
 - **S-006 (TASK 012 dan keyin) handoff:** "Phase 4 — bo'linishni taklif qilib tasdiqlatish." → S-007 da foydalanuvchi "davom et ishni
   barcha codelarni oqib chiqgan xolda" dedi, taklif qabul qilindi (013/014/015), TASK 013 bajarildi (D-038), 0.9.0.
 - **S-006 (TASK 011 dan keyin, 2) handoff:** "TASK 012 — pul iqtisodi, xarid, scoreboard." → foydalanuvchi "go" dedi; avval

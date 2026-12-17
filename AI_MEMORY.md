@@ -3,25 +3,25 @@
 > Loyihaning **hozirgi holati** uchun yagona manba. Har sessiya oxirida yangilanadi.
 > Eski sessiyalar tarixi pastdagi "Sessiyalar tarixi" bo'limida saqlanadi (o'chirilmaydi).
 
-## Hozirgi holat (2026-12-17, S-007 yakuni)
+## Hozirgi holat (2026-12-17, S-008 yakuni)
 
-- **Versiya:** 0.9.0 — single-player harakat/fizika + qurollar (avtomat, snayper prizma bilan, to'pponcha, pichoq, 3 xil granata) +
+- **Versiya:** 0.10.0 — single-player harakat/fizika + qurollar (avtomat, snayper prizma bilan, to'pponcha, pichoq, 3 xil granata) +
   zarar modeli + birinchi shaxs qurol modellari + raundlar (mashq nishonlariga qarshi) + bomba (A va B saytlari) + pul, xarid,
-  scoreboard + xarita tanlash (registr, tomonli spawn'lar, raund xaritasi validatori).
+  scoreboard + xarita tanlash (registr, tomonli spawn'lar, raund xaritasi validatori) + **Map 1 "Sarob"** (cho'l shaharchasi).
 - **Faza:** Phase 2 ✅ (006–009; o'yinchi o'limi va harakatlanuvchi hitbox'lar — Phase 5). Phase 3 ✅ nishonlarga qarshi
   (010 raundlar · 011 bomba · 012 pul/xarid/scoreboard; 5v5 va defuse o'yinda — bot'lar bilan). D-017 (15 raund) — default, tasdiq ochiq.
-  **Phase 4 davom etmoqda:** bo'linish S-007 da qabul qilindi — 013 ✅ format + tanlash (D-038), 014 Map 1 "cho'l shaharchasi",
+  **Phase 4 davom etmoqda:** bo'linish S-007 da qabul qilindi — 013 ✅ format + tanlash (D-038), 014 ✅ Map 1 "Sarob" (D-039),
   015 Map 2 + performance.
 - **Ochiq bug'lar:** faqat Low — BR-026 (0.43–0.47 m to'siqda tebranish; 0.9.0 dan xarita validatori ushlaydi) va uchinchi tomon
   BR-004/006/018. TASK 005 va TASK 007 review'i to'liq yopildi (0.3.2). Tafsilot: `bug-report.md` → "Ochiq".
-- **Keyingi:** TASK 014 — Map 1 (`next-session.md`).
+- **Keyingi:** TASK 015 — Map 2 + performance (`next-session.md`); muqobil — Phase 5 (bot'lar), tanlov foydalanuvchida.
 - **Qoida:** `CLAUDE.md` "QONUN" — har sessiya boshida CLAUDE.md, MASTER_PROMPT.md va barcha root `*.md` to'liq o'qiladi.
   Claude Code'da hook bilan majburiy (D-036): o'qilmaguncha Bash/Edit/Write bloklanadi.
 - **Repo:** `~/Desktop/counter 1.6`, git `main`, remote yo'q.
 
 ### Nima ishlaydi (dalil: `qlindi.md` Q-003…Q-007)
 - `/` bosh menyu (xarita tanlash), `/play?map=<id>` (yo'q — default, noma'lum — xato oynasi) — "Training Yard" ("Mashq hovlisi"):
-  devorlar, yashiklar, ramp, zinapoya (clip ramp), crouch tunnel, beton maydoncha.
+  devorlar, yashiklar, ramp, zinapoya (clip ramp), crouch tunnel, beton maydoncha; **"Sarob"** (`/play?mode=rounds&map=sarob`).
 - WASD, Shift (yugurish), Ctrl yoki C (cho'kish), Space (sakrash), sichqoncha (Pointer Lock), Esc (menyu).
 - Acceleration/deceleration, air control, coyote time, jump buffer, crouch'da kamera balandligi silliq, ship ostida turib bo'lmaydi.
 - Rapier KCC: devor/yashik/yer collision, slope, snap-to-ground, surface detection, killY respawn.
@@ -48,6 +48,9 @@
 - **TASK 013 (D-038):** spawn'lar tomonli (`SpawnPoint.team`), Training Yard'da himoyachilar spawn'i va zonasi, B sayti (rampa
   platformasi ustida); validator raund xaritasi qoidalari va BR-026 qirrasini tekshiradi; bosh menyuda xarita tanlash, Esc panelida
   xarita nomi.
+- **TASK 014 (D-039):** Map 1 **Sarob** — 80 × 80 m cho'l shaharchasi: hujumchilar janubi-g'arbda, himoyachilar shimoli-sharqda
+  (5 + 5 spawn), A — qal'a hovlisi (2 m minora, zinapoya), B — karvonsaroy (ayvon), markazda bozor (quduq, rastalar), g'arbda uzun
+  ko'cha, janubda bozor ko'chasi; 5 nishon; yangi ko'rinishlar `adobe` (xom g'isht), `cloth` (soyabon). Binolar ASCII rejadan.
 - **Zarar modeli (D-029):** zonalar bosh ×4 / ko'krak ×1 / qorin ×1.25 / oyoq ×0.75; HP 100; tana zirhi + dubulg'a, qurol
   `armorPenetration`. Nishonlar: yaqin — zirhsiz, o'rta — zirh + dubulg'a, uzoq — zirh; o'lsa orqaga yiqiladi, o'q o'tib ketadi,
   3 s dan keyin turadi. HUD: zona, nishon HP/zirh, kill feed (5 ta, 5 s), hit marker turlari.
@@ -56,11 +59,12 @@
 ### Nima YO'Q (hali qilinmagan)
 O'yinchining HP/o'limi va spectator kamera (zarar manbai yo'q — Phase 5), harakatlanuvchi hitbox'lar (o'yinchi/bot), o'yinda defuse
 (mantiq bor, bot'lar kerak), zirh/dubulg'a/kit xaridi menyuda (qoida bor, zarar manbai yo'q), qurolni yerga tashlash, bot AI, multiplayer (game-server), DB/Prisma,
-akkaunt, private room, do'stlar, ovoz, haqiqiy xaritalar (Map 1/Map 2 — TASK 014–015), key rebinding UI, crouch-jump.
+akkaunt, private room, do'stlar, ovoz, Map 2 (TASK 015), statik geometriyani birlashtirish/instancing (TASK 015), bot navigatsiya
+grafi, key rebinding UI, crouch-jump.
 
 ### Tekshiruv (oxirgi ishga tushirish: 2026-12-17)
-`check:boundaries` ✅ (132 fayl) · `typecheck` ✅ · `test` ✅ 335/335 · `test:hooks` ✅ 11/11 · `check:node` ✅ (har xarita) · `lint` ✅ · `build` ✅ ·
-`test:e2e` ✅ 110/110 · `test:e2e:dev` ✅ 110/110.
+`check:boundaries` ✅ (137 fayl) · `typecheck` ✅ · `test` ✅ 353/353 · `test:hooks` ✅ 11/11 · `check:node` ✅ (training, sarob) · `lint` ✅ ·
+`build` ✅ · `test:e2e` ✅ 118/118 · `test:e2e:dev` ✅ 118/118. Draw call/kadr (spawn'da, e2e): Training Yard 45, Sarob 89.
 
 ## Loyiha qisqacha
 - Brauzerda ishlaydigan 3D tactical FPS, 5v5, bomba qo'yish/zararsizlantirish, pul iqtisodi, 15 raund, bot AI,
@@ -82,6 +86,9 @@ akkaunt, private room, do'stlar, ovoz, haqiqiy xaritalar (Map 1/Map 2 — TASK 0
 | `apps/web/src/components/hud/EconomyPanel.tsx` | Pul paneli va xarid menyusi; `ScoreboardPanel.tsx` — Tab jadvali |
 | `apps/web/src/components/game/BombView.tsx` | Sayt chizig'i/harfi va yerdagi bomba; HUD — `hud/BombPanel.tsx`, `RoundPanel.tsx` |
 | `packages/game-logic/src/maps/trainingGround.ts` | Xarita ma'lumoti + `TRAINING_GROUND_LANDMARKS` (testlar uchun: saytlar, himoyachilar spawn'i) |
+| `packages/game-logic/src/maps/sarob.ts` | Map 1 "Sarob": ASCII `PLAN` + `BLOCKS`, detallar, saytlar, spawn'lar, nishonlar; `SAROB_LANDMARKS` (yo'llar, minora) |
+| `packages/game-logic/src/maps/build.ts` | `layoutSolids` (ASCII reja → birlashtirilgan qutilar), `stairsNorth` (pog'onalar + clip ramp, D-023) |
+| `packages/game-logic/test/floorGrid.ts` | Testlar uchun yurish to'ri (ehtiyotkor) va Dijkstra masofalari — xarita "o'ynaladiganligi" testlari (D-039) |
 | `packages/game-logic/src/maps/index.ts` | Registr `MAPS`, `MAP_IDS`, `DEFAULT_MAP_ID`; `queries.ts` — `spawnsFor`, `supportsRounds`; `validateMap.ts` (D-038) |
 | `packages/shared/src/config/maps.ts` | `DEFAULT_MAP_RULES` (qirra, spawn masofasi, tolerance) + `validateMapRules` |
 | `apps/web/src/game/runtime/playParams.ts` | `/play?mode=&map=` o'qish (`parsePlayParams`) va havola (`playHref`) |
@@ -92,7 +99,7 @@ akkaunt, private room, do'stlar, ovoz, haqiqiy xaritalar (Map 1/Map 2 — TASK 0
 | `apps/web/src/components/game/` | R3F: `GameShell`, `GameCanvas`, `MapView`, `Lighting`, `FirstPersonCamera`, `TargetsView` (yiqilish), `ImpactMarks` |
 | `apps/web/src/game/render/targetModel.ts` | Nishon maketi zonalar bo'yicha (zirh/dubulg'a), yiqilish pivoti va `targetFallAmount` |
 | `apps/web/src/game/runtime/movementPhysics.test.ts` | game-logic + real Rapier integratsiya testlari (qiyalik, ship) |
-| `apps/web/e2e/smoke.mjs` | Brauzer smoke test (`?debug=1` hook orqali), 53 tekshiruv |
+| `apps/web/e2e/smoke.mjs` | Brauzer smoke test (`?debug=1` hook orqali), 118 tekshiruv; draw call o'lchovi (`drawCallsPerFrame`) |
 
 ## Muhim tuzoqlar (keyingi AI uchun)
 - **Rapier query'lar faqat `step()` dan keyin yangi geometriyani ko'radi** → yangi collider'dan keyin `refreshQueries()` (D-022).
@@ -136,6 +143,11 @@ akkaunt, private room, do'stlar, ovoz, haqiqiy xaritalar (Map 1/Map 2 — TASK 0
   (typecheck talab qiladi), testda `validateMapDefinition(map)` → `[]`. O'yinchi spawn'i `spawnFor(playerTeam)` — `this.spawn`
   maydoni yo'q. 0.4–0.5 m qirrali to'g'ri quti — validator xatosi (BR-026); zinapoya pog'onalari `collision: false` + clip ramp.
   B sayti platforma ustida: HUD `onSite` hodisada yuboriladi — testda qo'yish boshlangandan keyin o'qi.
+- **Sarob (D-039):** binoni o'zgartirsang — ASCII `PLAN` ni tahrirla (qator uzunligi bir xil), keyin `maps.test.ts` (yo'llar,
+  himoyachilar ≤ 3/4, tom qoidasi) va runtime yo'l testlari (`SAROB_LANDMARKS`) qaytadan. Yurish to'ri ehtiyotkor: aylantirilgan
+  quti (clip ramp) o'rab turgan doira bilan to'sadi — landmark'ni rampa yoniga qo'yma. Bino yoniga baland buyum qo'ysang — tom testi
+  qizil bo'ladi (tomga chiqish). Yangi xarita nishoniga `uz.hud.targetNames` da nom (`uz.test`). E2E Sarob yo'li burchak nuqtasi
+  `(24, 31)` orqali — to'g'ri chiziq uy burchagiga uriladi. Draw call bazasi e2e'da (`MAX_DRAW_CALLS_PER_FRAME`).
 
 ## Muhim fayllar
 | Fayl | Nima uchun |
@@ -144,7 +156,7 @@ akkaunt, private room, do'stlar, ovoz, haqiqiy xaritalar (Map 1/Map 2 — TASK 0
 | `task.md` | Barcha vazifalar (checkbox) |
 | `qlindi.md` | Bajarilgan ishlar jurnali (dalil bilan) |
 | `architecture.md` | Modullar, import yo'nalishlari, protokol, xavfsizlik, dependency jadvali |
-| `decisions.md` | Qarorlar D-001 … D-038 |
+| `decisions.md` | Qarorlar D-001 … D-039 |
 | `bug-report.md` | Audit natijalari va ochiq muammolar |
 | `next-session.md` | Keyingi qadam |
 
@@ -168,3 +180,5 @@ akkaunt, private room, do'stlar, ovoz, haqiqiy xaritalar (Map 1/Map 2 — TASK 0
   Phase 3 yopildi; 318 test, e2e 106/106.
 - **S-007 (2026-12-17):** "davom et ishni barcha codelarni oqib chiqgan xolda" → Phase 4 bo'linishi qabul qilindi (013/014/015),
   "run qlib ber" → dev server; TASK 013 xarita formati va tanlash (D-038, 0.9.0) — 335 test, e2e 110/110.
+- **S-008 (2026-12-17):** "tasklarni davom etiir", "va run qlib ber" → TASK 014 Map 1 "Sarob" (D-039, 0.10.0) — 353 test,
+  e2e 118/118; dev server ochiq qoldirildi.

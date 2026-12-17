@@ -117,7 +117,8 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   │   ├── weapons/                  # stepWeapons, resolveShot, aim (spread), random (deterministik hash)
 │   │   ├── rules/                    # stepMatch: raund fazalari, g'alaba, hisob, tomon almashishi (D-034); bomb (D-035)
 │   │   ├── economy/                  # money (kill, raund to'lovi, seriya), buy (buy time, zona, narx, xarid) — D-037
-│   │   └── maps/                     # registr (MAPS, MAP_IDS, DEFAULT_MAP_ID), queries (spawnsFor, supportsRounds), validateMap, training
+│   │   └── maps/                     # registr (MAPS, MAP_IDS, DEFAULT_MAP_ID), queries (spawnsFor, supportsRounds), validateMap,
+│   │                                 #   build (ASCII reja → qutilar, zinapoya — D-039), trainingGround, sarob (Map 1)
 │   └── game-physics/src/
 │       ├── rapier.ts                 # initPhysics (idempotent WASM init)
 │       ├── PhysicsWorld.ts           # world, map colliders, step, queries
@@ -191,7 +192,8 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 - **Xarita qoidasi:** yurib chiqiladigan pog'ona ≤ 0.4 m; sakrab o'tiladigan to'siq ≥ 0.5 m; 0.4–0.5 m oralig'idan qochiladi
   (yumaloq tag qisman chiqib, tebranadi — BR-026). Zinapoyalar — clip ramp bilan (D-023). 0.9.0 dan validator ushlaydi
   (`DEFAULT_MAP_RULES`, D-038): qirra = ust − ostidagi eng baland pastroq yuza; raund xaritasi qoidalari ham shu yerda (spawn tomoni,
-  zonalar, saytlar, spawn masofasi).
+  zonalar, saytlar, spawn masofasi). Xaritaning "o'ynaladiganligi" (yo'llar, himoyachilar saytga oldinroq, tomga chiqib bo'lmaslik)
+  — `game-logic/test/floorGrid.ts` yurish to'ri bilan testlarda (D-039).
 - **Surface detection:** oyoq ostiga qisqa raycast → collider'ning `SurfaceMaterial`i (`sand`, `concrete`, `wood`, `metal`) + normal.
 - **Reusable API (keyingi bosqichlar uchun):** `raycast()` (natijada `targetId` va `zone` ham), `castBullet()` (`HitscanWorld`),
   `createHitbox({ targetId, zone })` (faqat o'q ko'radi, harakatni to'smaydi; `setEnabled` — o'chirilgan hitbox va `ignoreTargetId`

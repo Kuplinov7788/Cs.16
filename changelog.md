@@ -4,6 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-12-17 — TASK 014: Map 1 "Sarob" (D-039)
+### Added
+- **Sarob** — original cho'l shaharchasi (bosh menyuda tanlanadi, `/play?mode=rounds&map=sarob`): hujumchilar janubi-g'arbda,
+  himoyachilar shimoli-sharqda. **A** — shimoldagi qal'a hovlisi (zinapoyali 2 m minora), **B** — sharqdagi karvonsaroy (ayvon),
+  markazda bozor (quduq, rastalar), g'arbda uzun ko'cha, janubda bozor ko'chasi. 5 ta himoyachi nishon (saytlarda, minorada,
+  bozorda, ayvonda) — har birining o'z nomi kill feed va jadvalda.
+- Yangi teksturalar: xom g'isht devorlar va yo'l-yo'l soyabonlar.
+- Xarita tekshiruvi kengaydi (testlar): har spawn'dan ikkala saytga yo'l bor, himoyachilar saytga oldinroq yetadi, uzun ko'cha
+  ochiq, tomlarga chiqib bo'lmaydi; real fizikada yurish, zinapoya va bomba qo'yish.
+- E2E: Sarob'ni menyuda tanlash, spawn'dan B ga yurib bomba qo'yish; draw call o'lchovi (Training Yard 45, Sarob 89 — TASK 015 uchun).
+- Testlar 335 → 353, e2e 110 → 118.
+### Changed
+- "Raundlar" tavsifi xaritaga bog'liq emas ("Himoyachi nishonlarni yiqiting"); menyu matnlari v0.10.
+
 ## [0.9.0] — 2026-12-17 — TASK 013: xarita formati va xarita tanlash (D-038)
 ### Added
 - **Bosh menyuda xarita tanlash:** ro'yxatdagi har xarita nomi va tavsifi bilan; "Mashg'ulot maydoni" va "Raundlar" tanlangan
