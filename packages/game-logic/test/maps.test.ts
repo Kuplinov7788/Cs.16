@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { MAPS, getMapDefinition, isMapId, validateMapDefinition } from '../src/index.ts';
+import { DEFAULT_MAP_RULES, DEFAULT_PHYSICS_CONFIG, type MapBox, type MapDefinition } from '@tactical/shared';
+import {
+  DEFAULT_MAP_ID,
+  MAPS,
+  MAP_IDS,
+  TRAINING_GROUND_LANDMARKS as L,
+  getMapDefinition,
+  isMapId,
+  spawnsFor,
+  supportsRounds,
+  validateMapDefinition,
+} from '../src/index.ts';
 
 describe('maps', () => {
   it('every registered map is valid', () => {
@@ -31,9 +42,20 @@ describe('maps', () => {
 });
 
 describe('bombsites (D-035)', () => {
-  it('the training map has site A on open ground', () => {
+  it('the training map has site A on open ground and site B on top of the ramp platform', () => {
     const map = getMapDefinition('training');
-    expect(map.bombsites?.map((s) => s.id)).toEqual(['A']);
+    expect(map.bombsites?.map((s) => s.id)).toEqual(['A', 'B']);
+    const b = map.bombsites![1]!;
+    const platform = map.solids.find((s) => s.id === 'platform-east')!;
+    const platformTop = platform.center.y + platform.size.y / 2;
+    expect(platformTop).toBe(L.bombsiteB.y);
+    // Feet on the platform are inside B, feet on the sand beside it are not.
+    expect(b.center.y - b.size.y / 2).toBeLessThan(platformTop);
+    expect(b.center.y + b.size.y / 2).toBeGreaterThan(platformTop);
+    expect(b.center.y - b.size.y / 2).toBeGreaterThan(0);
+    for (const a of ['x', 'z'] as const) {
+      expect(Math.abs(b.center[a] - platform.center[a]) + b.size[a] / 2).toBeLessThanOrEqual(platform.size[a] / 2);
+    }
     const site = map.bombsites![0]!;
     // Feet standing on the floor are inside; nothing solid stands in the box.
     expect(site.center.y - site.size.y / 2).toBeLessThan(0);
@@ -119,5 +141,120 @@ describe('training map stairs', () => {
       'target "fraction" armor must be an integer in 0…100',
       'target "bare-helmet" has a helmet without armor',
     ]);
+  });
+});
+
+describe('map registry and sides (D-038)', () => {
+  it('every map id is listed, the default one first; a map plays rounds when it has targets', () => {
+    expect(MAP_IDS).toEqual(Object.keys(MAPS));
+    expect(MAP_IDS).toContain(DEFAULT_MAP_ID);
+    expect(supportsRounds(getMapDefinition('training'))).toBe(true);
+    expect(supportsRounds({ ...getMapDefinition('training'), targets: [] })).toBe(false);
+  });
+
+  it('spawnsFor gives a side its own spawns in map order, plus the ones without a side', () => {
+    const map = getMapDefinition('training');
+    expect(spawnsFor(map, 'attack').map((s) => s.position.z)).toEqual([18, 18]);
+    expect(spawnsFor(map, 'defense').map((s) => s.position)).toEqual([L.defenseSpawn, { ...L.defenseSpawn, x: L.defenseSpawn.x + 3 }]);
+    const shared = { position: { x: 0, y: 0, z: 0 }, yaw: 0 };
+    const practice: MapDefinition = { ...map, spawns: [shared, map.spawns[2]!] };
+    expect(spawnsFor(practice, 'attack')).toEqual([shared]);
+    expect(spawnsFor(practice, 'defense')).toEqual([shared, map.spawns[2]]);
+  });
+
+  it('the attackers face the targets, the defenders face the attackers', () => {
+    for (const spawn of getMapDefinition('training').spawns) expect(spawn.yaw).toBe(spawn.team === 'attack' ? 0 : Math.PI);
+  });
+});
+
+describe('rounds map rules (D-038)', () => {
+  const map = getMapDefinition('training');
+  const [a0, a1, d0, d1] = map.spawns as [MapDefinition['spawns'][0], MapDefinition['spawns'][0], MapDefinition['spawns'][0], MapDefinition['spawns'][0]];
+
+  it('a map with bombsites gives every spawn a side, and each side spawns and a buy zone', () => {
+    const untagged = { position: a0.position, yaw: 0 };
+    // A spawn without a side still counts for both (spawnsFor), so only the missing side is reported.
+    expect(validateMapDefinition({ ...map, spawns: [untagged, a1] })).toEqual(['spawn #0 has no team (a map with bombsites needs one)']);
+    expect(validateMapDefinition({ ...map, spawns: [a0, a1] })).toEqual(['no spawn point for the defense side']);
+    expect(validateMapDefinition({ ...map, spawns: [a0, { ...d0, team: 'neither' as never }] })).toEqual([
+      'spawn #1 has an unknown team',
+      'no spawn point for the defense side',
+    ]);
+    expect(validateMapDefinition({ ...map, buyZones: map.buyZones!.slice(0, 1) })).toEqual(['no buy zone for the defense side']);
+    // Without bombsites (free practice) a spawn needs no side.
+    expect(validateMapDefinition({ ...map, bombsites: [], spawns: [untagged], buyZones: [] })).toEqual([]);
+  });
+
+  it('a spawn stands inside its own side\'s buy zone, never on a bombsite', () => {
+    const outside = { ...d1, position: { x: 0, y: 0, z: 0 } };
+    expect(validateMapDefinition({ ...map, spawns: [a0, a1, d0, outside] })).toEqual(['spawn #3 is outside the defense buy zone']);
+    const onSite = { ...d1, position: L.bombsiteA };
+    expect(validateMapDefinition({ ...map, spawns: [a0, a1, d0, onSite] })).toEqual([
+      'spawn #3 is on bombsite "A"',
+      'spawn #3 is outside the defense buy zone',
+    ]);
+  });
+
+  it('spawns keep their distance; bombsites and the two sides\' buy zones do not overlap', () => {
+    const close = { ...a1, position: { ...a0.position, x: a0.position.x + DEFAULT_MAP_RULES.minSpawnSpacing - 0.01 } };
+    expect(validateMapDefinition({ ...map, spawns: [a0, close, d0, d1] })).toEqual([
+      `spawns #0 and #1 are closer than ${DEFAULT_MAP_RULES.minSpawnSpacing} m`,
+    ]);
+    const [siteA, siteB] = map.bombsites!;
+    expect(validateMapDefinition({ ...map, bombsites: [siteA!, { ...siteB!, center: { ...siteA!.center, x: siteA!.center.x + 1 } }] })).toEqual([
+      'bombsites "A" and "B" overlap',
+    ]);
+    const [attackZone, defenseZone] = map.buyZones!;
+    const reaching = { ...defenseZone!, size: { ...defenseZone!.size, z: 80 } }; // reaches the attackers' zone in the south
+    expect(validateMapDefinition({ ...map, buyZones: [attackZone!, reaching] })).toEqual([
+      'buy zones #0 (attack) and #1 (defense) overlap',
+    ]);
+    // Two zones of the same side may overlap.
+    expect(validateMapDefinition({ ...map, buyZones: [...map.buyZones!, { ...attackZone!, center: { ...attackZone!.center, x: 4 } }] })).toEqual([]);
+  });
+});
+
+describe('ledges (BR-026, D-038)', () => {
+  const step = DEFAULT_PHYSICS_CONFIG.character.autostepMaxHeight;
+  const obstacle = DEFAULT_MAP_RULES.minObstacleHeight;
+  const map = getMapDefinition('training');
+  const crate = (id: string, height: number, y = height / 2, x = 6): MapBox => ({
+    id,
+    center: { x, y, z: 12 },
+    size: { x: 1, y: height, z: 1 },
+    surface: 'wood',
+    look: 'woodCrate',
+  });
+  const problemsWith = (...solids: MapBox[]) => validateMapDefinition({ ...map, solids: [...map.solids, ...solids] });
+
+  it('a box between a step and an obstacle is reported; a step and an obstacle are not', () => {
+    expect(problemsWith(crate('step', step), crate('obstacle', obstacle, obstacle / 2, 8))).toEqual([]);
+    expect(problemsWith(crate('awkward', 0.45))).toEqual([
+      `solid "awkward" is a 0.45 m ledge: a step is at most ${step} m, an obstacle at least ${obstacle} m (BR-026)`,
+    ]);
+  });
+
+  it('measures from the floor under the box: a box on a box, a box sunk into the floor, a low hovering slab', () => {
+    const ledges = (...solids: MapBox[]) => problemsWith(...solids).map((p) => p.slice(0, p.indexOf(' ledge') + 6));
+    // 1 m crate with a 0.45 m box on top: the ledge from the crate's top is 0.45 m.
+    expect(ledges(crate('base', 1), crate('on-top', 0.45, 1 + 0.45 / 2))).toEqual(['solid "on-top" is a 0.45 m ledge']);
+    // 0.6 m box sunk 0.15 m into the sand shows 0.45 m.
+    expect(ledges(crate('sunk', 0.6, 0.3 - 0.15))).toEqual(['solid "sunk" is a 0.45 m ledge']);
+    // A slab hovering 0.3 m over the sand still has its top edge 0.45 m above it.
+    expect(ledges(crate('shelf', 0.15, 0.375))).toEqual(['solid "shelf" is a 0.45 m ledge']);
+    // A taller box it leans against is not its floor: a 0.45 m kerb half into a 2 m block is still a ledge.
+    expect(ledges(crate('block', 2, 1, 6), crate('kerb', 0.45, 0.225, 6.6))).toEqual(['solid "kerb" is a 0.45 m ledge']);
+    // Two boxes almost flush (2 cm apart, within contactTolerance) are one surface: both edges stand on the sand.
+    expect(ledges(crate('left', 0.45), crate('right', 0.43, 0.215, 6.6))).toEqual([
+      'solid "left" is a 0.45 m ledge',
+      'solid "right" is a 0.43 m ledge',
+    ]);
+    // A beam high up is far above any floor; a box with nothing under it (outside the ground) is left alone.
+    expect(problemsWith(crate('beam', 0.45, 3), crate('outside', 0.45, 0.225, 40))).toEqual([]);
+  });
+
+  it('only collidable, unrotated boxes count (clip ramps and visual steps are checked by their own tests)', () => {
+    expect(problemsWith({ ...crate('visual', 0.45), collision: false })).toEqual([]);
+    expect(problemsWith({ ...crate('tilted', 0.45), rotation: { x: 0.1, y: 0, z: 0 } })).toEqual([]);
   });
 });

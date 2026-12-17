@@ -31,6 +31,11 @@ export interface SpawnPoint {
   readonly position: Vec3;
   /** Facing direction, radians (0 = -Z). */
   readonly yaw: number;
+  /**
+   * The side that starts here (D-038). Omitted = either side (practice maps); a map with bombsites gives every spawn
+   * a side, inside that side's buy zone (validator).
+   */
+  readonly team?: Team;
 }
 
 /** Render-only hints. Ignored by physics/server. */

@@ -10,6 +10,7 @@ import {
   validateBuyMenu,
   validateEconomyConfig,
   DEFAULT_KEY_BINDINGS,
+  DEFAULT_MAP_RULES,
   DEFAULT_MOUSE_CONFIG,
   DEFAULT_MOVEMENT_CONFIG,
   DEFAULT_PHYSICS_CONFIG,
@@ -21,6 +22,7 @@ import {
   otherTeam,
   parseUserSettings,
   roundsToWin,
+  validateMapRules,
   validateMatchRules,
 } from '../src/index.ts';
 
@@ -191,5 +193,24 @@ describe('economy (D-037)', () => {
     expect(ROUNDS_START_LOADOUT.map((id) => WEAPONS[id].slot)).toEqual([2, 3]);
     expect(DEFAULT_KEY_BINDINGS.buyMenu).toEqual(['KeyB']);
     expect(DEFAULT_KEY_BINDINGS.scoreboard).toEqual(['Tab']);
+  });
+});
+
+describe('map rules (D-038, BR-026)', () => {
+  it('the defaults fit the capsule: a jumped obstacle is above the autostep, spawns keep two capsules apart', () => {
+    const c = DEFAULT_PHYSICS_CONFIG.character;
+    expect(validateMapRules(DEFAULT_MAP_RULES, c)).toEqual([]);
+    expect(DEFAULT_MAP_RULES.minObstacleHeight).toBeLessThan(DEFAULT_MOVEMENT_CONFIG.jumpHeight);
+  });
+
+  it('reports rules that would let a ledge rock the capsule or spawns overlap', () => {
+    const c = DEFAULT_PHYSICS_CONFIG.character;
+    expect(
+      validateMapRules({ minObstacleHeight: c.autostepMaxHeight, minSpawnSpacing: 2 * c.radius - 0.01, contactTolerance: 0 }, c),
+    ).toEqual([
+      'minObstacleHeight must be above the autostep height',
+      'minSpawnSpacing must keep two capsules apart',
+      'contactTolerance must be positive and below the autostep height',
+    ]);
   });
 });

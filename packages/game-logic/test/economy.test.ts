@@ -6,6 +6,7 @@ import {
   ROUNDS_START_LOADOUT,
   TRAINING_LOADOUT,
   WEAPONS,
+  otherTeam,
   type BuyItemId,
   type MatchRulesConfig,
   type RoundEndReason,
@@ -137,13 +138,22 @@ describe('when and where buying is open (D-037)', () => {
     expect(buyZoneAt(zones, 'defense', { x: 20, y: 0, z: 0 })).toBe(zones[1]);
   });
 
-  it('Training Yard: both spawns are in the attackers\' buy zone, bombsite A is not; broken zones are reported', () => {
+  it('Training Yard: each side\'s spawns are in its own buy zone only, no bombsite is; broken zones are reported', () => {
     const zones = TRAINING_GROUND.buyZones ?? [];
-    for (const spawn of TRAINING_GROUND.spawns) expect(buyZoneAt(zones, 'attack', spawn.position)).not.toBeNull();
-    expect(buyZoneAt(zones, 'attack', { x: -7, y: 0, z: -19 })).toBeNull();
+    expect(zones.map((z) => z.team)).toEqual(['attack', 'defense']);
+    for (const spawn of TRAINING_GROUND.spawns) {
+      const team = spawn.team!;
+      expect(buyZoneAt(zones, team, spawn.position)).not.toBeNull();
+      expect(buyZoneAt(zones, otherTeam(team), spawn.position)).toBeNull();
+    }
+    for (const site of TRAINING_GROUND.bombsites ?? []) {
+      for (const team of ['attack', 'defense'] as const) expect(buyZoneAt(zones, team, site.center)).toBeNull();
+    }
     expect(validateMapDefinition(TRAINING_GROUND)).toEqual([]);
     const broken = { ...TRAINING_GROUND, buyZones: [{ team: 'neither' as Team, center: { x: 0, y: 0, z: 0 }, size: { x: 0, y: 1, z: 1 } }] };
     expect(validateMapDefinition(broken)).toEqual([
+      'no buy zone for the attack side',
+      'no buy zone for the defense side',
       'buy zone #0 has an unknown team',
       'buy zone #0 must have a finite center and a positive size',
     ]);

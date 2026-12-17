@@ -1,7 +1,82 @@
-import { DEFAULT_COMBAT_CONFIG, TEAMS, isFiniteVec3, type CombatConfig, type MapDefinition } from '@tactical/shared';
+import {
+  DEFAULT_COMBAT_CONFIG,
+  DEFAULT_MAP_RULES,
+  DEFAULT_PHYSICS_CONFIG,
+  TEAMS,
+  isFiniteVec3,
+  type BuyZone,
+  type CombatConfig,
+  type MapBox,
+  type MapDefinition,
+  type MapRulesConfig,
+  type PhysicsConfig,
+  type Vec3,
+} from '@tactical/shared';
+import { spawnsFor } from './queries.ts';
 
-/** Returns a list of human-readable problems (empty = valid). Cheap; run in tests for every map. */
-export const validateMapDefinition = (map: MapDefinition, combat: CombatConfig = DEFAULT_COMBAT_CONFIG): string[] => {
+/** What a map is checked against; every field defaults to the game's configuration. */
+export interface MapValidationContext {
+  readonly combat: CombatConfig;
+  readonly physics: PhysicsConfig;
+  readonly rules: MapRulesConfig;
+}
+
+interface Box {
+  readonly center: Vec3;
+  readonly size: Vec3;
+}
+
+const AXES = ['x', 'y', 'z'] as const;
+const FLOOR_AXES = ['x', 'z'] as const;
+
+const isValidBox = (box: Box): boolean =>
+  isFiniteVec3(box.center) && isFiniteVec3(box.size) && box.size.x > 0 && box.size.y > 0 && box.size.z > 0;
+
+/** The point is inside the box or on a face (the same test as `bombsiteAt` and `buyZoneAt`). */
+const containsPoint = (box: Box, p: Vec3): boolean => AXES.every((a) => Math.abs(p[a] - box.center[a]) <= box.size[a] / 2);
+
+/** The boxes share some volume; touching faces do not count. */
+const boxesOverlap = (a: Box, b: Box): boolean =>
+  AXES.every((axis) => Math.abs(a.center[axis] - b.center[axis]) < (a.size[axis] + b.size[axis]) / 2);
+
+/** Seen from above, the boxes share some area. */
+const footprintsOverlap = (a: Box, b: Box): boolean =>
+  FLOOR_AXES.every((axis) => Math.abs(a.center[axis] - b.center[axis]) < (a.size[axis] + b.size[axis]) / 2);
+
+const topOf = (box: Box): number => box.center.y + box.size.y / 2;
+
+/** Collidable and not rotated: the solids the box checks below understand. */
+const isPlainSolid = (solid: MapBox): boolean => !solid.rotation && solid.collision !== false && isValidBox(solid);
+
+/**
+ * How high a solid's top edge stands above the floor next to it (BR-026): its top minus the highest top under its
+ * footprint that is lower than its own (by more than `tolerance`). A box sunk into the floor, a box on a box and a
+ * slab hovering over the floor are all measured from that floor; a taller box it leans on is not a floor. Null when
+ * there is nothing under it.
+ */
+const ledgeHeight = (solid: MapBox, solids: readonly MapBox[], tolerance: number): number | null => {
+  const top = topOf(solid);
+  let floor: number | null = null;
+  for (const other of solids) {
+    if (other === solid || !footprintsOverlap(solid, other)) continue;
+    const otherTop = topOf(other);
+    if (otherTop < top - tolerance && (floor === null || otherTop > floor)) floor = otherTop;
+  }
+  return floor === null ? null : top - floor;
+};
+
+/**
+ * Returns a list of human-readable problems (empty = valid). Cheap; run in tests for every map (D-011, D-038).
+ * A map with bombsites is a rounds map: every spawn belongs to a side, each side has spawns and a buy zone, and a
+ * side's spawns stand inside its own zone.
+ */
+export const validateMapDefinition = (map: MapDefinition, context: Partial<MapValidationContext> = {}): string[] => {
+  const combat = context.combat ?? DEFAULT_COMBAT_CONFIG;
+  const character = (context.physics ?? DEFAULT_PHYSICS_CONFIG).character;
+  const rules = context.rules ?? DEFAULT_MAP_RULES;
+  const sites = map.bombsites ?? [];
+  const buyZones = map.buyZones ?? [];
+  const roundsMap = sites.length > 0;
   const problems: string[] = [];
   const ids = new Set<string>();
   if (map.spawns.length === 0) problems.push('map has no spawn points');
@@ -22,6 +97,8 @@ export const validateMapDefinition = (map: MapDefinition, combat: CombatConfig =
       problems.push(`spawn #${index} is not finite`);
       return;
     }
+    if (spawn.team !== undefined && !TEAMS.includes(spawn.team)) problems.push(`spawn #${index} has an unknown team`);
+    if (spawn.team === undefined && roundsMap) problems.push(`spawn #${index} has no team (a map with bombsites needs one)`);
     if (spawn.position.y <= map.killY) problems.push(`spawn #${index} is below killY`);
     // A spawn must not start inside an (unrotated) solid; the point is lifted slightly above the feet.
     const p = { x: spawn.position.x, y: spawn.position.y + 0.1, z: spawn.position.z };
@@ -33,7 +110,26 @@ export const validateMapDefinition = (map: MapDefinition, combat: CombatConfig =
         Math.abs(p.z - solid.center.z) < solid.size.z / 2;
       if (inside) problems.push(`spawn #${index} is inside solid "${solid.id}"`);
     }
+    const site = sites.find((s) => isValidBox(s) && containsPoint(s, spawn.position));
+    if (site) problems.push(`spawn #${index} is on bombsite "${site.id}"`);
+    const ownZones = buyZones.filter((zone) => zone.team === spawn.team);
+    if (ownZones.length > 0 && !ownZones.some((zone) => containsPoint(zone, spawn.position))) {
+      problems.push(`spawn #${index} is outside the ${spawn.team ?? ''} buy zone`);
+    }
   });
+  map.spawns.forEach((a, i) => {
+    map.spawns.slice(i + 1).forEach((b, k) => {
+      if (!isFiniteVec3(a.position) || !isFiniteVec3(b.position)) return;
+      const distance = Math.hypot(a.position.x - b.position.x, a.position.y - b.position.y, a.position.z - b.position.z);
+      if (distance < rules.minSpawnSpacing) problems.push(`spawns #${i} and #${i + 1 + k} are closer than ${rules.minSpawnSpacing} m`);
+    });
+  });
+  if (roundsMap) {
+    for (const team of TEAMS) {
+      if (spawnsFor(map, team).length === 0) problems.push(`no spawn point for the ${team} side`);
+      if (!buyZones.some((zone) => zone.team === team)) problems.push(`no buy zone for the ${team} side`);
+    }
+  }
   const targetIds = new Set<string>();
   for (const target of map.targets ?? []) {
     if (targetIds.has(target.id)) problems.push(`duplicate target id "${target.id}"`);
@@ -59,20 +155,43 @@ export const validateMapDefinition = (map: MapDefinition, combat: CombatConfig =
     }
   }
   const siteIds = new Set<string>();
-  for (const site of map.bombsites ?? []) {
-    if (site.id === '' || siteIds.has(site.id)) problems.push(`bombsite id "${site.id}" is empty or duplicate`);
+  const checkedSites: Box[] = [];
+  for (const site of sites) {
+    const idOk = site.id !== '' && !siteIds.has(site.id);
+    if (!idOk) problems.push(`bombsite id "${site.id}" is empty or duplicate`);
     siteIds.add(site.id);
-    if (!isFiniteVec3(site.center) || !isFiniteVec3(site.size) || site.size.x <= 0 || site.size.y <= 0 || site.size.z <= 0) {
+    if (!isValidBox(site)) {
       problems.push(`bombsite "${site.id}" must have a finite center and a positive size`);
       continue;
     }
     if (site.center.y + site.size.y / 2 <= map.killY) problems.push(`bombsite "${site.id}" is below killY`);
+    if (!idOk) continue;
+    const other = sites.find((s) => checkedSites.includes(s) && boxesOverlap(s, site));
+    if (other) problems.push(`bombsites "${other.id}" and "${site.id}" overlap`);
+    checkedSites.push(site);
   }
-  (map.buyZones ?? []).forEach((zone, index) => {
-    if (!TEAMS.includes(zone.team)) problems.push(`buy zone #${index} has an unknown team`);
-    if (!isFiniteVec3(zone.center) || !isFiniteVec3(zone.size) || zone.size.x <= 0 || zone.size.y <= 0 || zone.size.z <= 0) {
+  const checkedZones: { readonly index: number; readonly zone: BuyZone }[] = [];
+  buyZones.forEach((zone, index) => {
+    const teamOk = TEAMS.includes(zone.team);
+    if (!teamOk) problems.push(`buy zone #${index} has an unknown team`);
+    if (!isValidBox(zone)) {
       problems.push(`buy zone #${index} must have a finite center and a positive size`);
+      return;
     }
+    if (!teamOk) return;
+    const other = checkedZones.find((c) => c.zone.team !== zone.team && boxesOverlap(c.zone, zone));
+    if (other) problems.push(`buy zones #${other.index} (${other.zone.team}) and #${index} (${zone.team}) overlap`);
+    checkedZones.push({ index, zone });
   });
+  const plain = map.solids.filter(isPlainSolid);
+  for (const solid of plain) {
+    const height = ledgeHeight(solid, plain, rules.contactTolerance);
+    if (height !== null && height > character.autostepMaxHeight && height < rules.minObstacleHeight) {
+      problems.push(
+        `solid "${solid.id}" is a ${height.toFixed(2)} m ledge: a step is at most ${character.autostepMaxHeight} m, ` +
+          `an obstacle at least ${rules.minObstacleHeight} m (BR-026)`,
+      );
+    }
+  }
   return problems;
 };

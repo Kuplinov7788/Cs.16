@@ -2,9 +2,9 @@ import type { MapBox, MapDefinition } from '@tactical/shared';
 
 /**
  * "Training Yard" — original prototype map used to test movement and physics (TASK 001–003).
- * Layout (top view, -Z is north): spawn in the south, cover and crates in the centre,
- * a ramp platform (NE), a stair platform (NW), a crouch-only tunnel (E), a shooting lane with three
- * training targets in the north (TASK 006).
+ * Layout (top view, -Z is north): the attackers' spawn in the south, cover and crates in the centre,
+ * a ramp platform (NE, bombsite B on top), a stair platform (NW), a crouch-only tunnel (E), a shooting lane with
+ * three training targets in the north (TASK 006), bombsite A west of it and the defenders' spawn east of it (D-038).
  */
 
 const WALL_HEIGHT = 4;
@@ -19,6 +19,9 @@ const RAMP_LENGTH = Math.hypot(RAMP_RISE, RAMP_RUN) + 0.2; // small overlap into
 
 // Crouch tunnel: clear height between floor and roof.
 const TUNNEL_CLEARANCE = 1.4;
+
+// First defenders' spawn, by the north wall east of the shooting lane (the second one is 3 m further east).
+const DEFENSE_SPAWN = { x: 6, y: 0, z: -22.5 } as const;
 
 // Stairs: 6 visual steps (0.333 m risers, 0.5 m treads) from z = -6 to z = -9.
 // Rapier's autostep hitches for a few ticks on every step (bug-report.md BR-003), so — as is common in the
@@ -168,9 +171,13 @@ export const TRAINING_GROUND: MapDefinition = {
   id: 'training',
   name: 'Training Yard',
   solids,
+  // Attackers in the south facing north; defenders by the north wall facing south (D-038). The player is always an
+  // attacker against the targets (D-034); the defenders' spawn is there for a swap of sides and for the bots.
   spawns: [
-    { position: { x: 0, y: 0, z: 18 }, yaw: 0 },
-    { position: { x: 4, y: 0, z: 18 }, yaw: 0 },
+    { position: { x: 0, y: 0, z: 18 }, yaw: 0, team: 'attack' },
+    { position: { x: 4, y: 0, z: 18 }, yaw: 0, team: 'attack' },
+    { position: DEFENSE_SPAWN, yaw: Math.PI, team: 'defense' },
+    { position: { x: DEFENSE_SPAWN.x + 3, y: 0, z: DEFENSE_SPAWN.z }, yaw: Math.PI, team: 'defense' },
   ],
   killY: -30,
   // Shooting lane behind the cover wall, facing the spawn (yaw π = +Z). The middle one is straight ahead of
@@ -181,11 +188,19 @@ export const TRAINING_GROUND: MapDefinition = {
     { id: 'target-mid', position: { x: 0, y: 0, z: -18 }, yaw: Math.PI, armor: 100, helmet: true },
     { id: 'target-far', position: { x: -2.5, y: 0, z: -22 }, yaw: Math.PI, armor: 100 },
   ],
-  // Bomb site west of the shooting lane (D-035): open ground, reached from the spawn around the crates and the
-  // cover wall. The box reaches below the floor, so feet standing on the sand are inside it.
-  bombsites: [{ id: 'A', center: { x: -7, y: 1, z: -19 }, size: { x: 6, y: 3, z: 6 } }],
-  // The attackers buy around their spawns (D-037): from the south wall to a few steps north of the spawn line.
-  buyZones: [{ team: 'attack', center: { x: 2, y: 1, z: 19.5 }, size: { x: 14, y: 3, z: 9 } }],
+  // Site A west of the shooting lane (D-035): open ground, reached from the spawn around the crates and the cover
+  // wall. The box reaches below the floor, so feet standing on the sand are inside it. Site B is on top of the ramp
+  // platform (D-038): only feet on the platform (y = 2) are inside, not on the sand beside it.
+  bombsites: [
+    { id: 'A', center: { x: -7, y: 1, z: -19 }, size: { x: 6, y: 3, z: 6 } },
+    { id: 'B', center: { x: 14, y: RAMP_RISE + 0.5, z: -12 }, size: { x: 5, y: 3, z: 5 } },
+  ],
+  // Each side buys around its spawns (D-037): the attackers from the south wall to a few steps north of their spawn
+  // line, the defenders in the north-east corner.
+  buyZones: [
+    { team: 'attack', center: { x: 2, y: 1, z: 19.5 }, size: { x: 14, y: 3, z: 9 } },
+    { team: 'defense', center: { x: 7.5, y: 1, z: -21.5 }, size: { x: 8, y: 3, z: 5 } },
+  ],
   environment: {
     skyColor: '#9cc3e4',
     fogColor: '#d9c9a3',
@@ -212,4 +227,8 @@ export const TRAINING_GROUND_LANDMARKS = {
   northWallInnerZ: -HALF,
   /** Centre of bombsite A on the ground. */
   bombsiteA: { x: -7, y: 0, z: -19 },
+  /** Centre of bombsite B on top of the ramp platform. */
+  bombsiteB: { x: 14, y: RAMP_RISE, z: -12 },
+  /** First defenders' spawn. */
+  defenseSpawn: DEFENSE_SPAWN,
 } as const;

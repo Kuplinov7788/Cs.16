@@ -12,6 +12,8 @@ import {
   EMPTY_MOVEMENT_INPUT,
 } from '@tactical/shared';
 import {
+  DEFAULT_MAP_ID,
+  MAPS,
   applyDamage,
   createHealthState,
   createMovementState,
@@ -27,8 +29,11 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures.push(name);
 };
 
-const map = getMapDefinition('training');
-check('game-logic: training map is valid', validateMapDefinition(map).length === 0);
+for (const [id, definition] of Object.entries(MAPS)) {
+  const problems = validateMapDefinition(definition);
+  check(`game-logic: map "${id}" is valid`, problems.length === 0, problems.slice(0, 3).join('; '));
+}
+const map = getMapDefinition(DEFAULT_MAP_ID);
 
 const physics = await PhysicsWorld.create(DEFAULT_PHYSICS_CONFIG);
 try {
