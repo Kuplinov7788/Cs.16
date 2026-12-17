@@ -35,6 +35,16 @@ const BOMBSITE_ROUTE = [
   { x: -2.5, z: 4 },
   { x: -7, z: -3 },
 ];
+/**
+ * Sarob (TASK 014, D-039): from the attackers' spawn east along the market street, then north through the
+ * caravanserai gate (`SAROB_LANDMARKS.marketRoute`); site B's centre comes from the debug config.
+ */
+const SAROB_MARKET_ROUTE = [
+  { x: 24, z: 31 },
+  { x: 24, z: 20 },
+];
+/** Draw calls per frame are a baseline for TASK 015 (static geometry merging); this only catches a blow-up. */
+const MAX_DRAW_CALLS_PER_FRAME = 400;
 
 /**
  * Third-party warnings we cannot fix in our code. Every entry must reference bug-report.md.
@@ -104,7 +114,41 @@ const run = async () => {
   const failedRequests = [];
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    // Count WebGL draw calls (TASK 014: draw calls per frame on each map, the baseline for TASK 015).
+    await context.addInitScript(() => {
+      const w = /** @type {Window & { __e2eDraws?: number }} */ (window);
+      w.__e2eDraws = 0;
+      const proto = WebGL2RenderingContext.prototype;
+      for (const name of /** @type {const} */ (['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements'])) {
+        const original = proto[name];
+        Object.defineProperty(proto, name, {
+          configurable: true,
+          writable: true,
+          value: function countedDraw(...args) {
+            w.__e2eDraws += 1;
+            return original.apply(this, args);
+          },
+        });
+      }
+    });
     const page = await context.newPage();
+    /** Average draw calls per rendered frame over one second (the game renders every frame while playing). */
+    const drawCallsPerFrame = () =>
+      page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const w = /** @type {Window & { __e2eDraws?: number }} */ (window);
+            const start = w.__e2eDraws ?? 0;
+            const t0 = performance.now();
+            let frames = 0;
+            const step = () => {
+              frames++;
+              if (performance.now() - t0 < 1000) requestAnimationFrame(step);
+              else resolve(Math.round(((w.__e2eDraws ?? 0) - start) / frames));
+            };
+            requestAnimationFrame(step);
+          }),
+      );
     page.on('console', (msg) => {
       if (msg.type() !== 'error' && msg.type() !== 'warning') return;
       const text = `[${msg.type()}] ${msg.text()}`;
@@ -172,6 +216,23 @@ const run = async () => {
       `${await playLink.getAttribute('href')} · ${await roundsLink.getAttribute('href')}`,
     );
     await page.screenshot({ path: join(artifactsDir, '01-main-menu.png') });
+    // Map 1 (TASK 014): choosing Sarob points both links at it and shows its description.
+    const sarobChoice = page.getByTestId('map-sarob');
+    await sarobChoice.click();
+    const sarobChosen = await page
+      .waitForFunction(() => document.querySelector('[data-testid="map-sarob"]')?.getAttribute('aria-pressed') === 'true', null, { timeout: 3_000 })
+      .then(() => true, () => false);
+    check(
+      'choosing Sarob in the menu: its description, links /play?map=sarob and /play?mode=rounds&map=sarob',
+      sarobChosen &&
+        (await sarobChoice.textContent()) === 'Sarob' &&
+        (await trainingChoice.getAttribute('aria-pressed')) === 'false' &&
+        String(await page.getByTestId('map-hint').textContent()).includes('karvonsaroy') &&
+        (await playLink.getAttribute('href')) === '/play?map=sarob' &&
+        (await roundsLink.getAttribute('href')) === '/play?mode=rounds&map=sarob',
+      `${await playLink.getAttribute('href')} · ${await roundsLink.getAttribute('href')}`,
+    );
+    await page.screenshot({ path: join(artifactsDir, '22-main-menu-sarob.png') });
 
     // ---- Game page -------------------------------------------------------------------------------
     await page.goto(`${BASE}/play?debug=1`);
@@ -237,6 +298,8 @@ const run = async () => {
     check('HUD visible while playing', await becomesVisible(page.getByTestId('hud')));
     // The crosshair container is 0x0 (centre anchor); its four lines are what is visible.
     check('crosshair visible', await becomesVisible(page.getByTestId('crosshair').locator('span').first()));
+    const trainingDraws = await drawCallsPerFrame();
+    check('Training Yard: draw calls per frame at the spawn (TASK 015 baseline)', trainingDraws > 0 && trainingDraws < MAX_DRAW_CALLS_PER_FRAME, String(trainingDraws));
 
     let s = await snap();
     check('player stands on the ground at spawn', s.grounded && Math.abs(s.position.y) < 0.03, `y=${fmt(s.position.y)}`);
@@ -842,9 +905,10 @@ const run = async () => {
     );
     await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'live', undefined, rules.freezeSeconds * 1000 + 2_000);
     const onSiteNow = (v) => Math.abs(v.position.x - site.center.x) < site.size.x / 2 - 0.8 && Math.abs(v.position.z - site.center.z) < site.size.z / 2 - 0.8;
-    /** Holds W and keeps turning towards `wp` (closed loop on the position) until `reached`. */
-    const walkTo = async (wp, reached, timeoutMs = 20_000) => {
+    /** Holds W (and Shift with `sprint`) and keeps turning towards `wp` (closed loop on the position) until `reached`. */
+    const walkTo = async (wp, reached, timeoutMs = 20_000, sprint = false) => {
       const deadline = Date.now() + timeoutMs;
+      if (sprint) await page.keyboard.down('ShiftLeft');
       await page.keyboard.down('KeyW');
       try {
         while (Date.now() < deadline) {
@@ -856,6 +920,7 @@ const run = async () => {
         return false;
       } finally {
         await page.keyboard.up('KeyW');
+        if (sprint) await page.keyboard.up('ShiftLeft');
       }
     };
     let walked = true;
@@ -946,6 +1011,70 @@ const run = async () => {
       s.economy?.money === econ.startMoney + econ.plantReward + econ.winReward.detonation,
       String(s.economy?.money),
     );
+    await page.keyboard.press('Escape');
+
+    // ---- Map 1 "Sarob" (TASK 014, D-039): rounds, walk from the spawn along the market street to B, plant ----
+    await page.goto(`${BASE}/play?mode=rounds&map=sarob&debug=1`);
+    await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });
+    await page.waitForFunction(() => Boolean(window.__TACTICAL_DEBUG__), null, { timeout: 10_000 });
+    const sarobCfg = await page.evaluate(() => window.__TACTICAL_DEBUG__.config());
+    const siteB = sarobCfg.bombsites.find((b) => b.id === 'B');
+    check(
+      '/play?mode=rounds&map=sarob: five spawns a side, sites A and B, five targets, a buy zone each',
+      sarobCfg.mapId === 'sarob' &&
+        sarobCfg.mode === 'rounds' &&
+        sarobCfg.spawns.filter((sp) => sp.team === 'attack').length === 5 &&
+        sarobCfg.spawns.filter((sp) => sp.team === 'defense').length === 5 &&
+        sarobCfg.bombsites.map((b) => b.id).join(',') === 'A,B' &&
+        Object.keys(sarobCfg.targetHeads).length === 5 &&
+        sarobCfg.economy?.buyZones.length === 2,
+      `${sarobCfg.mapId} · ${sarobCfg.bombsites.map((b) => b.id)} · ${Object.keys(sarobCfg.targetHeads).length} targets`,
+    );
+    check('the menu names Sarob', String(await page.getByTestId('overlay-map').textContent()).includes('Sarob'), String(await page.getByTestId('overlay-map').textContent()));
+    await page.getByTestId('play-button').click();
+    await page.waitForFunction(() => window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 5_000 }).catch(() => {});
+    const sarobSpawn = sarobCfg.spawns.find((sp) => sp.team === 'attack');
+    s = await snap();
+    check(
+      "Sarob: the player starts on the first attackers' spawn with the bomb",
+      Math.hypot(s.position.x - sarobSpawn.position.x, s.position.z - sarobSpawn.position.z) < 0.05 && s.bomb?.status === 'carried',
+      `${JSON.stringify(s.position)} · ${s.bomb?.status}`,
+    );
+    await sleep(500);
+    const sarobDraws = await drawCallsPerFrame();
+    check('Sarob: draw calls per frame at the spawn (TASK 015 baseline)', sarobDraws > 0 && sarobDraws < MAX_DRAW_CALLS_PER_FRAME, String(sarobDraws));
+    await page.screenshot({ path: join(artifactsDir, '23-sarob-spawn.png') });
+    await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'live', undefined, rules.freezeSeconds * 1000 + 2_000);
+    const onSiteB = (v) => Math.abs(v.position.x - siteB.center.x) < siteB.size.x / 2 - 0.8 && Math.abs(v.position.z - siteB.center.z) < siteB.size.z / 2 - 0.8;
+    const walkStart = Date.now();
+    let sarobWalked = true;
+    for (const wp of SAROB_MARKET_ROUTE) sarobWalked &&= await walkTo(wp, (v) => Math.hypot(v.position.x - wp.x, v.position.z - wp.z) < 0.8, 25_000, true);
+    sarobWalked &&= await walkTo(siteB.center, onSiteB, 15_000, true);
+    await sleep(400); // come to a stop
+    s = await snap();
+    check(
+      'Sarob: walked from the spawn along the market street through the caravanserai gate onto site B',
+      sarobWalked && onSiteB(s) && String(await text('bomb-status')).includes('B saytidasiz'),
+      `x ${fmt(s.position.x)} z ${fmt(s.position.z)} · ${((Date.now() - walkStart) / 1000).toFixed(1)} s · ${await text('bomb-status')}`,
+    );
+    await page.keyboard.press('Digit5');
+    await waitSnap((id) => {
+      const w = window.__TACTICAL_DEBUG__.snapshot().weapon;
+      return w?.id === id && !w.deploying;
+    }, bombCfg.id, 3_000);
+    await aimAtPoint({ x: siteB.center.x, y: 0, z: siteB.center.z + 2.5 });
+    await page.mouse.down();
+    await sleep(bombCfg.plantSeconds * 1000 + 500);
+    await page.mouse.up();
+    s = await snap();
+    check(
+      'Sarob: the bomb is planted on site B',
+      s.bomb?.status === 'planted' && s.bomb.siteId === 'B' && s.match?.phase === 'planted',
+      `${s.bomb?.status} ${s.bomb?.siteId} ${s.match?.phase}`,
+    );
+    await aimAtPoint({ x: siteB.center.x + 6, y: 2, z: siteB.center.z + 4 });
+    await sleep(300);
+    await page.screenshot({ path: join(artifactsDir, '24-sarob-site-b.png') });
     await page.keyboard.press('Escape');
 
     // ---- An unknown map (TASK 013, D-038): the game's own error, nothing is loaded ----------------
