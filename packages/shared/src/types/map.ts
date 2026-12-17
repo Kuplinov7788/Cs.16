@@ -6,8 +6,11 @@ export type SurfaceMaterial = 'sand' | 'concrete' | 'wood' | 'metal';
 
 export const SURFACE_MATERIALS: readonly SurfaceMaterial[] = ['sand', 'concrete', 'wood', 'metal'];
 
-/** Visual look of a solid (renderer picks texture/material). Independent of `surface`. */
-export type SolidLook = 'sand' | 'plaster' | 'concrete' | 'woodCrate' | 'metalCrate' | 'stone';
+/**
+ * Visual look of a solid (renderer picks texture/material). Independent of `surface`.
+ * `adobe` — sun-dried mud brick (desert houses), `cloth` — striped market awning (TASK 014).
+ */
+export type SolidLook = 'sand' | 'plaster' | 'concrete' | 'woodCrate' | 'metalCrate' | 'stone' | 'adobe' | 'cloth';
 
 /** Axis-aligned (optionally rotated) box solid. Pure data, shared by renderer, physics and server. */
 export interface MapBox {

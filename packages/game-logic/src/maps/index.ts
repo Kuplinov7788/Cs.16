@@ -1,13 +1,17 @@
 import type { MapDefinition } from '@tactical/shared';
+import { SAROB } from './sarob.ts';
 import { TRAINING_GROUND } from './trainingGround.ts';
 
+export * from './build.ts';
 export * from './queries.ts';
+export * from './sarob.ts';
 export * from './trainingGround.ts';
 export * from './validateMap.ts';
 
 /** Every playable map by id, in menu order (D-011, D-038). */
 export const MAPS = {
   training: TRAINING_GROUND,
+  sarob: SAROB,
 } as const satisfies Record<string, MapDefinition>;
 
 export type MapId = keyof typeof MAPS;
