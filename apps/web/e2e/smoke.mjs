@@ -44,6 +44,16 @@ const SAROB_MARKET_ROUTE = [
   { x: 24, z: 20 },
 ];
 /**
+ * Sohil (TASK 015): from the attackers' spawn up the mid street, across the plaza, then north through the east alley
+ * into the harbour (`SOHIL_LANDMARKS.midToARoute`); site A's centre comes from the debug config.
+ */
+const SOHIL_MID_A_ROUTE = [
+  { x: 2, z: 26 },
+  { x: 2, z: -6 },
+  { x: 18, z: -6 },
+  { x: 18, z: -20 },
+];
+/**
  * Draw calls per frame at the spawn. TASK 015 merged the static map into one mesh per look: 0.10.0 drew one per box
  * (Training Yard 45, Sarob 89), 0.11.0 about 25–30 on every map. A map's draw calls must not grow with its boxes.
  */
@@ -236,6 +246,23 @@ const run = async () => {
       `${await playLink.getAttribute('href')} · ${await roundsLink.getAttribute('href')}`,
     );
     await page.screenshot({ path: join(artifactsDir, '22-main-menu-sarob.png') });
+    // Map 2 (TASK 015): Sohil, listed after Sarob.
+    const sohilChoice = page.getByTestId('map-sohil');
+    await sohilChoice.click();
+    const sohilChosen = await page
+      .waitForFunction(() => document.querySelector('[data-testid="map-sohil"]')?.getAttribute('aria-pressed') === 'true', null, { timeout: 3_000 })
+      .then(() => true, () => false);
+    check(
+      'choosing Sohil in the menu: its description, links /play?map=sohil and /play?mode=rounds&map=sohil',
+      sohilChosen &&
+        (await sohilChoice.textContent()) === 'Sohil' &&
+        (await sarobChoice.getAttribute('aria-pressed')) === 'false' &&
+        String(await page.getByTestId('map-hint').textContent()).includes('bandargoh') &&
+        (await playLink.getAttribute('href')) === '/play?map=sohil' &&
+        (await roundsLink.getAttribute('href')) === '/play?mode=rounds&map=sohil',
+      `${await playLink.getAttribute('href')} · ${await roundsLink.getAttribute('href')}`,
+    );
+    await page.screenshot({ path: join(artifactsDir, '25-main-menu-sohil.png') });
 
     // ---- Game page -------------------------------------------------------------------------------
     await page.goto(`${BASE}/play?debug=1`);
@@ -1078,6 +1105,72 @@ const run = async () => {
     await aimAtPoint({ x: siteB.center.x + 6, y: 2, z: siteB.center.z + 4 });
     await sleep(300);
     await page.screenshot({ path: join(artifactsDir, '24-sarob-site-b.png') });
+    await page.keyboard.press('Escape');
+
+    // ---- Map 2 "Sohil" (TASK 015): rounds, walk from the spawn through mid and the east alley to A, plant ----
+    await page.goto(`${BASE}/play?mode=rounds&map=sohil&debug=1`);
+    await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });
+    await page.waitForFunction(() => Boolean(window.__TACTICAL_DEBUG__), null, { timeout: 10_000 });
+    const sohilCfg = await page.evaluate(() => window.__TACTICAL_DEBUG__.config());
+    const sohilA = sohilCfg.bombsites.find((b) => b.id === 'A');
+    check(
+      '/play?mode=rounds&map=sohil: five spawns a side, sites A and B, five targets, a buy zone each',
+      sohilCfg.mapId === 'sohil' &&
+        sohilCfg.mode === 'rounds' &&
+        sohilCfg.spawns.filter((sp) => sp.team === 'attack').length === 5 &&
+        sohilCfg.spawns.filter((sp) => sp.team === 'defense').length === 5 &&
+        sohilCfg.bombsites.map((b) => b.id).join(',') === 'A,B' &&
+        Object.keys(sohilCfg.targetHeads).length === 5 &&
+        sohilCfg.economy?.buyZones.length === 2,
+      `${sohilCfg.mapId} · ${sohilCfg.bombsites.map((b) => b.id)} · ${Object.keys(sohilCfg.targetHeads).length} targets`,
+    );
+    check('the menu names Sohil', String(await page.getByTestId('overlay-map').textContent()).includes('Sohil'), String(await page.getByTestId('overlay-map').textContent()));
+    await page.getByTestId('play-button').click();
+    await page.waitForFunction(() => window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 5_000 }).catch(() => {});
+    const sohilSpawn = sohilCfg.spawns.find((sp) => sp.team === 'attack');
+    // The match (re)starts when the player first enters (D-034): the ground probe reports after the next tick.
+    const onCobbles = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().surface === 'concrete', undefined, 2_000);
+    s = await snap();
+    check(
+      "Sohil: the player starts on the first attackers' spawn with the bomb, on the cobbles",
+      Math.hypot(s.position.x - sohilSpawn.position.x, s.position.z - sohilSpawn.position.z) < 0.05 && s.bomb?.status === 'carried' && onCobbles,
+      `${JSON.stringify(s.position)} · ${s.bomb?.status} · ${s.surface}`,
+    );
+    await sleep(500);
+    const sohilDraws = await drawCallsPerFrame();
+    check(`Sohil: draw calls per frame at the spawn (< ${MAX_DRAW_CALLS_PER_FRAME}, merged map)`, sohilDraws > 0 && sohilDraws < MAX_DRAW_CALLS_PER_FRAME, String(sohilDraws));
+    await page.screenshot({ path: join(artifactsDir, '26-sohil-spawn.png') });
+    await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'live', undefined, rules.freezeSeconds * 1000 + 2_000);
+    const onSohilA = (v) => Math.abs(v.position.x - sohilA.center.x) < sohilA.size.x / 2 - 0.8 && Math.abs(v.position.z - sohilA.center.z) < sohilA.size.z / 2 - 0.8;
+    const sohilWalkStart = Date.now();
+    let sohilWalked = true;
+    for (const wp of SOHIL_MID_A_ROUTE) sohilWalked &&= await walkTo(wp, (v) => Math.hypot(v.position.x - wp.x, v.position.z - wp.z) < 0.8, 25_000, true);
+    sohilWalked &&= await walkTo(sohilA.center, onSohilA, 15_000, true);
+    await sleep(400); // come to a stop
+    s = await snap();
+    check(
+      'Sohil: walked from the spawn up the mid street, across the plaza and through the east alley onto site A',
+      sohilWalked && onSohilA(s) && String(await text('bomb-status')).includes('A saytidasiz'),
+      `x ${fmt(s.position.x)} z ${fmt(s.position.z)} · ${((Date.now() - sohilWalkStart) / 1000).toFixed(1)} s · ${await text('bomb-status')}`,
+    );
+    await page.keyboard.press('Digit5');
+    await waitSnap((id) => {
+      const w = window.__TACTICAL_DEBUG__.snapshot().weapon;
+      return w?.id === id && !w.deploying;
+    }, bombCfg.id, 3_000);
+    await aimAtPoint({ x: sohilA.center.x, y: 0, z: sohilA.center.z - 2.5 });
+    await page.mouse.down();
+    await sleep(bombCfg.plantSeconds * 1000 + 500);
+    await page.mouse.up();
+    s = await snap();
+    check(
+      'Sohil: the bomb is planted on site A',
+      s.bomb?.status === 'planted' && s.bomb.siteId === 'A' && s.match?.phase === 'planted',
+      `${s.bomb?.status} ${s.bomb?.siteId} ${s.match?.phase}`,
+    );
+    await aimAtPoint({ x: sohilA.center.x + 10, y: 2, z: sohilA.center.z - 8 });
+    await sleep(300);
+    await page.screenshot({ path: join(artifactsDir, '27-sohil-site-a.png') });
     await page.keyboard.press('Escape');
 
     // ---- An unknown map (TASK 013, D-038): the game's own error, nothing is loaded ----------------

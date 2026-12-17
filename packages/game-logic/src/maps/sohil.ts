@@ -258,6 +258,13 @@ export const SOHIL_LANDMARKS = {
     { x: 2, y: 0, z: -10 },
     { x: -14, y: 0, z: -10 },
   ],
+  /** Waypoints from the attackers' spawn to site A up the mid street, across the plaza and north through the east alley. */
+  midToARoute: [
+    { x: 2, y: 0, z: 26 },
+    { x: 2, y: 0, z: -6 },
+    { x: 18, y: 0, z: -6 },
+    { x: 18, y: 0, z: -20 },
+  ],
   /** In front of the deck stairs, and the deck top. */
   deckStairsBottom: { x: DECK_STAIRS.x - 3, y: 0, z: DECK_STAIRS.z },
   deckTop: { x: DECK.x - 2, y: DECK.height, z: DECK.z },

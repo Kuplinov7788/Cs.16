@@ -384,7 +384,7 @@ describe('Sohil — Map 2 (TASK 015)', () => {
     const [, laneSouth, laneNorth] = K.quayRoute;
     for (let z = laneSouth!.z; z >= laneNorth!.z; z -= grid.cell) expect(isFree(grid, { x: laneSouth!.x, z }), `z ${z}`).toBe(true);
     expect(laneSouth!.z - laneNorth!.z).toBeGreaterThan(40);
-    for (const wp of [...K.quayRoute, ...K.midRoute, K.siteA, K.siteB, K.plaza, K.deckStairsBottom]) expect(isFree(grid, wp), JSON.stringify(wp)).toBe(true);
+    for (const wp of [...K.quayRoute, ...K.midRoute, ...K.midToARoute, K.siteA, K.siteB, K.plaza, K.deckStairsBottom]) expect(isFree(grid, wp), JSON.stringify(wp)).toBe(true);
   });
 
   it('the streets are narrow: every plan street is one 4 m cell wide (a lane, not a square)', () => {
