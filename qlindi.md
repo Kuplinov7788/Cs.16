@@ -525,3 +525,44 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
   `test:e2e:dev` 125/125 (dev server to'xtatilib, qayta ishga tushirildi: `/`, `/play?mode=rounds&map=sohil` 200).
 - Avtomatik tekshirilmagan: Sohil'ning o'yin hissi (tor ko'chalardagi ko'rish chiziqlari, supa ustidagi pozitsiya, sohil yo'li
   uzunligi) — bot'lar bilan va qo'lda o'ynab; past quvvatli GPU'da FPS (o'lchov headless swiftshader'da).
+
+## S-010 · 2026-12-18 · TASK 016 — ovoz (0.12.0)
+
+### Q-043 — Boshlash asosi
+- Qonun bo'yicha 12 ta hujjat to'liq o'qildi (CLAUDE.md → … → AGY.md, hook D-036).
+- Foydalanuvchi: **"tasklarni davom et va undan keyin menga run qlib ber"** → `next-session.md` dagi TASK 016 (navbat S-009 da
+  belgilangan: 016 → 017 → Phase 5), keyin dev server.
+- **Topilgan holat:** ishchi daraxtda oldingi (hujjatlanmagan) sessiyadan commit qilinmagan 016.1–016.2 ishi bor edi: `audio.ts`
+  config, `UserSettings.volume`, runtime `SoundEvent` halqa buferi va 10 ta runtime testi, bomba chirog'i "pip" bilan. Tekshirildi:
+  typecheck 1 xato (`impact` undefined bo'lishi mumkin — test qatorida) → tuzatildi (kuchsiz `.not.toBeNull()` o'rniga satr kutiladi);
+  397 test yashil → `32b96df` commit.
+- **Mutatsiyalar (runtime ovoz testlari):** bolt qaytishida prizma ovozi, doimiy "pip" oralig'i, bo'sh magazin ovozi yo'q, zirhni
+  e'tiborsiz qoldirish — qizil (4/4). **Cho'kkanda qadam — avval yashil qoldi:** default config'da cho'kish tezligi (2.0) qadam
+  chegarasidan (2.5) past, test holatni emas tezlikni ko'rardi. Test past chegara (0.5 m/s) bilan kuchaytirildi (sekin yurish ovoz
+  beradi, cho'kish — yo'q) → mutant qizil (5/5).
+- Texnik tanlovlar o'zimniki (D-041): sintez qatlamlari, equal-power panner, ovozlar chegarasi 24, menyuda ×0.25, AudioWorklet'siz.
+
+### Q-044 — Natija
+- Commit'lar: `32b96df` (016.1–016.2: config, sozlama, runtime hodisalari), release (016.3–016.4: `game/audio`, `SoundSystem`,
+  slayder, debug hook, e2e, tez bosishda cheka, BR-028, hujjatlar).
+- **016.3:** `game/audio/recipes.ts` (27 hodisa turi → oscillator/shovqin qatlamlari; `never` tekshiruvi — yangi tur retseptsiz
+  kompilyatsiya bo'lmaydi), `mix.ts` (`VoicePool`, `masterGain`, `listenerAxes`), `SoundEngine.ts` (Web Audio), `SoundSystem.tsx`
+  (R3F, `FirstPersonCamera` dan keyin). `check:boundaries`: `game/audio` React/three'siz yadroga qo'shildi (152 fayl).
+- **Mutatsiyalar (audio, 6/6 qizil):** menyuda pasaymaslik, muhim ovoz chegarani chetlamasligi, ovoz hech bo'shamasligi, yaw belgisi
+  teskari, qadam balandligi tezlikka bog'liq emas, raund signali dunyoga joylashtirilsa.
+- **E2E topgan xato (o'yinniki):** tez bosishda (bosish va qo'yib yuborish bitta tick ichida) granata cheka ovozisiz otilardi —
+  `grip` va otish bir qadamda. Avval runtime testi qizil (`['throw']`, `pin` yo'q), keyin tuzatish: cheka otishdan oldin, otish bo'lsa
+  ham → yashil, e2e o'tdi.
+- **E2E poygalari (testniki):** (1) menyu pasaytirishi React effektida, overlay ko'ringandan bir necha kadr keyin — tekshiruv kutadi
+  (BR-019 usuli); (2) BR-028 — Sohil yo'lida sayt chetida sirpanish (log bilan isbotlandi, `bug-report.md`).
+- **Brauzer (e2e, headless Chrome):** klikdan oldin `AudioContext` yo'q (`none`), "O'ynash" bosilgach `running`; birinchi o'q:
+  `shot` 1, `hit` 1; 1 s yurish — 2 qadam (runtime 2, chalingan 2); granata: `pin`, `throw`, `bounce`, `detonation`; menyu: master
+  0.7 → 0.175; slayder: namuna ovozi, "30%", master 0.075, qayta yuklashda saqlanadi, buzilgan sozlamada 70%; raundlar: `roundStart`,
+  `roundLive`, `planted` 1, `beep` 79 (40 s fuse, 1 → 0.2 s), `detonation`, `roundEnd`. Tarmoqda so'rov xatosi yo'q (ovoz fayli
+  yuklanmaydi), konsolda xato/autoplay ogohlantirishi yo'q.
+- Skrinshot ko'rildi: `02-play-overlay` (720p, "Ovoz balandligi 70%", "O'ynash" tugmasi joyida — BR-027 buzilmagan).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 152 fayl, typecheck + scripts, 410 test: web 149, shared 45, game-logic 170,
+  game-physics 46; `test:hooks` 11/11, `check:node` — training, sarob, sohil, build), lint 0, `test:e2e` 133/133 (×2 ketma-ket),
+  `test:e2e:dev` 133/133.
+- **Avtomatik tekshirilmagan:** tovush sifati va balansi, 3D yo'nalish hissi (chap/o'ng, masofa) — headless brauzer chaladi, lekin
+  eshitib bo'lmaydi; Safari/Firefox'da Web Audio (eski listener API uchun zaxira yo'l yozilgan, sinalmagan).

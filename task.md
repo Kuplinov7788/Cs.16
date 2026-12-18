@@ -268,17 +268,19 @@
 - [x] 015.5 Hujjatlar, 0.11.0 — 382 test, e2e 125/125 ikkala rejimda
 
 ### TASK 016 — Ovoz (audio)
-> 2026-12-17 (S-009): foydalanuvchi "audio xam qo'shish kerak bo'ladi taskga qo'shib qo'y" dedi. Phase 8 dagi "Ovoz" bandi shu taskka
-> oldinga olindi. Tovushlar original (D-009): kod bilan yaratiladi (Web Audio), tashqi fayl yo'q; keyin litsenziyali fayl qo'shish mumkin.
-- [ ] 016.1 Reja va qaror (D-raqam): ovoz hodisalari ro'yxati, config (`shared/config/audio.ts`: balandliklar, masofa so'nishi), sozlama
-      (umumiy balandlik, o'chirish — Zod, menyuda)
-- [ ] 016.2 Runtime hodisalari (React'siz): qadam (sirt bo'yicha: qum, beton, yog'och, metall; yurish/yugurish, cho'kkanda jim),
-      sakrash/qo'nish, otish (qurol turiga qarab), reload, bo'sh magazin, qurol almashtirish, o'q tegishi (devor/nishon/bosh), granata
-      (otish, sakrash, portlash, flash, tutun), bomba (qo'yish, "pip" — fuse oxiriga yaqin tezlashadi, portlash), raund (boshlanish,
-      g'alaba/mag'lubiyat), xarid, UI
-- [ ] 016.3 Web Audio sintez (protsedural tovushlar), 3D joylashuv (panner, masofa), bir vaqtdagi tovushlar chegarasi; testlar
-- [ ] 016.4 E2E (ovoz hodisalari debug hook orqali, konsolda xato yo'q), hujjatlar, versiya
-- Avtomatik tekshirilmaydi: tovush "sifati" va balandlik balansi — qo'lda eshitib ko'rish kerak.
+> ✅ 0.12.0 (2026-12-18, S-010): foydalanuvchi "tasklarni davom et" dedi. Qaror: D-041. 2026-12-17 (S-009): foydalanuvchi "audio xam
+> qo'shish kerak bo'ladi taskga qo'shib qo'y" dedi; Phase 8 dagi "Ovoz" bandi shu taskka oldinga olindi. Tovushlar original (D-009):
+> kod bilan yaratiladi (Web Audio), tashqi fayl yo'q; keyin litsenziyali fayl qo'shish mumkin.
+- [x] 016.1 Reja va qaror (D-041): ovoz hodisalari ro'yxati, config (`shared/config/audio.ts`: balandliklar, masofa so'nishi, qurol va
+      sirt ovozlari, bomba "pip"i, menyuda pasayish), sozlama (umumiy balandlik, 0 — o'chiq; Zod, Esc panelida) — `32b96df`, 016.3 commit'i
+- [x] 016.2 Runtime hodisalari (React'siz, halqa bufer `soundsSince`): qadam (sirt, masofa bo'yicha, cho'kkanda va sekin jim),
+      sakrash/qo'nish, otish, reload, bo'sh magazin, qurol olish, prizma, pichoq, o'q tegishi (dunyo/nishon, zirh, bosh, o'ldirish),
+      granata (cheka, otish, sakrash, portlash), bomba (qo'yish, "pip" — tezlashadi, chiroq u bilan, tashlash/olish), raund, xarid — `32b96df`
+- [x] 016.3 Web Audio sintez (`game/audio`: retseptlar, `SoundEngine`), 3D joylashuv (equal-power panner, inverse masofa), ovozlar
+      chegarasi (muhimlari doim), limiter, birinchi klikda yoqiladi, menyuda pasayadi; testlar (retsept, mixer)
+- [x] 016.4 E2E (+8: debug hook `audio()` — holat, chalingan/o'tkazilgan, turlar; klikdan oldin yo'q, konsolda xato yo'q, slayder),
+      hujjatlar, 0.12.0 — 410 test, e2e 133/133 ikkala rejimda
+- Avtomatik tekshirilmaydi: tovush "sifati", balans va 3D yo'nalish hissi — qo'lda eshitib ko'rish kerak.
 
 ### TASK 017 — Barcha qurollar
 > 2026-12-17 (S-009): foydalanuvchi "undan keyin qurollarni barchasini qo'shib qo'yishing kerak bo'ladi" dedi. Janrning to'liq arsenali,
@@ -328,8 +330,8 @@
 - [ ] Match tarixi va statistika
 
 ## Phase 8 — Polish
-- [ ] Ovoz: qadam (surface bo'yicha), qurol, UI — original/litsenziyali → **TASK 016** ga oldinga olindi (S-009)
-- [ ] Sozlamalar: grafik, ovoz, key rebinding
+- [x] Ovoz: qadam (surface bo'yicha), qurol, UI — original/litsenziyali → **TASK 016** ga oldinga olindi (S-009), bajarildi (0.12.0, D-041)
+- [~] Sozlamalar: grafik, ovoz, key rebinding — ovoz balandligi bor (TASK 016); grafik va key rebinding yo'q
 - [ ] Menyu va UI animatsiyalari (Framer Motion)
 - [ ] Wallhack'ga qarshi: PVS asosida pozitsiya yuborishni cheklash
 - [ ] Performance profiling (draw calls, GC, physics vaqti)

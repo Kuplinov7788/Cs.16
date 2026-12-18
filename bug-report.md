@@ -181,6 +181,19 @@ test (mutatsiya bilan tekshirildi).
 - **Tuzatildi:** markazlash bolaning `m-auto` cheklari bilan (joy bo'lsa markazda, bo'lmasa yuqoridan va aylantiriladi).
   Himoya: e2e (720p) tugmani bosadi; skrinshot ko'rildi.
 
+## TASK 016 davomida topilgan (2026-12-18, 0.12.0)
+
+#### BR-028 — E2E: Sohil yo'lida o'yinchi A saytining ichki qismidan sirpanib chiqadi · tasdiqlangan · Tuzatildi (0.12.0)
+- **Fayl:** `apps/web/e2e/smoke.mjs` (Sohil bo'limi, `walkTo`).
+- **Qayta hosil qilish:** `next start` da 5 ishga tushirishdan 2 tasida "Sohil: walked … onto site A" FAIL — o'yinchi z −19.35/−19.43
+  da (sayt −29…−19, tekshiruv ichki 0.8 m chegarani talab qiladi), HUD "A saytidasiz", bomba keyin A ga qo'yiladi.
+- **Sabab (log bilan):** sprintda haydovchi har iteratsiyada (`aimAtPoint` 3 × 120 ms gacha) 2–3 m yuradi va 0.8 m radiusli nuqtadan
+  o'tib ketadi, keyin qaytib (janubga, tezlik z +5.07, yaw ≈ −π) "yetdi" deydi; oxirgi bo'lak darhol tugaydi va qo'yib yuborilgan
+  o'yinchi janubga sirpanib ichki qismdan chiqadi. Avvaldan bor poyga; ovoz qo'shilgach sahifa biroz og'irlashib, tez-tez ko'rindi.
+  O'yin xatosi emas.
+- **Tuzatildi:** oxirgi yaqinlashish o'yinchi to'xtagan holda ichida bo'lguncha (3 urinish, keyingilari sprintsiz). Keyin `next start`
+  133/133 ×2, `next dev` 133/133.
+
 ### Ochiq (TASK 005 qoldig'i)
 | ID | Severity | Nima qoladi |
 |---|---|---|

@@ -530,3 +530,44 @@
   `check:node` (Sohil validatori), e2e (+7). Mutatsiyalar qizil: aylanish e'tiborsiz, soya bayrog'i e'tiborsiz, ko'rinmas quti
   kiritilsa (3/3); sharq og'ishi teskari (1 test), iz o'qlari almashsa (5 test); eshik noto'g'ri tomonda, `h` blokda tom yo'q, sohil
   yo'lida yashik (3/3); runtime — zinapoya og'ishi teskari, sohil yo'li to'silsa ("stuck at … z 14.87") (2/2).
+
+## D-041 — Ovoz: runtime hodisalari + protsedural Web Audio sintez
+- **Sana:** 2026-12-18 · **Holat:** Qabul qilindi (TASK 016, 0.12.0; foydalanuvchi: "tasklarni davom et", navbat S-009 da belgilangan)
+- **Qaror:**
+  - **Hodisalar runtime'da, ovoz brauzerda.** `GameRuntime` (React'siz) tick ichida nima ovoz chiqarishini yozadi — `SoundEvent`
+    (tur, `seq`, `tick`, joy: dunyoda yoki `null` — o'yinchining o'zi/signal) — halqa buferga (`AudioConfig.soundBuffer`, 128);
+    brauzer har kadr `soundsSince(seq, visit)` bilan o'qiydi (uzoq to'xtashda eng eskilari yo'qoladi). Node testlari ovozsiz
+    hodisani tekshiradi; kelajakda server shu hodisalarni boshqa o'yinchilarga yuboradi (D-007).
+  - Hodisalar: qadam (yurilgan masofa bo'yicha, `strideMeters` 1.6 m, birinchisi yarim qadamdan keyin; sirt bo'yicha; cho'kkanda va
+    `footstepMinSpeed` (2.5 m/s) dan sekin — jim, holat bo'yicha ham), sakrash/qo'nish (≥ 3 m/s), otish (qurol bo'yicha), bo'sh
+    magazin, reload boshi/oxiri, qurol olish, prizma (faqat o'yinchi bosganda, bolt qaytishida emas), pichoq, o'q tegishi (dunyoda —
+    nuqtada, sirt bo'yicha; nishonga — tasdiq: zirh/dubulg'a, bosh, o'ldirish), granata (cheka — bir tick'dagi tez bosishda ham,
+    otish, sakrash — tezlik keskin o'zgarsa, portlash), bomba (qo'yish boshi, qo'yildi, "pip", tashlash, olish), raund (boshlanish,
+    jonli, natija, match), xarid (menyu, sotib olish, rad).
+  - **Bomba "pip"i** fuse oxiriga tomon tezlashadi (`bombBeepPeriod`: 1 s → 0.2 s chiziqli), yerdagi bomba chirog'i shu "pip" bilan
+    yonadi (`BombPose.beepAge/beepPeriod`) — ko'rinish va ovoz bir manbadan.
+  - **Sintez faqat `apps/web/src/game/audio`:** `recipes.ts` — har hodisaning retsepti (sof ma'lumot: oscillator/oq shovqin qatlamlari,
+    filtr, envelope, balandlik; Node'da test), `mix.ts` — ovozlar chegarasi (`VoicePool`, `maxVoices` 24, muhim ovozlar — portlash,
+    bomba, raund signallari — doim chaladi), master balandlik (`masterGain`: sozlama × menyu ochiq bo'lsa `menuVolumeScale` 0.25),
+    quloq yo'nalishi (`listenerAxes`, D-008); `SoundEngine.ts` — Web Audio: umumiy shovqin buferi, `BiquadFilter`, envelope,
+    dunyodagi ovozlar `PannerNode` (equal-power, inverse masofa: `refDistance` 3, `maxDistance` 60, `rolloff` 1.1), limiter
+    (`DynamicsCompressor`). Fayl yo'q, AudioWorklet yo'q (modul skripti CSP'ga tegadi, D-032). `SoundSystem` (R3F, `FirstPersonCamera`
+    dan keyin) har kadr listener'ni kameraga qo'yadi va yangi hodisalarni chaladi. `game/audio` — React/three'siz yadro
+    (`check:boundaries`).
+  - **Brauzer qoidasi:** `AudioContext` faqat foydalanuvchi harakatidan keyin — o'yin konteyneridagi birinchi `pointerdown`/`keydown`
+    (va "O'ynash") uni yaratadi; undan oldingi hodisalar o'tkazib yuboriladi (o'yin ovozni kutmaydi), konsolda autoplay ogohlantirishi
+    yo'q. Menyu ochiq — o'yin davom etadi (D-027, D-034), ovoz pasayadi.
+  - **Sozlama:** `UserSettings.volume` (0–1, Zod, default 0.7, qadam 0.05), Esc panelida slayder ("o'chiq" — 0); slayder qo'yib
+    yuborilganda qisqa namuna ovozi menyu pasaytirishisiz (haqiqiy balandlik). Ovozlar dizayni original (D-009): qurol ovozi
+    `WEAPON_SOUNDS` (TASK 017 da yangi qurol ovozsiz kompilyatsiya bo'lmaydi), sirtlar `SURFACE_SOUNDS` (`shared/config/audio.ts`).
+- **Sabab:** hodisa runtime'da bo'lsa, ovoz React render'iga bog'lanmaydi, testlanadi va server/multiplayer'ga o'tadi; protsedural sintez
+  tashqi asset va litsenziya muammosisiz (D-009, D-016 ruhida), har ovoz bir xil bo'lmaydi (`seq` dan deterministik og'ish).
+- **Rad etilgan:** callback'lar (`onSound`) — tick ichida React/Web Audio chaqirilmasin, kadrda bir marta o'qish arzon; tayyor ovoz
+  fayllari — litsenziya, yuklash, D-009; AudioWorklet — CSP; HRTF panner — og'irroq, equal-power yetarli; ovozni menyu ochilganda
+  to'liq o'chirish — raund menyu ostida davom etadi, o'yinchi bombani eshitishi kerak.
+- **Himoya:** `config.test.ts` (+5: validator, `bombBeepPeriod`, sozlama), runtime integratsiya testlari (11, real Rapier: qadamlar
+  qum/beton, sprint, cho'kish — past chegara bilan ham, sakrash/qo'nish, o'q/tegish/zirh, reload/bo'sh/olish/pichoq, prizma,
+  granata, tez bosishda cheka, bomba "pip"i va chirog'i, raund/xarid signallari, halqa bufer), `recipes.test.ts` (9), `mix.test.ts` (3),
+  e2e (+8: klikdan oldin ovoz yo'q, klik ovozni yoqadi, otish/tegish, qadamlar, granata, menyuda pasayish, slayder + namuna,
+  saqlanish, raund va bomba ovozlari). Mutatsiyalar qizil: runtime 5/5 (bittasi avval yashil edi — test kuchaytirildi), audio 6/6.
+- **Avtomatik tekshirilmaydi:** tovush sifati, balans va 3D yo'nalish "hissi" — headless brauzer chaladi, lekin eshitib bo'lmaydi.

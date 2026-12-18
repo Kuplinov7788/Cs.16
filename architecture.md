@@ -34,7 +34,7 @@ brauzerda (prediction) va serverda (authority) ishlaydi.
 | `packages/shared` | ✅ | Tiplar, `Vec3` math, **barcha config** (movement, physics, controls, mouse, render, weapons, combat, targets, rules, economy, maps — xarita qoidalari), Zod schema'lar (settings, kelajakda protokol), map tiplari, `HitZone`, `CharacterCollider` / `HitscanWorld` interfeyslari | Runtime logika, Rapier, React |
 | `packages/game-logic` | ✅ | Deterministik o'yin qoidalari: harakat (`stepMovement`), qarash (`applyLookDelta`), qurollar (`stepWeapons`, `resolveShot`), zarar modeli (`applyDamage`, HP/zirh — D-029), raundlar (`stepMatch` — D-034), bomba (`rules/bomb.ts` — D-035), iqtisod (`economy/`: pul, xarid — D-037), xaritalar (data, registr, tomon spawn'lari, bombsite'lar, buy zone'lar, validator — D-038). Kelajakda: bot qarorlari | Rendering, DOM, Rapier'ga to'g'ridan bog'lanish |
 | `packages/game-physics` | ✅ | Rapier world, xaritadan collider qurish, `CharacterBody` (KCC), fixed timestep, collision groups, raycast / shape query / projectile / sensor API | O'yin qoidalari, React, three.js |
-| `apps/web` | ✅ | Next.js UI, R3F rendering, `GameRuntime` (modullarni bog'laydi), input, HUD, sozlamalar | Avtoritativ qarorlar (multiplayer'da) |
+| `apps/web` | ✅ | Next.js UI, R3F rendering, `GameRuntime` (modullarni bog'laydi), input, ovoz (`game/audio`, Web Audio — D-041), HUD, sozlamalar | Avtoritativ qarorlar (multiplayer'da) |
 | `apps/game-server` | 📋 | Colyseus room'lar, avtoritativ simulyatsiya, input validatsiya, lag compensation, matchmaking, private room | UI |
 | `prisma` | 📋 | PostgreSQL schema va migratsiyalar | O'yin simulyatsiyasi |
 | `docs` | ✅ | Protokol va qo'shimcha texnik hujjatlar | — |
@@ -97,6 +97,7 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   │   │                             #   RoundPanel, BombPanel, EconomyPanel (pul, xarid menyusi), ScoreboardPanel (Tab)
 │   │   ├── src/game/runtime/         # GameRuntime (React'siz)
 │   │   ├── src/game/input/           # InputManager, pointer lock
+│   │   ├── src/game/audio/           # ovoz (D-041): recipes (hodisa → sintez qatlamlari), mix (ovozlar, balandlik, quloq), SoundEngine
 │   │   ├── src/game/runtime/*.test.ts # runtime integration testlari (Vitest, real Rapier)
 │   │   ├── src/game/render/          # protsedural teksturalar, world-UV box geometriya, birlashtirilgan xarita mesh'lari
 │   │   │                             #   (mapMesh, D-040), nishon maketi (zonalar, zirh, yiqilish)
@@ -108,7 +109,7 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 │   └── game-server/                  # 📋 README (reja)
 ├── packages/
 │   ├── shared/src/
-│   │   ├── config/                   # movement, physics, controls, mouse, render, weapons, combat, targets, rules, economy, maps, settings (Zod)
+│   │   ├── config/                   # movement, physics, controls, mouse, render, weapons, combat, targets, rules, economy, maps, audio, settings (Zod)
 │   │   ├── math/vec3.ts
 │   │   └── types/                    # input, player, character, combat (HitZone), map, match (Team), weapon, hitscan
 │   ├── game-logic/src/
@@ -168,6 +169,11 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
    Pul: `damageTarget` (o'lim → `killRewardFor`), plant tugaganda `plantReward`, `roundEnd` → `payRound` (`roundPayout` ikkala
    guruhga, pul faqat o'yinchiga). `roundStart` → `resetRound(fresh)`: yangi match/halftime — yangi loadout va boshlang'ich pul,
    aks holda `restockWeapons`. HUD: `round.economy` (pul, buy vaqti, menyu bandlari rad sababi bilan), `round.scoreboard`.
+   Ovoz (D-041): tick ichida runtime `SoundEvent` larni halqa buferga yozadi (qadam — `movementSounds`, qurollar — `weaponSounds`,
+   tegishlar, granata sakrashi — `bounceSound`, bomba "pip"i — `stepBeeps`, raund/xarid signallari). Kadrda `SoundSystem`
+   (`FirstPersonCamera` dan keyin) `soundsSince(seq)` bilan yangilarini o'qiydi va `SoundEngine.play()` ga beradi: `soundRecipe()` →
+   oscillator/shovqin + filtr + envelope, dunyodagisi `PannerNode` orqali, `VoicePool` chegarasi, master → limiter. Listener — kamera
+   pozasi (`listenerAxes`). `AudioContext` o'yin konteyneridagi birinchi klik/tugmada (`unlock`), menyu ochiq — master × 0.25.
 4. HUD: runtime har ~100 ms snapshot'ni Zustand `hudStore` ga yozadi; hit va kill hodisalari store'ga darhol (kill feed: 5 ta, 5 s).
    Nishon animatsiyasi: `targetDeathAge` / `targetRespawnAge` (interpolatsiyalangan) → `TargetsView` yiqilish burchagi; nishon
    harakatlanayotgan kadrlarda soya xaritasi qayta chiziladi (D-027, D-029).
@@ -259,7 +265,7 @@ Eslatma: `@types/three` o'z ichida `@dimforge/rapier3d-compat@0.12.0` ni tortadi
 
 | Buyruq | Nima tekshiradi |
 |---|---|
-| `npm run check:boundaries` | §3 import qoidalari (game core'da React/three/zustand yo'qligi ham) |
+| `npm run check:boundaries` | §3 import qoidalari (game core — `runtime`, `input`, `audio` — da React/three/zustand yo'qligi ham) |
 | `npm run typecheck` | 4 workspace, strict TS + `scripts/*.mjs`, `e2e/*.mjs` (`tsconfig.scripts.json`, checkJs) |
 | `npm run test` | Vitest: shared, game-logic, game-physics (real Rapier), web runtime |
 | `npm run lint` | ESLint: `apps/web` (next core-web-vitals + typescript, React Compiler) va root config (packages, `*.mjs`) |

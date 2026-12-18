@@ -1,22 +1,22 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-17, S-009 (TASK 015, 0.11.0 — Map 2 "Sohil" va birlashtirilgan mesh'lar). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-18, S-010 (TASK 016, 0.12.0 — ovoz). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
-**TASK 016 — Ovoz (audio)** (`task.md` 016.1–016.4). Navbatni foydalanuvchi belgilagan (S-009): 016 ovoz → **017 barcha qurollar** →
-Phase 5 (bot'lar). Boshlash:
-- 016.1 — reja va qaror (D-041): ovoz hodisalari ro'yxati, `shared/config/audio.ts` (balandliklar, masofa so'nishi, bir vaqtdagi
-  tovushlar chegarasi), sozlama (umumiy balandlik, o'chirish) — `UserSettings` (Zod) + menyu; `settingsStore` dagi `selectUserSettings`
-  / `partialize` va `parseUserSettings` testlari ham.
-- Hodisalar React'siz runtime'da yig'iladi (hozir tashqariga faqat `onHudUpdate`, `onTargetHit`, `onKill` callback'lari bor —
-  `GameRuntime.ts` ~156–166): masalan tick ichida navbatga yoziladigan `SoundEvent` (tur, pozitsiya, sirt, qurol) va `onSound`
-  yoki kadrda o'qiladigan buffer; runtime testlari hodisani tekshiradi (ovozsiz, Node'da). Qadam — sirt (`surface`: sand/concrete/
-  wood/metal) va tezlik bo'yicha, cho'kkanda va sekin yurishda jim.
-- Sintez faqat `apps/web` da (Web Audio: Oscillator, generatsiya qilingan shovqin buffer'lari, filtrlar, `PannerNode`) — tashqi fayl
-  yo'q (D-009, D-016 ruhida). AudioWorklet ishlatma: blob/modul skripti CSP (D-032) ga tegadi. `AudioContext` faqat foydalanuvchi
-  harakatidan keyin ishlaydi — o'yinga kirish klikida `resume()`; pauza menyusida ovozni o'chir/pasaytir.
-- E2E: headless Chrome'da AudioContext ishlaydi (klik — gesture), lekin eshitib bo'lmaydi → debug hook orqali hodisalar soni/turlari
-  va konsolda xato yo'qligi. Tovush sifati va balans — "avtomatik tekshirilmagan".
+**TASK 017 — Barcha qurollar** (`task.md` 017.1–017.5). Navbatni foydalanuvchi belgilagan (S-009): 016 ovoz ✅ → **017** → Phase 5
+(bot'lar). Boshlash:
+- 017.1 — reja va qaror (D-042): janr arsenali original nomlar bilan (D-009) — to'pponchalar (2–3), pistolet-pulemyotlar (2), drobovik
+  (1–2), avtomatlar (har tomonga 1 tadan + mavjud AR-7), snayperlar (mavjud SR-1 + yarim avtomat?), pulemyot (1); narx va balans
+  (zarar, otish tezligi, `armorPenetration`, tezlik koeffitsiyenti, spread/recoil); jamoaga xos qurollar (`BuyItem.team`); zirh,
+  dubulg'a, defuse kit menyuga chiqadimi — zarar manbai Phase 5 da (MASTER_PROMPT §4.7) — qaror bilan.
+- Qurol — faqat ma'lumot (`WEAPONS`, D-028) + `WEAPON_SOUNDS` (typecheck talab qiladi, D-041) + viewmodel modeli (`viewmodelModel.ts`,
+  kategoriya — `VIEWMODEL_FOR_CATEGORY` typecheck'da qizil bo'ladi) + kill mukofoti turi (`killRewardFor`).
+- Yangi mexanika: drobovik — bir o'qda bir nechta "pellet" (`stepWeapons` `shots` ga N ta, spread har pellet'ga deterministik
+  `hashUnit(seed, shotIndex, pelletIndex)`), masofada tez so'nish; otish rejimlari (agar kerak bo'lsa). `resolveShot` pellet'lar bilan
+  bir nechta tegish — kill feed/hit marker bir marta.
+- Xarid menyusi 5 banddan ko'p → kategoriyalar (masalan 1 — to'pponchalar, 2 — SMG/drobovik, 3 — avtomatlar, 4 — snayper/pulemyot,
+  5 — granatalar; ikkinchi raqam — band). `BUY_MENU` tekis ro'yxatdan daraxtga; e2e xarid oqimi o'zgaradi (B → 1 → 1).
+- Slotlar: asosiy (1) — bitta, ikkinchi (2) — to'pponcha; sotib olingan asosiy eski asosiyni almashtiradi (yerga tashlash — keyin).
 - Ochiq savol (javob kutmaydi): D-017 (15 raund yoki MR15) — default config'da.
 
 TASK 012 dan qolgan (Phase 5 bilan): zirh/dubulg'a/defuse kit xaridi menyuga (qoida va config tayyor), qurolni yerga tashlash.
@@ -26,7 +26,7 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 382/382 test, `test:hooks` 11/11, `check:node`, e2e 125/125 ikkala rejimda).
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 410/410 test, `test:hooks` 11/11, `check:node`, e2e 133/133 ikkala rejimda).
 3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play` (Sohil: `/play?mode=rounds&map=sohil`); avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
@@ -77,6 +77,12 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 - Mesh va Sohil (D-040): xarita `buildMapMeshes` guruhlarida chiziladi — yangi `SolidLook`: `textures.ts` + `MapView` jadvallari
   (typecheck talab qiladi); harakatlanuvchi buyum statik solid bo'lmasin. Sohil o'zgarsa — `maps.test.ts`, runtime `SOHIL_LANDMARKS`
   va e2e `SOHIL_MID_A_ROUTE`. Zinapoya `stairs({ climb })`. E2E'da o'yinga kirgandan keyin sirt bir tick kechikadi — kut.
+- Ovoz (D-041): runtime faqat `SoundEvent` yozadi, Web Audio faqat `game/audio` (React/three'siz, `check:boundaries`). Yangi hodisa
+  turi — `SoundCue` + `recipes.ts` (switch `never`) + `recipes.test.ts` `SAMPLES`. Yangi qurol — `WEAPON_SOUNDS`. `AudioContext` faqat
+  klikdan keyin (`unlock`), aks holda konsol ogohlantirishi → e2e qizil. Bir tick'da ikki holat o'zgarishi (tez bosish) — runtime
+  testida `tap` bilan. E2E: `__TACTICAL_DEBUG__.audio()`; menyu pasaytirishi effektda — kut.
+- E2E yo'llari (BR-028): sprintda haydovchi nuqtadan o'tib ketib, qaytib "yetishi" mumkin — oxirgi nuqtada o'yinchi to'xtagan holda
+  ichida bo'lguncha yur (Sohil namunasi).
 - `apps/web/AGENTS.md` — Next.js avtomatik fayli (D-025), o'chirma.
 - Kontent original (D-009): jamoalar Hujumchilar/Himoyachilar, xaritalar original layout, real o'yin nomi/asset'lari ishlatilmaydi.
 - E2E `KNOWN_WARNINGS` faqat `THREE.Clock` (BR-004); yangi warning chiqsa — tekshir, allowlist'ga avtomatik qo'shma.
@@ -85,9 +91,12 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
   O'rta nishon zirhi/joyi o'zgarsa — e2e va runtime testlarini qayta ko'r.
 
 ## Avtomatik tekshirilmagan (qo'lda sinash kerak)
-Real sichqoncha hissi (DPI, flick — BR-001), fullscreen + Keyboard Lock (Ctrl+W), turli brauzerlar (Safari/Firefox), past FPS qurilmalar.
+Real sichqoncha hissi (DPI, flick — BR-001), fullscreen + Keyboard Lock (Ctrl+W), turli brauzerlar (Safari/Firefox), past FPS qurilmalar,
+**ovoz** (sifat, balans, chap/o'ng va masofa hissi — quloq bilan; Safari/Firefox'da Web Audio).
 
 ## Tarix
+- **S-009 handoff:** "TASK 016 — ovoz." → S-010 da foydalanuvchi "tasklarni davom et va undan keyin menga run qlib ber" dedi; ishchi
+  daraxtda topilgan commit qilinmagan 016.1–016.2 tekshirilib commit qilindi, TASK 016 yakunlandi (D-041), 0.12.0, dev server ochildi.
 - **S-008 handoff:** "TASK 015 — Map 2 va performance." → S-009 da foydalanuvchi "xali ochiq tasklar bor shularni qlishni boshla,
   audio ham qo'shish kerak, taskga qo'shib qo'y, undan keyin qurollarni barchasini" dedi; TASK 016/017 qo'shildi, TASK 015 bajarildi
   (Sohil, D-040), 0.11.0.

@@ -4,6 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0
 
 ## [Unreleased]
 
+## [0.12.0] — 2026-12-18 — TASK 016: ovoz (D-041)
+### Added
+- **Ovoz** — hammasi kod bilan yaratiladi (oscillator va shovqin), fayl yo'q: qadamlar (qum, beton, yog'och, metallda har xil;
+  yugurganda tez va baland, cho'kkanda jim), sakrash va qo'nish, har qurolning o'z ovozi (snayper eng baland va uzoq aks sadoli),
+  bo'sh magazin, qayta o'qlash, qurol olish, prizma, pichoq, o'q devorga tekkan joyda, nishonga tekkanda tasdiq (zirhda "jiring",
+  boshga, yiqitganda), granata chekasi, otish, sakrashi va portlashi, bomba qo'yish va "pip"i (oxiriga tomon tezlashadi — chirog'i
+  ham u bilan miltillaydi), katta portlash, raund boshlanishi/natijasi, xarid.
+- Dunyodagi ovozlar qayerdan kelsa, o'sha tomondan va masofaga qarab pastroq eshitiladi.
+- Esc menyusida **ovoz balandligi** (0 — o'chiq), sozlamalarda saqlanadi; slayderni qo'yib yuborsangiz namuna ovozi. Menyu ochiq
+  paytda o'yin ovozi pasayadi.
+- Testlar 382 → 410, e2e 125 → 133 (birinchi klikgacha ovoz yo'q, klik yoqadi, otish, qadamlar, granata, menyu, slayder, bomba).
+### Fixed
+- E2E: Sohil yo'lida sayt chetida to'xtab qolish poygasi (BR-028).
+
 ## [0.11.0] — 2026-12-17 — TASK 015: Map 2 "Sohil" va performance (D-040)
 ### Added
 - **Sohil** — original qirg'oq qishlog'i (bosh menyuda tanlanadi, `/play?mode=rounds&map=sohil`): hujumchilar janubda, himoyachilar
