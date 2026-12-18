@@ -277,9 +277,9 @@
       sakrash/qo'nish, otish, reload, bo'sh magazin, qurol olish, prizma, pichoq, o'q tegishi (dunyo/nishon, zirh, bosh, o'ldirish),
       granata (cheka, otish, sakrash, portlash), bomba (qo'yish, "pip" — tezlashadi, chiroq u bilan, tashlash/olish), raund, xarid — `32b96df`
 - [x] 016.3 Web Audio sintez (`game/audio`: retseptlar, `SoundEngine`), 3D joylashuv (equal-power panner, inverse masofa), ovozlar
-      chegarasi (muhimlari doim), limiter, birinchi klikda yoqiladi, menyuda pasayadi; testlar (retsept, mixer)
+      chegarasi (muhimlari doim), limiter, birinchi klikda yoqiladi, menyuda pasayadi; testlar (retsept, mixer) — `4952e02`
 - [x] 016.4 E2E (+8: debug hook `audio()` — holat, chalingan/o'tkazilgan, turlar; klikdan oldin yo'q, konsolda xato yo'q, slayder),
-      hujjatlar, 0.12.0 — 410 test, e2e 133/133 ikkala rejimda
+      hujjatlar, 0.12.0 — 410 test, e2e 133/133 ikkala rejimda — `4952e02`, `2d2ad23`
 - Avtomatik tekshirilmaydi: tovush "sifati", balans va 3D yo'nalish hissi — qo'lda eshitib ko'rish kerak.
 
 ### TASK 017 — Barcha qurollar

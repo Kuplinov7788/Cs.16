@@ -543,8 +543,8 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
 - Texnik tanlovlar o'zimniki (D-041): sintez qatlamlari, equal-power panner, ovozlar chegarasi 24, menyuda ×0.25, AudioWorklet'siz.
 
 ### Q-044 — Natija
-- Commit'lar: `32b96df` (016.1–016.2: config, sozlama, runtime hodisalari), release (016.3–016.4: `game/audio`, `SoundSystem`,
-  slayder, debug hook, e2e, tez bosishda cheka, BR-028, hujjatlar).
+- Commit'lar: `32b96df` (016.1–016.2: config, sozlama, runtime hodisalari), `4952e02` (016.3–016.4: `game/audio`, `SoundSystem`,
+  slayder, debug hook, e2e, tez bosishda cheka, BR-028), `2d2ad23` (release: hujjatlar, 0.12.0).
 - **016.3:** `game/audio/recipes.ts` (27 hodisa turi → oscillator/shovqin qatlamlari; `never` tekshiruvi — yangi tur retseptsiz
   kompilyatsiya bo'lmaydi), `mix.ts` (`VoicePool`, `masterGain`, `listenerAxes`), `SoundEngine.ts` (Web Audio), `SoundSystem.tsx`
   (R3F, `FirstPersonCamera` dan keyin). `check:boundaries`: `game/audio` React/three'siz yadroga qo'shildi (152 fayl).
@@ -566,3 +566,5 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
   `test:e2e:dev` 133/133.
 - **Avtomatik tekshirilmagan:** tovush sifati va balansi, 3D yo'nalish hissi (chap/o'ng, masofa) — headless brauzer chaladi, lekin
   eshitib bo'lmaydi; Safari/Firefox'da Web Audio (eski listener API uchun zaxira yo'l yozilgan, sinalmagan).
+- Foydalanuvchi uchun: `npm run dev` fonda (3000-port), `/`, `/play`, `/play?mode=rounds&map=sohil`, `/play?mode=rounds&map=sarob`
+  200, bosh menyu brauzerda ochildi.
