@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
+  DEFAULT_AUDIO_CONFIG,
   DEFAULT_MOUSE_CONFIG,
   DEFAULT_USER_SETTINGS,
   clamp,
@@ -13,6 +14,7 @@ interface SettingsState extends UserSettings {
   setMouseSensitivity: (value: number) => void;
   setInvertY: (value: boolean) => void;
   setTrainingPrimary: (value: TrainingPrimary) => void;
+  setVolume: (value: number) => void;
   reset: () => void;
 }
 
@@ -23,6 +25,13 @@ const normaliseSensitivity = (value: number): number => {
   return Number(clamp(stepped, minSensitivity, maxSensitivity).toFixed(2));
 };
 
+/** Volume on the slider's steps, within 0–1 (TASK 016). */
+const normaliseVolume = (value: number): number => {
+  if (!Number.isFinite(value)) return DEFAULT_USER_SETTINGS.volume;
+  const stepped = Math.round(value / DEFAULT_AUDIO_CONFIG.volumeStep) * DEFAULT_AUDIO_CONFIG.volumeStep;
+  return Number(clamp(stepped, 0, 1).toFixed(2));
+};
+
 /** User settings, persisted in localStorage and validated on load (D-013). */
 export const useSettingsStore = create<SettingsState>()(
   persist(
@@ -31,6 +40,7 @@ export const useSettingsStore = create<SettingsState>()(
       setMouseSensitivity: (value) => set({ mouseSensitivity: normaliseSensitivity(value) }),
       setInvertY: (value) => set({ invertY: value }),
       setTrainingPrimary: (value) => set({ trainingPrimary: value }),
+      setVolume: (value) => set({ volume: normaliseVolume(value) }),
       reset: () => set({ ...DEFAULT_USER_SETTINGS }),
     }),
     {
@@ -45,5 +55,5 @@ export const useSettingsStore = create<SettingsState>()(
 );
 
 export function selectUserSettings(state: UserSettings): UserSettings {
-  return { mouseSensitivity: state.mouseSensitivity, invertY: state.invertY, trainingPrimary: state.trainingPrimary };
+  return { mouseSensitivity: state.mouseSensitivity, invertY: state.invertY, trainingPrimary: state.trainingPrimary, volume: state.volume };
 }

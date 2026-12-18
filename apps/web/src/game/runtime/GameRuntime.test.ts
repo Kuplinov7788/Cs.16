@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  DEFAULT_AUDIO_CONFIG,
   DEFAULT_COMBAT_CONFIG,
   DEFAULT_ECONOMY_CONFIG,
   DEFAULT_MOUSE_CONFIG,
@@ -15,6 +16,7 @@ import {
   TRAINING_LOADOUT,
   EMPTY_WEAPON_INPUT,
   WEAPONS,
+  bombBeepPeriod,
   degToRad,
   horizontalLength,
   type HitZone,
@@ -34,7 +36,19 @@ import {
   spawnsFor,
 } from '@tactical/game-logic';
 import { GameRuntime, type GameRuntimeOptions } from './GameRuntime';
-import { LOCAL_PLAYER_ID, createBombPose, createViewmodelState, type CameraPose, type HudSnapshot, type InputSource, type KillEvent, type TargetHitEvent, type UiInput } from './types';
+import {
+  LOCAL_PLAYER_ID,
+  createBombPose,
+  createViewmodelState,
+  type CameraPose,
+  type HudSnapshot,
+  type InputSource,
+  type KillEvent,
+  type SoundEvent,
+  type SoundKind,
+  type TargetHitEvent,
+  type UiInput,
+} from './types';
 
 const TICK = 1 / DEFAULT_PHYSICS_CONFIG.tickRate;
 const R = DEFAULT_PHYSICS_CONFIG.character.radius;
@@ -1537,5 +1551,246 @@ describe('GameRuntime on Sohil — Map 2 (TASK 015, real Rapier physics)', () =>
       expect(s.bomb!.position!.y).toBeLessThan(0.05);
       rt.dispose();
     }
+  });
+});
+
+describe('GameRuntime: sounds (TASK 016, D-041, real Rapier physics)', () => {
+  const A = DEFAULT_AUDIO_CONFIG;
+  /** Collects every sound from now on: call the returned function after running to get all heard so far. */
+  const listen = (rt: GameRuntime) => {
+    const heard: SoundEvent[] = [];
+    let seq = rt.soundsSince(Infinity, () => {}); // the newest seq: skip what came before
+    return () => {
+      seq = rt.soundsSince(seq, (e) => heard.push(e));
+      return heard;
+    };
+  };
+  const of = <K extends SoundKind>(events: readonly SoundEvent[], kind: K) =>
+    events.filter((e): e is Extract<SoundEvent, { kind: K }> => e.kind === kind);
+  const kinds = (events: readonly SoundEvent[]) => events.map((e) => e.kind);
+
+  it('footsteps: silence standing; walking, one per stride on the sand (the first after half a stride), in the head', async () => {
+    const { rt, input, run } = await setup();
+    const heard = listen(rt);
+    run(1);
+    expect(heard()).toEqual([]);
+    const start = rt.getDebugSnapshot().position;
+    input.hold = { forward: 1 };
+    const s = run(2);
+    const walked = Math.hypot(s.position.x - start.x, s.position.z - start.z);
+    const steps = of(heard(), 'footstep');
+    const expected = Math.floor((walked - A.strideMeters / 2) / A.strideMeters) + 1;
+    expect(steps.length).toBeGreaterThanOrEqual(3);
+    expect(Math.abs(steps.length - expected)).toBeLessThanOrEqual(1); // the speed ramps up at the start
+    expect(steps.every((e) => e.surface === 'sand' && e.position === null)).toBe(true);
+    expect(steps.at(-1)!.loudness).toBeCloseTo(horizontalLength(s.velocity) / DEFAULT_MOVEMENT_CONFIG.runSpeed, 2);
+    expect(kinds(heard()).every((k) => k === 'footstep')).toBe(true);
+  });
+
+  it('sprinting steps come faster and louder; crouching makes none; the concrete pad sounds like concrete', async () => {
+    const perSecond = async (hold: Partial<MovementInput>, at?: Vec3) => {
+      const { rt, input, run } = await setup();
+      if (at) {
+        rt.teleport(at);
+        run(0.2);
+      }
+      const heard = listen(rt);
+      input.hold = { ...hold, forward: 1 };
+      run(0.5); // up to speed
+      const before = of(heard(), 'footstep').length;
+      run(1.5);
+      const steps = of(heard(), 'footstep').slice(before);
+      rt.dispose();
+      return { rate: steps.length / 1.5, steps };
+    };
+    const walk = await perSecond({});
+    const sprint = await perSecond({ sprint: true });
+    const crouch = await perSecond({ crouch: true });
+    const pad = await perSecond({}, { x: 0, y: 0.1, z: 4.5 });
+    expect(sprint.rate).toBeGreaterThan(walk.rate);
+    expect(sprint.steps.at(-1)!.loudness).toBeGreaterThan(walk.steps.at(-1)!.loudness + 0.2);
+    expect(crouch.steps).toEqual([]);
+    expect(pad.steps.length).toBeGreaterThan(0);
+    expect(pad.steps.every((e) => e.surface === 'concrete')).toBe(true);
+  });
+
+  it('a jump and its landing, nothing in the air', async () => {
+    const { rt, input, run } = await setup();
+    const heard = listen(rt);
+    input.pressJump();
+    run(1.5);
+    expect(kinds(heard())).toEqual(['jump', 'land']);
+    expect(of(heard(), 'land')[0]).toMatchObject({ surface: 'sand', position: null });
+    expect(of(heard(), 'land')[0]!.loudness).toBeGreaterThan(0.5);
+  });
+
+  it('shots: the report of the drawn gun, the bullet hitting the wall where it hits; on a target the hit, armored on a helmet', async () => {
+    const { rt, input, run } = await setup();
+    const heard = listen(rt);
+    const wall = { x: 0, y: 1.5, z: L.southWallInnerZ };
+    aimAt(rt, input, wall);
+    input.tap({ attackPressed: true });
+    run(0.2);
+    const [shot, impact] = heard();
+    expect(shot).toMatchObject({ kind: 'shot', weaponId: 'lochin_ar7', position: null });
+    expect(impact).toMatchObject({ kind: 'impact', position: { z: expect.closeTo(L.southWallInnerZ, 1) } });
+    expect(impact?.kind === 'impact' && impact.surface).toEqual(expect.any(String)); // the wall has a material
+    // The middle target wears a helmet, the near one nothing.
+    const heads = rt.getDebugConfig().targetHeads;
+    for (const [id, armored] of [['target-mid', true], ['target-near', false]] as const) {
+      rt.teleport({ x: 0, y: 0, z: -9 }); // in front of the cover wall
+      run(0.6);
+      aimAt(rt, input, heads[id]!);
+      input.tap({ attackPressed: true });
+      run(0.2);
+      expect(of(heard(), 'hit').at(-1)).toMatchObject({ zone: 'head', armored, position: null });
+    }
+    expect(of(heard(), 'hit').at(-1)!.killed).toBe(true); // a bare head: one rifle bullet
+  });
+
+  it('reload start and end, the click of an empty gun, drawing, the knife swings', async () => {
+    const weapons = { ...WEAPONS, qalqon_p9: { ...WEAPONS.qalqon_p9, magazineSize: 2, reserveAmmo: 2 } };
+    const pistol = weapons.qalqon_p9;
+    const { rt, input, run } = await setup(undefined, { loadout: ['qalqon_p9', 'tig_knife'], weapons });
+    aimAt(rt, input, { x: 0, y: 1.5, z: L.southWallInnerZ }); // the wall behind the spawn, out of the knife's reach
+    const heard = listen(rt);
+    const pull = () => {
+      input.tap({ attackPressed: true });
+      run(pistol.fireIntervalSeconds + 0.05);
+    };
+    pull();
+    pull(); // the magazine is empty
+    pull(); // reloads from the reserve
+    run(pistol.reloadSeconds);
+    expect(rt.getDebugSnapshot().weapon).toMatchObject({ magazine: 2, reserve: 0 });
+    pull();
+    pull();
+    pull(); // nothing left: a click
+    pull(); // and again
+    input.tap({ selectSlot: 3 });
+    run(WEAPONS.tig_knife.deploySeconds + 0.05);
+    input.tap({ attackPressed: true });
+    run(0.6);
+    input.tap({ attack2Pressed: true });
+    run(1.2);
+    expect(kinds(heard())).toEqual([
+      ...['shot', 'impact', 'shot', 'impact', 'reload', 'reload', 'shot', 'impact', 'shot', 'impact'],
+      ...['dryFire', 'dryFire', 'draw', 'swing', 'swing'],
+    ]);
+    expect(heard().filter((e) => e.kind === 'reload').map((e) => e.kind === 'reload' && e.phase)).toEqual(['start', 'end']);
+    expect(of(heard(), 'draw')[0]!.weaponId).toBe('tig_knife');
+    expect(of(heard(), 'swing').map((e) => e.heavy)).toEqual([false, true]);
+  });
+
+  it('the scope clicks when the player zooms, not when the bolt drops and returns it', async () => {
+    const { rt, input, run } = await setup(undefined, { settings: { ...DEFAULT_USER_SETTINGS, trainingPrimary: 'burgut_sr1' } });
+    const heard = listen(rt);
+    run(WEAPONS.burgut_sr1.deploySeconds);
+    input.tap({ attack2Pressed: true });
+    run(0.1);
+    expect(kinds(heard())).toEqual(['zoom']);
+    aimAt(rt, input, { x: 0, y: 1.5, z: L.southWallInnerZ });
+    input.tap({ attackPressed: true });
+    run(WEAPONS.burgut_sr1.fireIntervalSeconds + 0.2); // bolt: the scope drops and comes back by itself
+    expect(rt.getDebugSnapshot().weapon?.zoomLevel).toBe(1);
+    expect(kinds(heard())).toEqual(['zoom', 'shot', 'impact']);
+  });
+
+  it('a grenade: the pin, the throw, bounces where it bounces, the blast where it goes off', async () => {
+    const { rt, input, run } = await setup();
+    const heard = listen(rt);
+    input.tap({ selectSlot: 4 });
+    run(WEAPONS.guldurak_he.deploySeconds + 0.05);
+    input.weaponHold = { attack: true };
+    run(0.1);
+    input.weaponHold = {};
+    run(3);
+    expect(kinds(heard()).slice(0, 3)).toEqual(['draw', 'pin', 'throw']);
+    const bounces = of(heard(), 'bounce');
+    expect(bounces.length).toBeGreaterThan(0);
+    expect(bounces.every((e) => e.position !== null && e.position.y < 1)).toBe(true);
+    const blast = of(heard(), 'detonation');
+    expect(blast).toHaveLength(1);
+    const detonation = rt.getDetonations().events.at(-1)!;
+    expect(blast[0]).toMatchObject({ effect: 'explosive', bomb: false, position: detonation.point });
+    expect(blast[0]!.tick).toBeGreaterThan(bounces.at(-1)!.tick);
+  });
+
+  it('the bomb: planting, then beeps at the bomb, faster and faster (the light with them), the blast, the round won', async () => {
+    const BOMB = WEAPONS[ROUNDS_BOMB];
+    const fuse = 10;
+    const { rt, input, run } = await setup(undefined, { mode: 'rounds', rules: { ...TARGET_ROUNDS_RULES, freezeSeconds: 0.2, bombSeconds: fuse } });
+    run(0.2);
+    rt.teleport(L.bombsiteA);
+    input.tap({ selectSlot: 5 });
+    run(BOMB.deploySeconds + 0.1);
+    const heard = listen(rt);
+    input.weaponHold = { attack: true };
+    run(BOMB.plantSeconds + 0.1);
+    input.weaponHold = {};
+    expect(kinds(heard())).toEqual(['plantStart', 'planted']);
+    const at = rt.getDebugSnapshot().bomb!.position!;
+    expect(of(heard(), 'planted')[0]!.position).toEqual(at);
+    const pose = createBombPose();
+    let lit = 0;
+    for (let i = 0; i < Math.round((fuse + 0.5) / TICK); i++) {
+      rt.tick();
+      rt.getBombPose(pose);
+      if (pose.fuseLeft === null) continue;
+      expect(pose.beepAge).not.toBeNull();
+      expect(pose.beepAge!).toBeLessThan(pose.beepPeriod + TICK);
+      if (pose.beepAge! < pose.beepPeriod * 0.3) lit++;
+    }
+    const beeps = of(heard(), 'beep');
+    expect(beeps.every((e) => e.position !== null && e.position.x === at.x && e.position.z === at.z)).toBe(true);
+    const plantedTick = of(heard(), 'planted')[0]!.tick;
+    const ticks = [plantedTick, ...beeps.map((e) => e.tick)];
+    const gaps = ticks.slice(1).map((t, i) => t - ticks[i]!);
+    const { slowSeconds, fastSeconds } = A.bombBeep;
+    expect(gaps[0]! * TICK).toBeCloseTo(bombBeepPeriod(fuse - gaps[0]! * TICK, fuse), 1);
+    expect(gaps[0]! * TICK).toBeLessThanOrEqual(slowSeconds + TICK);
+    for (let i = 1; i < gaps.length; i++) expect(gaps[i]!).toBeLessThanOrEqual(gaps[i - 1]!);
+    expect(gaps.at(-1)! * TICK).toBeLessThan(fastSeconds + 0.05);
+    expect(lit).toBeGreaterThan(0);
+    expect(kinds(heard()).slice(-2)).toEqual(['roundEnd', 'detonation']);
+    expect(of(heard(), 'roundEnd')[0]!.won).toBe(true);
+    expect(of(heard(), 'detonation')[0]).toMatchObject({ effect: 'explosive', bomb: true, position: at });
+  });
+
+  it('round signals and the buy menu: start, live, buying, a refusal, the round lost on time, the match over', async () => {
+    const rules = { ...TARGET_ROUNDS_RULES, freezeSeconds: 0.5, roundSeconds: 1, roundEndSeconds: 0.5, maxRounds: 1 };
+    const { rt, input, run } = await setup(undefined, { mode: 'rounds', rules });
+    const heard = listen(rt);
+    rt.restartMatch();
+    input.buyMenu();
+    run(TICK);
+    input.tap({ selectSlot: 1 }); // the rifle: $2700 of $1000 — refused
+    run(TICK);
+    input.tap({ selectSlot: 3 }); // a grenade: bought
+    run(TICK);
+    input.buyMenu();
+    run(rules.freezeSeconds + rules.roundSeconds + rules.roundEndSeconds);
+    expect(kinds(heard())).toEqual(['roundStart', 'buyMenu', 'buyDenied', 'buy', 'buyMenu', 'roundLive', 'roundEnd', 'matchEnd']);
+    expect(of(heard(), 'buyMenu').map((e) => e.open)).toEqual([true, false]);
+    expect(of(heard(), 'roundEnd')[0]!.won).toBe(false); // time ran out: the defenders win
+    expect(of(heard(), 'matchEnd')[0]!.won).toBe(false);
+  });
+
+  it('the browser reads the sounds once a frame from a ring buffer: in order, the newest seq back, a long stall loses the oldest', async () => {
+    const audio = { ...A, soundBuffer: 16 };
+    const { rt, input, run } = await setup(undefined, { audio });
+    aimAt(rt, input, { x: 0, y: 1.5, z: L.southWallInnerZ });
+    input.weaponHold = { attack: true };
+    run(2); // 20 shots and 20 impacts
+    input.weaponHold = {};
+    const total = Object.values(rt.getDebugSnapshot().sounds).reduce((a, b) => a + b, 0);
+    expect(total).toBeGreaterThanOrEqual(40);
+    const seen: number[] = [];
+    expect(rt.soundsSince(0, (e) => seen.push(e.seq))).toBe(total);
+    expect(seen).toEqual(Array.from({ length: 16 }, (_, i) => total - 15 + i));
+    const again: number[] = [];
+    expect(rt.soundsSince(total, (e) => again.push(e.seq))).toBe(total);
+    expect(again).toEqual([]);
+    expect(rt.getDebugSnapshot().sounds).toMatchObject({ shot: total / 2, impact: total / 2 });
   });
 });

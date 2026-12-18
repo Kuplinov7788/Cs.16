@@ -1,3 +1,4 @@
+export * from './audio.ts';
 export * from './combat.ts';
 export * from './controls.ts';
 export * from './economy.ts';

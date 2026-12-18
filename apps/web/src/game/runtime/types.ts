@@ -137,6 +137,10 @@ export interface BombPose {
   /** Fuse left and its full length, s, while it ticks; null otherwise. */
   fuseLeft: number | null;
   fuseSeconds: number;
+  /** Seconds since the last beep while the fuse ticks (the light blinks with the beeps, TASK 016); null otherwise. */
+  beepAge: number | null;
+  /** Time from that beep to the next one, s. */
+  beepPeriod: number;
 }
 
 export const createBombPose = (): BombPose => ({
@@ -148,7 +152,63 @@ export const createBombPose = (): BombPose => ({
   defused: false,
   fuseLeft: null,
   fuseSeconds: 1,
+  beepAge: null,
+  beepPeriod: 1,
 });
+
+/**
+ * Something that makes a sound (TASK 016, D-041). The runtime only records what happened; the browser layer turns it
+ * into audio (`game/audio`), tests read it without any audio.
+ */
+export type SoundCue =
+  /** The player's own footstep; `loudness` 0–1 grows with speed. */
+  | { readonly kind: 'footstep'; readonly surface: SurfaceMaterial; readonly loudness: number }
+  | { readonly kind: 'jump' }
+  | { readonly kind: 'land'; readonly surface: SurfaceMaterial; readonly loudness: number }
+  /** A gun's report (`WEAPON_SOUNDS`). */
+  | { readonly kind: 'shot'; readonly weaponId: WeaponId }
+  /** The trigger pulled on an empty gun with nothing to reload. */
+  | { readonly kind: 'dryFire' }
+  | { readonly kind: 'reload'; readonly weaponId: WeaponId; readonly phase: 'start' | 'end' }
+  /** A weapon is drawn (switch, or the next one after the last grenade). */
+  | { readonly kind: 'draw'; readonly weaponId: WeaponId }
+  | { readonly kind: 'zoom' }
+  | { readonly kind: 'swing'; readonly heavy: boolean }
+  /** A bullet hits the world (at the hit point; `null` surface: a surface without a material). */
+  | { readonly kind: 'impact'; readonly surface: SurfaceMaterial | null }
+  /** A bullet or knife hits a target (the player's confirmation): armor or a helmet took part of it. */
+  | { readonly kind: 'hit'; readonly zone: HitZone; readonly armored: boolean; readonly killed: boolean }
+  | { readonly kind: 'pin' }
+  | { readonly kind: 'throw' }
+  /** A thrown grenade or the dropped bomb bounces off something. */
+  | { readonly kind: 'bounce' }
+  | { readonly kind: 'detonation'; readonly effect: GrenadeEffect; readonly bomb: boolean }
+  | { readonly kind: 'plantStart' }
+  | { readonly kind: 'planted' }
+  | { readonly kind: 'beep' }
+  | { readonly kind: 'bombDrop' }
+  | { readonly kind: 'bombPickup' }
+  /** A new round (the freeze time begins). */
+  | { readonly kind: 'roundStart' }
+  /** The freeze time is over. */
+  | { readonly kind: 'roundLive' }
+  | { readonly kind: 'roundEnd'; readonly won: boolean }
+  /** `won` is null for a draw. */
+  | { readonly kind: 'matchEnd'; readonly won: boolean | null }
+  | { readonly kind: 'buy' }
+  /** A purchase was refused (money, already owned, …). */
+  | { readonly kind: 'buyDenied' }
+  | { readonly kind: 'buyMenu'; readonly open: boolean };
+
+export type SoundKind = SoundCue['kind'];
+
+export type SoundEvent = SoundCue & {
+  /** 1, 2, 3, … in the order they happened. */
+  readonly seq: number;
+  readonly tick: number;
+  /** Where in the world; null for the player's own sounds and signals (heard in the head, not placed). */
+  readonly position: Vec3 | null;
+};
 
 /** Anything that can feed player input into the runtime (keyboard/mouse, scripted tests, network replay). */
 export interface InputSource {
@@ -391,6 +451,8 @@ export interface DebugSnapshot {
   readonly smokes: number;
   /** Flash blindness now, 0 … 1 (white screen opacity). */
   readonly flashAmount: number;
+  /** How many sounds of each kind were made (TASK 016). */
+  readonly sounds: Readonly<Partial<Record<SoundKind, number>>>;
   /** Rounds mode: the match as the rules see it (score by squad, the player is squad 0); null in free practice. */
   readonly match: {
     readonly phase: MatchPhase;

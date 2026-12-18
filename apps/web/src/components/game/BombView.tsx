@@ -22,10 +22,7 @@ const STRAP = '#2a2620';
 const DISPLAY = '#6fae5a';
 const LIGHT_ON = '#ff3b2f';
 const LIGHT_DEFUSED = '#46d16a';
-/** Blink period of the light: slow right after the plant, fast at the end of the fuse, s. */
-const BLINK_SLOW = 1;
-const BLINK_FAST = 0.2;
-/** Share of each blink period the light is on. */
+/** Share of each beep period the light is on (the runtime beeps, faster as the fuse runs down: `bombBeepPeriod`). */
 const BLINK_ON = 0.3;
 
 /** Site paint: a yellow outline and a big stencilled letter. */
@@ -131,14 +128,8 @@ const createBomb = (group: Group): Resources => {
   };
 };
 
-/** Blink: on for a share of each period; the period shortens as the fuse runs down. */
-const lightOn = (pose: BombPose): boolean => {
-  if (pose.fuseLeft === null) return false;
-  const k = Math.min(1, Math.max(0, pose.fuseLeft / Math.max(pose.fuseSeconds, 1e-6)));
-  const period = BLINK_FAST + (BLINK_SLOW - BLINK_FAST) * k;
-  const elapsed = pose.fuseSeconds - pose.fuseLeft;
-  return elapsed % period < period * BLINK_ON;
-};
+/** Blink: the light comes on with each beep for a share of the period until the next one (TASK 016). */
+const lightOn = (pose: BombPose): boolean => pose.beepAge !== null && pose.beepAge < pose.beepPeriod * BLINK_ON;
 
 /** Bombsite paint on the ground and the bomb when it lies on the ground (dropped or planted, D-035). */
 export function BombView({ runtime }: { runtime: GameRuntime }) {

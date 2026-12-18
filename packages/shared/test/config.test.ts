@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   BUY_MENU,
   CONTROL_ACTIONS,
+  DEFAULT_AUDIO_CONFIG,
+  SURFACE_SOUNDS,
+  WEAPON_SOUNDS,
+  bombBeepPeriod,
+  isFirearm,
+  validateAudioConfig,
   DEFAULT_COMBAT_CONFIG,
   DEFAULT_ECONOMY_CONFIG,
   ROUNDS_START_LOADOUT,
@@ -80,11 +86,13 @@ describe('parseUserSettings', () => {
       mouseSensitivity: 2.5,
       invertY: false,
       trainingPrimary: 'lochin_ar7',
+      volume: DEFAULT_AUDIO_CONFIG.defaultVolume,
     });
     expect(parseUserSettings({ mouseSensitivity: 999, invertY: true })).toEqual({
       mouseSensitivity: DEFAULT_USER_SETTINGS.mouseSensitivity,
       invertY: true,
       trainingPrimary: 'lochin_ar7',
+      volume: DEFAULT_AUDIO_CONFIG.defaultVolume,
     });
     expect(parseUserSettings({ mouseSensitivity: Number.NaN, invertY: true }).mouseSensitivity).toBe(
       DEFAULT_USER_SETTINGS.mouseSensitivity,
@@ -93,9 +101,67 @@ describe('parseUserSettings', () => {
 
   it('does not let extra keys through', () => {
     const parsed = parseUserSettings({ mouseSensitivity: 1, invertY: false, __proto__: { evil: true }, extra: 1 });
-    expect(Object.keys(parsed).sort()).toEqual(['invertY', 'mouseSensitivity', 'trainingPrimary']);
+    expect(Object.keys(parsed).sort()).toEqual(['invertY', 'mouseSensitivity', 'trainingPrimary', 'volume']);
     expect(parseUserSettings({ trainingPrimary: 'burgut_sr1' }).trainingPrimary).toBe('burgut_sr1');
     expect(parseUserSettings({ trainingPrimary: 'tig_knife' }).trainingPrimary).toBe('lochin_ar7'); // not a primary
+  });
+
+  it('volume: 0–1 kept (0 is silence), anything else falls back to the default (TASK 016)', () => {
+    expect(parseUserSettings({ volume: 0 }).volume).toBe(0);
+    expect(parseUserSettings({ volume: 0.35 }).volume).toBe(0.35);
+    expect(parseUserSettings({ volume: 1 }).volume).toBe(1);
+    for (const bad of [-0.1, 1.5, Number.NaN, Infinity, '0.5', null]) {
+      expect(parseUserSettings({ volume: bad, invertY: true })).toMatchObject({ volume: DEFAULT_AUDIO_CONFIG.defaultVolume, invertY: true });
+    }
+  });
+});
+
+describe('audio (TASK 016, D-041)', () => {
+  it('the default audio config is valid; every gun has a report, nothing else does', () => {
+    expect(validateAudioConfig(DEFAULT_AUDIO_CONFIG)).toEqual([]);
+    for (const w of Object.values(WEAPONS)) expect(WEAPON_SOUNDS[w.id] !== null, w.id).toBe(isFirearm(w));
+    expect(Object.keys(SURFACE_SOUNDS).sort()).toEqual(['concrete', 'metal', 'sand', 'wood']);
+  });
+
+  it('the sniper is the loudest, longest report and the pistol the shortest', () => {
+    const [rifle, sniper, pistol] = [WEAPON_SOUNDS.lochin_ar7!, WEAPON_SOUNDS.burgut_sr1!, WEAPON_SOUNDS.qalqon_p9!];
+    expect(sniper.volume).toBeGreaterThan(rifle.volume);
+    expect(rifle.volume).toBeGreaterThan(pistol.volume);
+    expect(sniper.tailSeconds).toBeGreaterThan(rifle.tailSeconds);
+    expect(pistol.crackSeconds).toBeLessThan(rifle.crackSeconds);
+  });
+
+  it('bomb beeps: slow right after the plant, faster and faster, fastest at the end, clamped outside the fuse', () => {
+    const { slowSeconds, fastSeconds } = DEFAULT_AUDIO_CONFIG.bombBeep;
+    expect(bombBeepPeriod(40, 40)).toBeCloseTo(slowSeconds, 9);
+    expect(bombBeepPeriod(0, 40)).toBeCloseTo(fastSeconds, 9);
+    expect(bombBeepPeriod(20, 40)).toBeCloseTo((slowSeconds + fastSeconds) / 2, 9);
+    expect(bombBeepPeriod(-3, 40)).toBeCloseTo(fastSeconds, 9);
+    expect(bombBeepPeriod(99, 40)).toBeCloseTo(slowSeconds, 9);
+    let last = Infinity;
+    for (let left = 40; left >= 0; left -= 2.5) {
+      const p = bombBeepPeriod(left, 40);
+      expect(p).toBeLessThan(last);
+      last = p;
+    }
+  });
+
+  it('rejects broken audio settings', () => {
+    const bad = {
+      ...DEFAULT_AUDIO_CONFIG,
+      defaultVolume: 1.2,
+      maxVoices: 0,
+      maxDistance: 1,
+      bombBeep: { slowSeconds: 0.1, fastSeconds: 0.2 },
+    };
+    expect(validateAudioConfig(bad)).toEqual([
+      'defaultVolume must be within 0–1',
+      'maxVoices must be a whole number ≥ 1',
+      'distances: 0 < refDistance < maxDistance',
+      'bombBeep: 0 < fastSeconds ≤ slowSeconds',
+    ]);
+    const loud = { ...WEAPON_SOUNDS, qalqon_p9: { ...WEAPON_SOUNDS.qalqon_p9!, volume: 2 } };
+    expect(validateAudioConfig(DEFAULT_AUDIO_CONFIG, loud)).toEqual(['qalqon_p9: shot sound needs positive pitches and times, volume 0–1']);
   });
 });
 

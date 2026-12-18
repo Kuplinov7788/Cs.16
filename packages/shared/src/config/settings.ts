@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_AUDIO_CONFIG } from './audio.ts';
 import { DEFAULT_MOUSE_CONFIG } from './mouse.ts';
 import { TRAINING_PRIMARIES } from './weapons.ts';
 
@@ -12,6 +13,8 @@ export const userSettingsSchema = z.object({
   invertY: z.boolean(),
   /** Primary weapon in the training mode (TASK 008). */
   trainingPrimary: z.enum(TRAINING_PRIMARIES),
+  /** Master volume, 0 (silent) – 1 (TASK 016). */
+  volume: z.number().finite().min(0).max(1),
 });
 
 export type UserSettings = z.infer<typeof userSettingsSchema>;
@@ -20,6 +23,7 @@ export const DEFAULT_USER_SETTINGS: UserSettings = Object.freeze({
   mouseSensitivity: DEFAULT_MOUSE_CONFIG.defaultSensitivity,
   invertY: false,
   trainingPrimary: 'lochin_ar7',
+  volume: DEFAULT_AUDIO_CONFIG.defaultVolume,
 });
 
 /**
@@ -37,5 +41,7 @@ export const parseUserSettings = (raw: unknown): UserSettings => {
   if (invertY.success) result.invertY = invertY.data;
   const primary = shape.trainingPrimary.safeParse(record['trainingPrimary']);
   if (primary.success) result.trainingPrimary = primary.data;
+  const volume = shape.volume.safeParse(record['volume']);
+  if (volume.success) result.volume = volume.data;
   return result;
 };

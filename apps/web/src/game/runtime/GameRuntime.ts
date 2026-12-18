@@ -1,5 +1,6 @@
 import {
   BUY_MENU,
+  DEFAULT_AUDIO_CONFIG,
   DEFAULT_COMBAT_CONFIG,
   DEFAULT_ECONOMY_CONFIG,
   DEFAULT_MOUSE_CONFIG,
@@ -13,6 +14,7 @@ import {
   ROUNDS_BOMB,
   ROUNDS_START_LOADOUT,
   WEAPONS,
+  bombBeepPeriod,
   cloneVec3,
   degToRad,
   horizontalLength,
@@ -25,6 +27,7 @@ import {
   quatFromEulerXYZ,
   rotateVec3ByQuat,
   trainingLoadout,
+  type AudioConfig,
   type BombDefinition,
   type Bombsite,
   type BulletHit,
@@ -138,6 +141,9 @@ import {
   type KillEvent,
   type RoundHud,
   type ScoreboardHud,
+  type SoundCue,
+  type SoundEvent,
+  type SoundKind,
   type TargetHitEvent,
   type UiInput,
   type ViewmodelState,
@@ -175,6 +181,8 @@ export interface GameRuntimeOptions {
   /** Rounds mode: money rules and the buy menu (D-037). */
   readonly economy?: EconomyConfig;
   readonly buyMenu?: readonly BuyItemId[];
+  /** Footsteps, bounces and bomb beeps (TASK 016). */
+  readonly audio?: AudioConfig;
 }
 
 /** The player is squad 0 of the match; in single player the targets are squad 1. */
@@ -218,6 +226,8 @@ interface ThrownGrenade {
   readonly thrownTick: number;
   prev: Vec3;
   cur: Vec3;
+  /** Velocity after the last tick: a sudden change is a bounce (sound). */
+  vel: Vec3;
 }
 
 /** A dropped bomb: physics projectile plus the last two tick positions (interpolation). */
@@ -225,6 +235,7 @@ interface DroppedBomb {
   readonly handle: ProjectileHandle;
   prev: Vec3;
   cur: Vec3;
+  vel: Vec3;
 }
 
 interface SmokeCloud {
@@ -305,6 +316,15 @@ export class GameRuntime {
   private gainSeq = 0;
   /** Something the HUD shows changed inside a tick (money, a purchase, a menu): push it at the end of the tick. */
   private hudDirty = false;
+  /** Sounds (TASK 016, D-041): a ring buffer the browser reads once a frame, and counts per kind (debug). */
+  private readonly audio: AudioConfig;
+  private readonly soundEvents: SoundEvent[] = [];
+  private soundCount = 0;
+  private readonly soundsByKind: Partial<Record<SoundKind, number>> = {};
+  /** Ground still to cover until the next footstep, m. */
+  private strideLeft: number;
+  /** Tick of the planted bomb's last beep (null while no fuse ticks). */
+  private lastBeepTick: number | null = null;
   private readonly impactMarks: ImpactMark[] = [];
   private impactCount = 0;
   private shotsFired = 0;
@@ -342,6 +362,8 @@ export class GameRuntime {
     this.settings = parseUserSettings(options.settings);
     this.combat = options.combat ?? DEFAULT_COMBAT_CONFIG;
     this.targetConfig = options.targetConfig ?? DEFAULT_TARGET_CONFIG;
+    this.audio = options.audio ?? DEFAULT_AUDIO_CONFIG;
+    this.strideLeft = this.audio.strideMeters / 2;
     physics.loadMap(this.map);
     this.bombsiteMarkers = this.findBombsiteFloors();
     this.createTargets();
@@ -412,6 +434,7 @@ export class GameRuntime {
     this.matchKills = 0;
     for (const target of this.targets.values()) target.deaths = 0;
     this.resetRound(true);
+    this.sound({ kind: 'roundStart' });
     this.options.onHudUpdate?.(this.getHudSnapshot());
   }
 
@@ -454,7 +477,9 @@ export class GameRuntime {
     this.previousPosition = this.state.position;
     this.previousCrouch = this.state.crouchAmount;
     const speedScale = weaponSpeedScale(this.weapons, this.weaponCtx.weapons);
+    const before = this.state;
     this.state = stepMovement(this.state, input, this.character, this.ctx, dt, speedScale);
+    this.movementSounds(before, dt);
     this.respawnTargets(); // before the step, so re-enabled hitboxes are in this tick's queries
     this.physics.step();
     this.updateGrenades();
@@ -476,6 +501,7 @@ export class GameRuntime {
       dt,
     );
     const zoomChanged = result.state.zoomLevel !== this.weapons.zoomLevel;
+    this.weaponSounds(this.weapons, result, weaponInput, zoomChanged);
     this.weapons = result.state;
     if (this.state.grounded) this.walkDistance += horizontalLength(this.state.velocity) * dt;
     const query = { combat: this.combat, ignoreTargetId: LOCAL_PLAYER_ID };
@@ -485,6 +511,7 @@ export class GameRuntime {
       this.lastAttackHeavy = false;
       const { hit, damage } = resolveShot(shot, this.physics, query);
       if (hit) this.recordImpact(hit);
+      if (hit && hit.targetId === null) this.sound({ kind: 'impact', surface: hit.surface }, hit.point);
       if (hit) this.damageTarget(hit, damage, shot.armorPenetration, shot.weaponId);
     }
     for (const t of result.throws) this.throwGrenade(t);
@@ -493,10 +520,12 @@ export class GameRuntime {
       this.lastAttackTick = this.tickCount;
       this.lastAttackHeavy = strike.heavy;
       const { hit, damage } = resolveStrike(strike, this.physics, query); // a knife leaves no bullet hole
+      if (hit && hit.targetId === null) this.sound({ kind: 'impact', surface: hit.surface }, hit.point);
       if (hit) this.damageTarget(hit, damage, strike.armorPenetration, strike.weaponId);
     }
     const bombChanged = this.stepBomb(weaponInput, dt);
     const roundChanged = this.stepRound(dt);
+    this.stepBeeps();
     // Scope overlay, round banners, the bomb, money and menus without the 10 Hz delay.
     if (zoomChanged || roundChanged || bombChanged || this.hudDirty) this.options.onHudUpdate?.(this.getHudSnapshot());
     this.hudDirty = false;
@@ -587,14 +616,18 @@ export class GameRuntime {
       const holding = activeWeaponId(this.weapons) === ROUNDS_BOMB;
       if (weaponInput.dropPressed && holding) {
         this.dropCarriedBomb(def);
+        this.sound({ kind: 'bombDrop' });
         return true;
       }
       const plant = { holding: holding && this.weapons.deployRemaining === 0 && weaponInput.attack, grounded: this.state.grounded, feet: this.state.position, allowed: this.match?.phase === 'live' };
       const { state, done } = stepPlant(bomb, plant, this.bombsites, def, dt);
       this.bomb = state;
+      if (bomb.plantTicks === 0 && state.plantTicks > 0) this.sound({ kind: 'plantStart' });
       if (done) {
         this.weapons = removeWeapon(this.weapons, def.slot, this.weaponCtx.weapons);
         this.earn(this.economy.plantReward);
+        this.lastBeepTick = this.tickCount; // the first beep follows one period after the plant
+        this.sound({ kind: 'planted' }, state.position ?? this.state.position);
       }
       return done || bomb.plantTicks > 0 !== state.plantTicks > 0;
     }
@@ -602,6 +635,7 @@ export class GameRuntime {
     if (bomb.status !== 'dropped' || !dropped) return false;
     dropped.prev = dropped.cur;
     dropped.cur = dropped.handle.position();
+    dropped.vel = this.bounceSound(dropped.vel, dropped.handle.velocity(), dropped.cur);
     // Out of the world (should not happen on a closed map): back to whoever dropped it.
     const lost = dropped.cur.y < this.map.killY;
     this.bomb = moveDroppedBomb(bomb, dropped.cur);
@@ -609,6 +643,7 @@ export class GameRuntime {
     this.disposeDroppedBomb();
     this.bomb = pickUpBomb(this.bomb, LOCAL_PLAYER_ID);
     this.weapons = giveWeapon(this.weapons, ROUNDS_BOMB, this.weaponCtx.weapons);
+    this.sound({ kind: 'bombPickup' });
     return true;
   }
 
@@ -621,7 +656,7 @@ export class GameRuntime {
     const v = this.state.velocity;
     const velocity = { x: d.x * def.dropSpeed + v.x, y: d.y * def.dropSpeed + v.y, z: d.z * def.dropSpeed + v.z };
     const handle = this.physics.createProjectile({ position, velocity, radius: def.projectileRadius });
-    this.droppedBomb = { handle, prev: position, cur: position };
+    this.droppedBomb = { handle, prev: position, cur: position, vel: velocity };
     this.bomb = dropBomb(this.bomb!, position, this.tickCount);
     this.weapons = removeWeapon(this.weapons, def.slot, this.weaponCtx.weapons);
   }
@@ -665,7 +700,9 @@ export class GameRuntime {
     const { state, events } = stepMatch(match, { alive, bomb: bombMatchInput(this.bomb) }, this.rules, dt);
     this.match = state;
     for (const event of events) {
+      if (event.type === 'live') this.sound({ kind: 'roundLive' });
       if (event.type === 'roundEnd') {
+        this.sound({ kind: 'roundEnd', won: event.result.winnerSquad === PLAYER_SQUAD });
         this.payRound(event.result);
         if (event.result.reason === 'detonation') this.detonateBomb();
       }
@@ -674,7 +711,9 @@ export class GameRuntime {
         const halftime = state.swapped !== match.swapped;
         if (halftime) this.resetEconomy();
         this.resetRound(halftime);
+        this.sound({ kind: 'roundStart' });
       }
+      if (event.type === 'matchEnd') this.sound({ kind: 'matchEnd', won: event.winner === null ? null : event.winner === PLAYER_SQUAD });
     }
     return state.phase !== match.phase || state.round !== match.round;
   }
@@ -724,7 +763,10 @@ export class GameRuntime {
     const canBuy = this.canBuyHere();
     const wasOpen = this.buyMenuOpen;
     this.buyMenuOpen = canBuy && (ui.buyMenuPressed ? !this.buyMenuOpen : this.buyMenuOpen);
-    if (this.buyMenuOpen !== wasOpen) this.hudDirty = true;
+    if (this.buyMenuOpen !== wasOpen) {
+      this.hudDirty = true;
+      this.sound({ kind: 'buyMenu', open: this.buyMenuOpen });
+    }
     if (!this.buyMenuOpen || weaponInput.selectSlot === null) return weaponInput;
     const item = this.buyMenu[weaponInput.selectSlot - 1];
     if (item) {
@@ -735,6 +777,9 @@ export class GameRuntime {
         this.equipment = result.loadout.equipment;
         this.purchases++;
         this.hudDirty = true;
+        this.sound({ kind: 'buy' });
+      } else {
+        this.sound({ kind: 'buyDenied' });
       }
     }
     return { ...weaponInput, selectSlot: null };
@@ -746,6 +791,7 @@ export class GameRuntime {
    */
   private resetRound(fresh: boolean): void {
     this.armBomb();
+    this.lastBeepTick = null;
     this.placeAtSpawn();
     this.weapons = fresh ? this.freshWeapons() : this.restockedWeapons();
     this.buyMenuOpen = false;
@@ -827,6 +873,8 @@ export class GameRuntime {
     out.defused = bomb?.status === 'defused';
     out.fuseLeft = null;
     out.fuseSeconds = this.rules.bombSeconds;
+    out.beepAge = null;
+    out.beepPeriod = this.audio.bombBeep.slowSeconds;
     if (!bomb) return out;
     if (bomb.status === 'dropped' && this.droppedBomb) {
       const { prev, cur } = this.droppedBomb;
@@ -842,6 +890,11 @@ export class GameRuntime {
       out.planted = true;
       if (bomb.status === 'planted' && this.match?.phase === 'planted') {
         out.fuseLeft = Math.max(0, this.match.ticksLeft - this.alpha) * this.physics.fixedDelta;
+        if (this.lastBeepTick !== null) {
+          out.beepAge = this.ageSince(this.lastBeepTick);
+          const fuseAtBeep = (this.match.ticksLeft + this.tickCount - this.lastBeepTick) * this.physics.fixedDelta;
+          out.beepPeriod = bombBeepPeriod(fuseAtBeep, this.rules.bombSeconds, this.audio);
+        }
       }
     }
     return out;
@@ -1112,6 +1165,7 @@ export class GameRuntime {
       detonations: { ...this.detonationsByEffect },
       smokes: this.smokes.length,
       flashAmount: this.getFlashAmount(),
+      sounds: { ...this.soundsByKind },
       match: this.match
         ? {
             phase: this.match.phase,
@@ -1248,7 +1302,7 @@ export class GameRuntime {
     const velocity = { x: d.x * t.speed + v.x * k, y: d.y * t.speed + v.y * k, z: d.z * t.speed + v.z * k };
     const handle = this.physics.createProjectile({ position, velocity, radius: def.projectileRadius });
     this.grenadesThrown++;
-    this.thrown.push({ seq: this.grenadesThrown, weaponId: t.weaponId, def, handle, thrownTick: this.tickCount, prev: position, cur: position });
+    this.thrown.push({ seq: this.grenadesThrown, weaponId: t.weaponId, def, handle, thrownTick: this.tickCount, prev: position, cur: position, vel: velocity });
     this.lastAttackTick = this.tickCount;
     this.lastAttackHeavy = t.lob;
   }
@@ -1263,7 +1317,10 @@ export class GameRuntime {
       const v = g.handle.velocity();
       const age = (this.tickCount - g.thrownTick) * dt;
       const lost = g.cur.y < this.map.killY;
-      if (!lost && !grenadeDetonates(g.def.detonation, age, Math.hypot(v.x, v.y, v.z))) continue;
+      if (!lost && !grenadeDetonates(g.def.detonation, age, Math.hypot(v.x, v.y, v.z))) {
+        g.vel = this.bounceSound(g.vel, v, g.cur);
+        continue;
+      }
       g.handle.dispose();
       this.thrown.splice(i, 1);
       if (!lost) this.detonate(g);
@@ -1310,6 +1367,7 @@ export class GameRuntime {
   /** Keeps a detonation for the explosion effect (ring buffer). */
   private pushDetonation(effect: GrenadeEffect, point: Vec3, bomb: boolean): DetonationEvent {
     const event: DetonationEvent = { seq: this.detonationCount + 1, effect, point, tick: this.tickCount, bomb };
+    this.sound({ kind: 'detonation', effect, bomb }, point);
     const capacity = DEFAULT_RENDER_CONFIG.maxExplosionEffects;
     if (this.detonationEvents.length < capacity) this.detonationEvents.push(event);
     else this.detonationEvents[this.detonationCount % capacity] = event;
@@ -1344,6 +1402,11 @@ export class GameRuntime {
         this.earn(killRewardFor(this.weaponCtx.weapons[weaponId], this.economy));
       }
     }
+    // Confirmation for bullets and the knife; a blast already makes its own sound.
+    const source = this.weaponCtx.weapons[weaponId];
+    if (isFirearm(source) || source.kind === 'melee') {
+      this.sound({ kind: 'hit', zone: hit.zone, armored: outcome.armorDamage > 0, killed: outcome.killed });
+    }
     this.options.onTargetHit?.({
       targetId: target.spawn.id,
       zone: hit.zone,
@@ -1365,6 +1428,96 @@ export class GameRuntime {
         tick: this.tickCount,
       });
     }
+  }
+
+  /** Records a sound for the browser (TASK 016, D-041); `position` null = the player's own sound or a signal. */
+  private sound(cue: SoundCue, position: Vec3 | null = null): void {
+    const event: SoundEvent = { ...cue, seq: this.soundCount + 1, tick: this.tickCount, position: position && cloneVec3(position) };
+    const capacity = this.audio.soundBuffer;
+    if (this.soundEvents.length < capacity) this.soundEvents.push(event);
+    else this.soundEvents[this.soundCount % capacity] = event;
+    this.soundCount++;
+    this.soundsByKind[cue.kind] = (this.soundsByKind[cue.kind] ?? 0) + 1;
+  }
+
+  /**
+   * Visits the sounds made after `afterSeq`, oldest first (at most the buffer: a long stall loses the oldest), and
+   * returns the newest seq to pass next time. The browser calls it once a frame.
+   */
+  soundsSince(afterSeq: number, visit: (event: SoundEvent) => void): number {
+    const capacity = this.audio.soundBuffer;
+    for (let seq = Math.max(afterSeq + 1, this.soundCount - capacity + 1, 1); seq <= this.soundCount; seq++) {
+      visit(this.soundEvents[(seq - 1) % capacity]!);
+    }
+    return this.soundCount;
+  }
+
+  /** Footsteps by distance walked (not while crouching or sneaking slower than `footstepMinSpeed`), jump, landing. */
+  private movementSounds(before: PlayerMovementState, dt: number): void {
+    const after = this.state;
+    const a = this.audio;
+    const surface = after.surface;
+    if (before.grounded && !after.grounded && after.velocity.y > 0) this.sound({ kind: 'jump' });
+    const fall = -before.velocity.y;
+    if (!before.grounded && after.grounded && fall >= a.landMinSpeed && surface) {
+      this.sound({ kind: 'land', surface, loudness: Math.min(1, fall / (2 * a.landMinSpeed)) });
+    }
+    const speed = horizontalLength(after.velocity);
+    if (!after.grounded || after.stance === 'crouching' || speed < a.footstepMinSpeed) {
+      this.strideLeft = a.strideMeters / 2; // a new walk makes its first step after half a stride
+      return;
+    }
+    this.strideLeft -= speed * dt;
+    if (this.strideLeft > 0) return;
+    this.strideLeft += a.strideMeters;
+    if (surface) this.sound({ kind: 'footstep', surface, loudness: Math.min(1, speed / this.ctx.movement.runSpeed) });
+  }
+
+  /** Shots, swings, throws, drawing, the pin, the scope, reloads and the click of an empty gun. */
+  private weaponSounds(
+    before: WeaponsState,
+    result: ReturnType<typeof stepWeapons>,
+    input: WeaponInput,
+    zoomChanged: boolean,
+  ): void {
+    const after = result.state;
+    for (const shot of result.shots) this.sound({ kind: 'shot', weaponId: shot.weaponId });
+    for (const strike of result.strikes) this.sound({ kind: 'swing', heavy: strike.heavy });
+    for (let i = 0; i < result.throws.length; i++) this.sound({ kind: 'throw' });
+    if (before.grip === 0 && after.grip > 0) this.sound({ kind: 'pin' });
+    if (zoomChanged && input.attack2Pressed) this.sound({ kind: 'zoom' }); // not the automatic drop and return of a bolt
+    const id = activeWeaponId(after);
+    if (id === null) return;
+    if (id !== activeWeaponId(before)) {
+      this.sound({ kind: 'draw', weaponId: id });
+      return;
+    }
+    const magazine = (s: WeaponsState) => s.ammo[id]?.magazine ?? 0;
+    if (before.reloadRemaining === 0 && after.reloadRemaining > 0) this.sound({ kind: 'reload', weaponId: id, phase: 'start' });
+    if (before.reloadRemaining > 0 && after.reloadRemaining === 0 && magazine(after) > magazine(before)) {
+      this.sound({ kind: 'reload', weaponId: id, phase: 'end' });
+    }
+    const empty = magazine(after) === 0 && after.reloadRemaining === 0 && after.deployRemaining === 0;
+    if (input.attackPressed && empty && result.shots.length === 0 && isFirearm(this.weaponCtx.weapons[id])) this.sound({ kind: 'dryFire' });
+  }
+
+  /** A thrown grenade or the dropped bomb: a sudden change of velocity is a bounce. Returns the new velocity. */
+  private bounceSound(previous: Vec3, velocity: Vec3, at: Vec3): Vec3 {
+    const change = Math.hypot(velocity.x - previous.x, velocity.y - previous.y, velocity.z - previous.z);
+    if (change >= this.audio.bounceMinSpeedChange) this.sound({ kind: 'bounce' }, at);
+    return velocity;
+  }
+
+  /** The planted bomb beeps, faster as the fuse runs down (`bombBeepPeriod`); its light blinks with it. */
+  private stepBeeps(): void {
+    const bomb = this.bomb;
+    const match = this.match;
+    if (bomb?.status !== 'planted' || !bomb.position || match?.phase !== 'planted' || this.lastBeepTick === null) return;
+    const dt = this.physics.fixedDelta;
+    const period = bombBeepPeriod(match.ticksLeft * dt, this.rules.bombSeconds, this.audio);
+    if ((this.tickCount - this.lastBeepTick) * dt + 1e-9 < period) return;
+    this.lastBeepTick = this.tickCount;
+    this.sound({ kind: 'beep' }, bomb.position);
   }
 
   private ageSince(tick: number): number {
