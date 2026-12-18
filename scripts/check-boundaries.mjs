@@ -61,12 +61,13 @@ const RULES = [
   },
   {
     // React-independent game core inside the web app (TASK 002: controller independent of React UI).
-    name: 'apps/web game core (runtime, input)',
-    dirs: ['apps/web/src/game/runtime', 'apps/web/src/game/input'],
+    name: 'apps/web game core (runtime, input, audio)',
+    // Audio (TASK 016): Web Audio is a browser API, not React/three — the engine stays outside the React tree too.
+    dirs: ['apps/web/src/game/runtime', 'apps/web/src/game/input', 'apps/web/src/game/audio'],
     allow: ['@tactical/shared', '@tactical/game-logic', '@tactical/game-physics', 'vitest'],
     // '@/…' aliases are checked too: the core may only use other core folders (no stores/components).
-    aliasAllow: ['@/game/runtime', '@/game/input'],
-    relativeRoots: ['apps/web/src/game/runtime', 'apps/web/src/game/input'],
+    aliasAllow: ['@/game/runtime', '@/game/input', '@/game/audio'],
+    relativeRoots: ['apps/web/src/game/runtime', 'apps/web/src/game/input', 'apps/web/src/game/audio'],
   },
   {
     name: 'apps/web',

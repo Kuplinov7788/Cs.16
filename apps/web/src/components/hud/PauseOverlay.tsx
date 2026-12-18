@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, type RefObject } from 'react';
 import { motion } from 'framer-motion';
-import { DEFAULT_MOUSE_CONFIG, TRAINING_PRIMARIES, WEAPONS } from '@tactical/shared';
+import { DEFAULT_AUDIO_CONFIG, DEFAULT_MOUSE_CONFIG, TRAINING_PRIMARIES, WEAPONS } from '@tactical/shared';
 import { enterFullscreenWithKeyboardLock, isFullscreenSupported } from '@/game/input/fullscreen';
 import { uz } from '@/i18n/uz';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -24,14 +24,18 @@ interface PauseOverlayProps {
   readonly onPlay: () => void;
   /** Rounds mode: start the match again (null in free practice). */
   readonly onRestart: (() => void) | null;
+  /** Plays a short tone at the chosen volume when the slider is let go (TASK 016). */
+  readonly onVolumePreview: () => void;
   readonly fullscreenTarget: RefObject<HTMLDivElement | null>;
 }
 
-export function PauseOverlay({ status, mode, mapName, error, lockFailed, started, onPlay, onRestart, fullscreenTarget }: PauseOverlayProps) {
+export function PauseOverlay({ status, mode, mapName, error, lockFailed, started, onPlay, onRestart, onVolumePreview, fullscreenTarget }: PauseOverlayProps) {
   const sensitivity = useSettingsStore((s) => s.mouseSensitivity);
   const invertY = useSettingsStore((s) => s.invertY);
   const setSensitivity = useSettingsStore((s) => s.setMouseSensitivity);
   const setInvertY = useSettingsStore((s) => s.setInvertY);
+  const volume = useSettingsStore((s) => s.volume);
+  const setVolume = useSettingsStore((s) => s.setVolume);
   const primary = useSettingsStore((s) => s.trainingPrimary);
   const setPrimary = useSettingsStore((s) => s.setTrainingPrimary);
   const reset = useSettingsStore((s) => s.reset);
@@ -116,6 +120,26 @@ export function PauseOverlay({ status, mode, mapName, error, lockFailed, started
               onChange={(e) => setSensitivity(Number(e.target.value))}
               className="mt-1 w-full accent-[var(--color-hud)]"
               data-testid="sensitivity-slider"
+            />
+          </label>
+          <label className="block">
+            <span className="flex justify-between">
+              <span>{uz.overlay.volume}</span>
+              <span className="text-hud" data-testid="volume-value">
+                {volume === 0 ? uz.overlay.volumeOff : `${Math.round(volume * 100)}%`}
+              </span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={DEFAULT_AUDIO_CONFIG.volumeStep}
+              value={volume}
+              onChange={(e) => setVolume(Number(e.target.value))}
+              onPointerUp={onVolumePreview}
+              onKeyUp={onVolumePreview}
+              className="mt-1 w-full accent-[var(--color-hud)]"
+              data-testid="volume-slider"
             />
           </label>
           <label className="flex items-center gap-2">

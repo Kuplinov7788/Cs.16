@@ -36,6 +36,8 @@ export interface AudioConfig {
   readonly defaultVolume: number;
   /** Step of the volume slider. */
   readonly volumeStep: number;
+  /** While the menu is open the game goes on (D-027, D-034) but quieter: the volume is multiplied by this, 0–1. */
+  readonly menuVolumeScale: number;
   /** Most sounds playing at once; beyond it new sounds are skipped, except the important ones (blasts, the bomb, round signals). */
   readonly maxVoices: number;
   /** Sound events the runtime keeps for the browser to collect once a frame (ring buffer). */
@@ -60,6 +62,7 @@ export interface AudioConfig {
 export const DEFAULT_AUDIO_CONFIG: AudioConfig = Object.freeze({
   defaultVolume: 0.7,
   volumeStep: 0.05,
+  menuVolumeScale: 0.25,
   maxVoices: 24,
   soundBuffer: 128,
   refDistance: 3,
@@ -112,6 +115,7 @@ export const validateAudioConfig = (c: AudioConfig, weapons: Readonly<Record<Wea
   const problems: string[] = [];
   if (!unit(c.defaultVolume)) problems.push('defaultVolume must be within 0–1');
   if (!(positive(c.volumeStep) && c.volumeStep <= 1)) problems.push('volumeStep must be within (0, 1]');
+  if (!unit(c.menuVolumeScale)) problems.push('menuVolumeScale must be within 0–1');
   if (!(Number.isInteger(c.maxVoices) && c.maxVoices >= 1)) problems.push('maxVoices must be a whole number ≥ 1');
   if (!(Number.isInteger(c.soundBuffer) && c.soundBuffer >= 16)) problems.push('soundBuffer must be a whole number ≥ 16');
   if (!(positive(c.refDistance) && c.maxDistance > c.refDistance)) problems.push('distances: 0 < refDistance < maxDistance');

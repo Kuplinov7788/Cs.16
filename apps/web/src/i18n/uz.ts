@@ -28,7 +28,7 @@ export const uz = {
     playRoundsHint:
       "Siz — Hujumchilar: to'pponcha bilan boshlaysiz, qolganini pulga olasiz (B). Himoyachi nishonlarni yiqiting yoki bombani A yoki B saytiga qo'yib, portlashini kuting. 15 raund, 8 ta g'alaba o'yinni yutadi",
     map: 'Xarita',
-    version: 'Prototip v0.11 · single-player',
+    version: 'Prototip v0.12 · single-player',
     notYet: "Multiplayer va bot'lar keyingi bosqichlarda qo'shiladi.",
   },
   maps,
@@ -126,6 +126,8 @@ export const uz = {
     map: 'Xarita',
     sensitivity: 'Sichqoncha sezgirligi',
     invertY: "Vertikal o'qni teskari qilish",
+    volume: 'Ovoz balandligi',
+    volumeOff: "o'chiq",
     fullscreen: "To'liq ekran (Ctrl+W himoyasi)",
     fullscreenHint: "To'liq ekranda Ctrl bilan W tabni yopmaydi (Chromium). Chiqish: Esc ni bosib turing.",
     crouchHint: "Cho'kish uchun C tugmasi ham ishlaydi.",

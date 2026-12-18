@@ -4,6 +4,7 @@ import { memo, useEffect, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Sky } from '@react-three/drei';
 import { DEFAULT_RENDER_CONFIG } from '@tactical/shared';
+import type { SoundEngine } from '@/game/audio/SoundEngine';
 import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { BombView } from './BombView';
 import { FirstPersonCamera } from './FirstPersonCamera';
@@ -11,6 +12,7 @@ import { GrenadeEffects } from './GrenadeEffects';
 import { ImpactMarks } from './ImpactMarks';
 import { Lighting } from './Lighting';
 import { MapView } from './MapView';
+import { SoundSystem } from './SoundSystem';
 import { TargetsView } from './TargetsView';
 import { Viewmodel } from './Viewmodel';
 
@@ -52,9 +54,10 @@ function PauseThrottle({ paused }: { paused: boolean }) {
 
 /**
  * The 3D scene. Memoised: GameShell state changes (errors, lock failures, …) must not push the whole
- * R3F tree through reconciliation again (BR-011); only `paused` reaches it. The scene itself is driven by `useFrame`.
+ * R3F tree through reconciliation again (BR-011); only `paused` reaches it (`runtime` and `sound` live as long as the
+ * game). The scene itself is driven by `useFrame`.
  */
-export const GameCanvas = memo(function GameCanvas({ runtime, paused }: { runtime: GameRuntime; paused: boolean }) {
+export const GameCanvas = memo(function GameCanvas({ runtime, sound, paused }: { runtime: GameRuntime; sound: SoundEngine; paused: boolean }) {
   const env = runtime.map.environment;
   const sun = env.sunDirection;
   return (
@@ -83,6 +86,7 @@ export const GameCanvas = memo(function GameCanvas({ runtime, paused }: { runtim
         <GrenadeEffects runtime={runtime} />
         <BombView runtime={runtime} />
         <FirstPersonCamera runtime={runtime} />
+        <SoundSystem runtime={runtime} sound={sound} />
         <Viewmodel runtime={runtime} />
         <StaticShadowMap />
         <PauseThrottle paused={paused} />

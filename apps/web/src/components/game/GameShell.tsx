@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_RENDER_CONFIG } from '@tactical/shared';
+import { SoundEngine } from '@/game/audio/SoundEngine';
 import { GameRuntime } from '@/game/runtime/GameRuntime';
 import { parsePlayParams } from '@/game/runtime/playParams';
 import { InputManager } from '@/game/input/InputManager';
@@ -28,6 +29,8 @@ export function GameShell() {
   const [lockFailed, setLockFailed] = useState(false);
   // `/play?mode=rounds&map=<id>` (D-034, D-038). Client only (no SSR): window exists.
   const [params] = useState(() => parsePlayParams(window.location.search));
+  // Sound (TASK 016): lives as long as the page; its audio context starts on the first click (browser rule).
+  const [sound] = useState(() => new SoundEngine(useSettingsStore.getState().volume));
   const { mode } = params;
   const mapId = params.ok ? params.mapId : null;
 
@@ -84,6 +87,26 @@ export function GameShell() {
     };
   }, [mode, mapId]);
 
+  // Browsers start audio only after a user gesture: any click or key inside the game unlocks it.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+    const unlock = () => sound.unlock();
+    container.addEventListener('pointerdown', unlock, true);
+    container.addEventListener('keydown', unlock, true);
+    sound.setVolume(useSettingsStore.getState().volume);
+    const unsubscribe = useSettingsStore.subscribe((state) => sound.setVolume(state.volume));
+    return () => {
+      container.removeEventListener('pointerdown', unlock, true);
+      container.removeEventListener('keydown', unlock, true);
+      unsubscribe();
+      sound.dispose();
+    };
+  }, [sound]);
+
+  // The game goes on under the menu (D-027), so do its sounds, only quieter.
+  useEffect(() => sound.setMenuOpen(!locked), [sound, locked]);
+
   // Rounds: the match starts when the player first enters the game, not while the menu is still open
   // (the simulation keeps running under the menu, D-027).
   useEffect(() => {
@@ -98,11 +121,12 @@ export function GameShell() {
       snapshot: () => runtime.getDebugSnapshot(),
       config: () => ({ ...runtime.getDebugConfig(), killFeedSeconds: DEFAULT_RENDER_CONFIG.killFeedSeconds }),
       pointerLocked: () => inputRef.current?.isLocked ?? false,
+      audio: () => sound.getStats(),
     };
     return () => {
       delete window.__TACTICAL_DEBUG__;
     };
-  }, [runtime]);
+  }, [runtime, sound]);
 
   // Ctrl+W (crouch + forward) closes the tab and no page can intercept it (D-010). Once a game has
   // started, ask before leaving: the browser shows its "Leave site?" dialog (BR-007).
@@ -122,14 +146,17 @@ export function GameShell() {
   }, []);
 
   const handlePlay = useCallback(async () => {
+    sound.unlock(); // also from the keyboard (Enter on the button)
     const ok = (await inputRef.current?.requestPointerLock()) ?? false;
     if (!ok) setLockFailed(true);
-  }, []);
+  }, [sound]);
 
   const handleRestart = useCallback(() => {
     runtime?.restartMatch();
     void inputRef.current?.requestPointerLock();
   }, [runtime]);
+
+  const handleVolumePreview = useCallback(() => sound.preview(), [sound]);
 
   const loadError = mapId === null ? uz.overlay.unknownMap : error;
   const status: GameStatus = loadError ? 'error' : runtime ? 'ready' : 'loading';
@@ -138,7 +165,7 @@ export function GameShell() {
     <div ref={containerRef} className="relative h-dvh w-full select-none overflow-hidden bg-black">
       {runtime && (
         <CanvasErrorBoundary onError={handleCanvasError}>
-          <GameCanvas runtime={runtime} paused={!locked} />
+          <GameCanvas runtime={runtime} sound={sound} paused={!locked} />
         </CanvasErrorBoundary>
       )}
       {runtime && <FlashOverlay runtime={runtime} />}
@@ -153,6 +180,7 @@ export function GameShell() {
           started={started}
           onPlay={() => void handlePlay()}
           onRestart={mode === 'rounds' && runtime ? handleRestart : null}
+          onVolumePreview={handleVolumePreview}
           fullscreenTarget={containerRef}
         />
       )}

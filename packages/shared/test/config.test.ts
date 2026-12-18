@@ -150,12 +150,14 @@ describe('audio (TASK 016, D-041)', () => {
     const bad = {
       ...DEFAULT_AUDIO_CONFIG,
       defaultVolume: 1.2,
+      menuVolumeScale: -0.5,
       maxVoices: 0,
       maxDistance: 1,
       bombBeep: { slowSeconds: 0.1, fastSeconds: 0.2 },
     };
     expect(validateAudioConfig(bad)).toEqual([
       'defaultVolume must be within 0–1',
+      'menuVolumeScale must be within 0–1',
       'maxVoices must be a whole number ≥ 1',
       'distances: 0 < refDistance < maxDistance',
       'bombBeep: 0 < fastSeconds ≤ slowSeconds',

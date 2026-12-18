@@ -1067,6 +1067,7 @@ export class GameRuntime {
     const { movement } = this.ctx;
     const physics = this.physics.config.character;
     return {
+      audio: this.audio,
       loadout: this.loadout.map((id) => {
         const w = this.weaponCtx.weapons[id];
         const common = { id: w.id, name: w.name, kind: w.kind, slot: w.slot };
@@ -1483,8 +1484,9 @@ export class GameRuntime {
     const after = result.state;
     for (const shot of result.shots) this.sound({ kind: 'shot', weaponId: shot.weaponId });
     for (const strike of result.strikes) this.sound({ kind: 'swing', heavy: strike.heavy });
+    // The pin comes first, also when the button went down and up within one tick (grip and throw in the same step).
+    if (before.grip === 0 && (after.grip > 0 || result.throws.length > 0)) this.sound({ kind: 'pin' });
     for (let i = 0; i < result.throws.length; i++) this.sound({ kind: 'throw' });
-    if (before.grip === 0 && after.grip > 0) this.sound({ kind: 'pin' });
     if (zoomChanged && input.attack2Pressed) this.sound({ kind: 'zoom' }); // not the automatic drop and return of a bolt
     const id = activeWeaponId(after);
     if (id === null) return;

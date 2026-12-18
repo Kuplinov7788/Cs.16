@@ -1,5 +1,6 @@
 import type { BombStatus, BuyRefusal, MatchPhase, RoundEndReason, RoundResult } from '@tactical/game-logic';
 import type {
+  AudioConfig,
   Bombsite,
   BuyItemId,
   EconomyConfig,
@@ -377,6 +378,8 @@ export interface DebugWeaponConfig {
 /** Configuration the runtime actually uses, exposed to the `?debug=1` hook so e2e tests do not copy it. */
 export interface DebugConfig {
   readonly loadout: readonly DebugWeaponConfig[];
+  /** Sound settings (TASK 016): default volume, the menu duck, stride, bomb beeps. */
+  readonly audio: AudioConfig;
   readonly walkSpeed: number;
   readonly runSpeed: number;
   readonly capsuleRadius: number;

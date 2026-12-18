@@ -319,6 +319,9 @@ const run = async () => {
 
     const snap = () => page.evaluate(() => window.__TACTICAL_DEBUG__.snapshot());
     const locked = () => page.evaluate(() => window.__TACTICAL_DEBUG__.pointerLocked());
+    // Sound (TASK 016): the e2e browser plays it but cannot listen — the engine's counters say what was played.
+    const audio = () => page.evaluate(() => window.__TACTICAL_DEBUG__.audio());
+    check('no audio before the first click (browsers allow sound only after a gesture)', (await audio()).state === 'none', (await audio()).state);
 
     await page.getByTestId('play-button').click();
     await page.waitForFunction(() => window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 5_000 }).catch(() => {});
@@ -358,6 +361,13 @@ const run = async () => {
     const marker = await waitSnap(() => Number(document.querySelector('[data-testid="hit-marker"]')?.getAttribute('data-seq') ?? 0) >= 1);
     const magazineHud = await waitSnap(() => document.querySelector('[data-testid="hud-magazine"]')?.textContent === '29');
     check('hit marker and HUD ammo react to the shot', marker && magazineHud, `last hit: ${await text('hud-last-hit')}`);
+    const shotHeard = await waitSnap(() => (window.__TACTICAL_DEBUG__.audio().byKind.hit ?? 0) >= 1);
+    let a = await audio();
+    check(
+      'the click starts the audio; the shot and the hit on the target are played (synthesised, no sound files)',
+      a.state === 'running' && shotHeard && a.byKind.shot === 1 && a.master > 0 && (await snap()).sounds.shot === 1,
+      `${a.state} · ${JSON.stringify(a.byKind)} · master ${fmt(a.master)}`,
+    );
 
     // Damage model (TASK 007): eye height is head height; the helmet saves the target from the first headshot.
     s = await snap();
@@ -459,6 +469,14 @@ const run = async () => {
     await page.keyboard.up('KeyW');
     s = await snap();
     check('W moves forward', z0 - s.position.z > 2.5, `Δz=${fmt(z0 - s.position.z)} m in ~1 s`);
+    await sleep(300); // stopped (no more steps) and the last frame has played what the runtime made
+    const steps = (await snap()).sounds.footstep ?? 0;
+    a = await audio();
+    check(
+      'walking makes footsteps on the sand (one per stride) and they are played',
+      steps >= 2 && a.byKind.footstep === steps,
+      `runtime ${steps} · played ${a.byKind.footstep}`,
+    );
     const walkTarget = WALK_SPEED * s.speedScale; // the rifle slows the player down
     check('walk speed matches config × weapon', Math.abs(maxWalk - walkTarget) < 0.15, `max ${fmt(maxWalk)} m/s (target ${fmt(walkTarget)})`);
     await sleep(400);
@@ -661,6 +679,12 @@ const run = async () => {
     );
     await page.screenshot({ path: join(artifactsDir, '10-explosion.png') });
     check('the grenade is thrown and explodes after its fuse', thrown && exploded, JSON.stringify((await snap()).detonations));
+    a = await audio();
+    check(
+      'grenade sounds: the pin, the throw, the blast',
+      (a.byKind.pin ?? 0) >= 1 && (a.byKind.throw ?? 0) >= 1 && (a.byKind.detonation ?? 0) >= 1,
+      JSON.stringify(a.byKind),
+    );
 
     const flashDrawn = await drawGrenade(flashCfg.id);
     before = await snap();
@@ -693,6 +717,32 @@ const run = async () => {
     const playText = await page.getByTestId('play-button').textContent();
     check('overlay offers "Davom etish" after the first start', playText?.includes('Davom etish'), String(playText));
 
+    // Volume (TASK 016): the game goes on under the menu, quieter; the slider sets the level and plays a preview.
+    const audioCfg = cfg.audio;
+    // The duck follows the menu in a React effect, a few frames after the overlay shows (BR-019): wait for it.
+    const ducked = await waitSnap(
+      (want) => Math.abs(window.__TACTICAL_DEBUG__.audio().master - want) < 1e-6,
+      audioCfg.defaultVolume * audioCfg.menuVolumeScale,
+    );
+    a = await audio();
+    check(
+      'menu open: the game sounds go on quieter',
+      ducked && (await text('volume-value')) === `${Math.round(audioCfg.defaultVolume * 100)}%`,
+      `master ${fmt(a.master)} · ${await text('volume-value')}`,
+    );
+    const previewsBefore = a.byKind.preview ?? 0;
+    await page.getByTestId('volume-slider').click(); // middle of the track: about half, and the preview on release
+    const previewed = await waitSnap((n) => (window.__TACTICAL_DEBUG__.audio().byKind.preview ?? 0) > n, previewsBefore);
+    await page.getByTestId('volume-slider').fill('0.3');
+    const volumeShown = await waitSnap(() => document.querySelector('[data-testid="volume-value"]')?.textContent === '30%');
+    const followed = await waitSnap((want) => Math.abs(window.__TACTICAL_DEBUG__.audio().master - want) < 1e-6, 0.3 * audioCfg.menuVolumeScale);
+    a = await audio();
+    check(
+      'the volume slider: a preview on release, 30% shown, the engine follows',
+      previewed && volumeShown && followed,
+      `${await text('volume-value')} · master ${fmt(a.master)} · previews ${a.byKind.preview}`,
+    );
+
     // Settings: sensitivity persists across reloads (localStorage, Zod-validated)
     await page.getByTestId('sensitivity-slider').fill('2.5');
     // React re-renders after the input event; under software WebGL load that can land after an immediate read.
@@ -712,6 +762,7 @@ const run = async () => {
     check('leaving a started game asks for confirmation (beforeunload)', dialogs.includes('beforeunload'), dialogs.join(', ') || 'no dialog');
     const persisted = await page.getByTestId('sensitivity-value').textContent();
     check('sensitivity persists after reload', persisted === '2.50', String(persisted));
+    check('volume persists after reload', (await text('volume-value')) === '30%', String(await text('volume-value')));
     check(
       'primary weapon choice persists after reload',
       (await page.getByTestId('primary-burgut_sr1').getAttribute('aria-pressed')) === 'true',
@@ -720,7 +771,11 @@ const run = async () => {
     await page.reload();
     await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });
     const sanitized = await page.getByTestId('sensitivity-value').textContent();
-    check('tampered settings fall back to defaults', sanitized === '1.00', String(sanitized));
+    check(
+      'tampered settings fall back to defaults',
+      sanitized === '1.00' && (await text('volume-value')) === `${Math.round(audioCfg.defaultVolume * 100)}%`,
+      `${sanitized} · ${await text('volume-value')}`,
+    );
     await page.screenshot({ path: join(artifactsDir, '04-menu-overlay.png') });
 
     // ---- Rounds against the targets (TASK 010, D-034) -------------------------------------------
@@ -1026,6 +1081,18 @@ const run = async () => {
       `${JSON.stringify(s.match?.lastResult)} · ${blastTitle} · ${blastDetail}`,
     );
     check('banner: round won, "bomba portladi"', String(blastTitle).includes('sizniki') && String(blastDetail).includes('bomba portladi'), `${blastTitle} · ${blastDetail}`);
+    const roundSounds = (await audio()).byKind;
+    // 40 s fuse: a beep every second right after the plant, five a second at the end — dozens in all.
+    check(
+      'round sounds: start and go, the plant, the bomb beeping faster and faster, the blast, the round won',
+      (roundSounds.roundStart ?? 0) >= 1 &&
+        (roundSounds.roundLive ?? 0) >= 1 &&
+        roundSounds.planted === 1 &&
+        (roundSounds.beep ?? 0) > rules.bombSeconds &&
+        (roundSounds.detonation ?? 0) >= 1 &&
+        (roundSounds.roundEnd ?? 0) >= 2,
+      JSON.stringify(roundSounds),
+    );
     const bombBack = await waitSnap(
       () => {
         const v = window.__TACTICAL_DEBUG__.snapshot();
@@ -1145,8 +1212,13 @@ const run = async () => {
     const sohilWalkStart = Date.now();
     let sohilWalked = true;
     for (const wp of SOHIL_MID_A_ROUTE) sohilWalked &&= await walkTo(wp, (v) => Math.hypot(v.position.x - wp.x, v.position.z - wp.z) < 0.8, 25_000, true);
-    sohilWalked &&= await walkTo(sohilA.center, onSohilA, 15_000, true);
-    await sleep(400); // come to a stop
+    // Sprinting, the driver can run past a waypoint between two looks and reach it walking back south; the slide after
+    // letting go then carries the player out of the site's inner part (seen at z −19.4). Walk in until stopped inside.
+    for (let tries = 0; tries < 3 && sohilWalked; tries++) {
+      sohilWalked = await walkTo(sohilA.center, onSohilA, 15_000, tries === 0);
+      await sleep(400); // come to a stop
+      if (onSohilA(await snap())) break;
+    }
     s = await snap();
     check(
       'Sohil: walked from the spawn up the mid street, across the plaza and through the east alley onto site A',

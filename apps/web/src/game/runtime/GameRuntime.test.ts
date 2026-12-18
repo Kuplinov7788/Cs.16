@@ -1588,8 +1588,8 @@ describe('GameRuntime: sounds (TASK 016, D-041, real Rapier physics)', () => {
   });
 
   it('sprinting steps come faster and louder; crouching makes none; the concrete pad sounds like concrete', async () => {
-    const perSecond = async (hold: Partial<MovementInput>, at?: Vec3) => {
-      const { rt, input, run } = await setup();
+    const perSecond = async (hold: Partial<MovementInput>, at?: Vec3, audio = A) => {
+      const { rt, input, run } = await setup(undefined, { audio });
       if (at) {
         rt.teleport(at);
         run(0.2);
@@ -1606,10 +1606,15 @@ describe('GameRuntime: sounds (TASK 016, D-041, real Rapier physics)', () => {
     const walk = await perSecond({});
     const sprint = await perSecond({ sprint: true });
     const crouch = await perSecond({ crouch: true });
+    // Crouching is silent by stance, not only by being slower than `footstepMinSpeed`.
+    const crouchLowLimit = await perSecond({ crouch: true }, undefined, { ...A, footstepMinSpeed: 0.5 });
+    const slowWalk = await perSecond({}, undefined, { ...A, footstepMinSpeed: 0.5 });
     const pad = await perSecond({}, { x: 0, y: 0.1, z: 4.5 });
     expect(sprint.rate).toBeGreaterThan(walk.rate);
     expect(sprint.steps.at(-1)!.loudness).toBeGreaterThan(walk.steps.at(-1)!.loudness + 0.2);
     expect(crouch.steps).toEqual([]);
+    expect(crouchLowLimit.steps).toEqual([]);
+    expect(slowWalk.steps.length).toBeGreaterThan(0);
     expect(pad.steps.length).toBeGreaterThan(0);
     expect(pad.steps.every((e) => e.surface === 'concrete')).toBe(true);
   });
@@ -1714,6 +1719,17 @@ describe('GameRuntime: sounds (TASK 016, D-041, real Rapier physics)', () => {
     const detonation = rt.getDetonations().events.at(-1)!;
     expect(blast[0]).toMatchObject({ effect: 'explosive', bomb: false, position: detonation.point });
     expect(blast[0]!.tick).toBeGreaterThan(bounces.at(-1)!.tick);
+  });
+
+  it('a quick click (pressed and released within one tick) still pulls the pin before the throw', async () => {
+    const { rt, input, run } = await setup();
+    input.tap({ selectSlot: 4 });
+    run(WEAPONS.guldurak_he.deploySeconds + 0.05);
+    const heard = listen(rt);
+    input.tap({ attack2Pressed: true }); // the e2e browser and a fast finger: down and up between two ticks
+    run(0.1);
+    expect(rt.getDebugSnapshot().grenadesThrown).toBe(1);
+    expect(kinds(heard())).toEqual(['pin', 'throw']);
   });
 
   it('the bomb: planting, then beeps at the bomb, faster and faster (the light with them), the blast, the round won', async () => {
