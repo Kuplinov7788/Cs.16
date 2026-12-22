@@ -568,3 +568,15 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
   eshitib bo'lmaydi; Safari/Firefox'da Web Audio (eski listener API uchun zaxira yo'l yozilgan, sinalmagan).
 - Foydalanuvchi uchun: `npm run dev` fonda (3000-port), `/`, `/play`, `/play?mode=rounds&map=sohil`, `/play?mode=rounds&map=sarob`
   200, bosh menyu brauzerda ochildi.
+
+## S-011 · 2026-12-22 · Kod tekshiruvi, GitHub'ga ulash
+
+### Q-045 — Boshlash asosi va natija
+- Qonun bo'yicha 12 ta hujjat to'liq o'qildi (hook, D-036).
+- Foydalanuvchi: **"git ni yo'lini ko'r, GitHub bilan ulanganmi; oldin barcha code analiz bag'larni yo'qotib, git'ga push qilib ber"**
+  (`https://github.com/Kuplinov7788/Cs.16.git`).
+- **Holat:** remote yo'q edi; GitHub'dagi `Cs.16` bo'sh, public; `gh` `Kuplinov7788` bilan kirgan.
+- **Ishchi daraxtda topilgan (commit qilinmagan, hujjatlanmagan):** mashq rejimida saytlar chizilmasligi (BR-030) + runtime testi — tekshirildi.
+- **Tekshiruv natijalari:** `check:boundaries` ✅ 152 fayl · `typecheck` ✅ · `test` ✅ 410/410 · `lint` ✅ 0 · `test:hooks` ❌ Node 24
+  da (BR-029) → tuzatildi, 11/11 · `check:node` ✅ · `build` ✅ · `test:e2e` ✅ 133/133 · `npm audit` 0 zaiflik.
+- Remote `origin` qo'shildi, `main` push qilindi.

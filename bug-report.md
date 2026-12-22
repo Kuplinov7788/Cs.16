@@ -194,6 +194,18 @@ test (mutatsiya bilan tekshirildi).
 - **Tuzatildi:** oxirgi yaqinlashish o'yinchi to'xtagan holda ichida bo'lguncha (3 urinish, keyingilari sprintsiz). Keyin `next start`
   133/133 ×2, `next dev` 133/133.
 
+## 2026-12-22 tekshiruvi (S-011)
+
+#### BR-029 — `npm run test:hooks` Node 24 da yiqiladi · tasdiqlangan · Tuzatildi (S-011)
+- **Fayl:** root `package.json` (`node --test scripts/hooks/`).
+- **Dalil:** Node 24.20 da `Cannot find module '…/scripts/hooks'` → `verify` exit 1; `engines.node` ≥ 22.18 bo'lgani uchun bu xato.
+  Node 26 papka argumentini qabul qilgan, shuning uchun avval ko'rinmagan.
+- **Tuzatildi:** `node --test scripts/hooks/*.test.mjs` → 11/11, `verify` yashil.
+
+#### BR-030 — Mashq rejimida bombasiz saytlar yerga chizilardi · tasdiqlangan (foydalanuvchi xabari, 0.12.0) · Tuzatildi (S-011)
+- **Fayl:** `GameRuntime.ts` (`bombsiteMarkers`). Bomba yo'q rejimda sayt belgisi "qo'yish buzilgan" taassurotini berardi (MASTER_PROMPT §4.7).
+- **Tuzatildi:** belgilar faqat bomba bo'lganda (`bombDef`); runtime testi `bombsiteMarkers` → `[]` (mashq), e2e 133/133.
+
 ### Ochiq (TASK 005 qoldig'i)
 | ID | Severity | Nima qoladi |
 |---|---|---|

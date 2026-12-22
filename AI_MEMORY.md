@@ -19,7 +19,7 @@
 - **Keyingi:** TASK 017 — barcha qurollar (`next-session.md`): reja va qaror (017.1) dan boshlab.
 - **Qoida:** `CLAUDE.md` "QONUN" — har sessiya boshida CLAUDE.md, MASTER_PROMPT.md va barcha root `*.md` to'liq o'qiladi.
   Claude Code'da hook bilan majburiy (D-036): o'qilmaguncha Bash/Edit/Write bloklanadi.
-- **Repo:** `~/Desktop/counter 1.6`, git `main`, remote yo'q.
+- **Repo:** `~/Desktop/counter 1.6`, git `main`, remote `origin` → `github.com/Kuplinov7788/Cs.16` (public, 2026-12-22).
 
 ### Nima ishlaydi (dalil: `qlindi.md` Q-003…Q-007)
 - `/` bosh menyu (xarita tanlash), `/play?map=<id>` (yo'q — default, noma'lum — xato oynasi) — "Training Yard" ("Mashq hovlisi"):
@@ -218,3 +218,5 @@ Sohil 30 (chegara 50).
 - **S-010 (2026-12-18):** "tasklarni davom et va undan keyin menga run qlib ber" → ishchi daraxtda topilgan 016.1–016.2 tekshirildi
   va commit qilindi, TASK 016 ovoz yakunlandi (D-041, 0.12.0) — 410 test, e2e 133/133; tez bosishda cheka ovozi va BR-028 tuzatildi;
   dev server ochildi.
+- **S-011 (2026-12-22):** "bag'larni yo'qot va GitHub'ga push qil" → to'liq tekshiruv, BR-029 (`test:hooks` Node 24) va BR-030
+  (mashqda sayt belgisi) tuzatildi, `origin` ulandi va push qilindi.

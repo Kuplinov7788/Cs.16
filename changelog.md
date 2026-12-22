@@ -3,6 +3,11 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0.x` — prototip davri).
 
 ## [Unreleased]
+### Fixed
+- Mashq rejimida (bomba yo'q) saytlar yerga chizilmaydi — bomba yo'q joyda bo'yalgan sayt "qo'yish buzilgan" degan taassurot berardi.
+- `npm run test:hooks` Node 22–24 da ham ishlaydi (papka o'rniga `scripts/hooks/*.test.mjs`; avval faqat Node 26 da) — BR-029.
+### Changed
+- Repo GitHub'ga ulandi: `origin` → `github.com/Kuplinov7788/Cs.16`.
 
 ## [0.12.0] — 2026-12-18 — TASK 016: ovoz (D-041)
 ### Added

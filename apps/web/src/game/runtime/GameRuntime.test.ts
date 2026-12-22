@@ -974,6 +974,8 @@ describe('GameRuntime: the bomb (TASK 011, D-035)', () => {
     const practice = await setup();
     expect(practice.rt.getDebugSnapshot().bomb).toBeNull();
     expect(practice.rt.getDebugConfig().bomb).toBeNull();
+    // No bomb, no site paint: painted sites without a bomb looked like planting was broken (user report, 0.12.0).
+    expect(practice.rt.bombsiteMarkers).toEqual([]);
     practice.input.tap({ selectSlot: 5 });
     expect(practice.run(0.1).weapon?.slot).toBe(1); // slot 5 is empty
   });

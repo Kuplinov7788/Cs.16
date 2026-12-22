@@ -262,7 +262,7 @@ const FPS_WINDOW_SECONDS = 0.5;
  */
 export class GameRuntime {
   readonly map: MapDefinition;
-  /** Bombsites with the floor height inside each (static; drawn on the ground). */
+  /** Bombsites with the floor height inside each (static; drawn on the ground). Only where the bomb is: none in practice. */
   readonly bombsiteMarkers: readonly BombsiteMarker[];
   private readonly character: CharacterBody;
   private readonly stepper: FixedTimestep;
@@ -365,7 +365,6 @@ export class GameRuntime {
     this.audio = options.audio ?? DEFAULT_AUDIO_CONFIG;
     this.strideLeft = this.audio.strideMeters / 2;
     physics.loadMap(this.map);
-    this.bombsiteMarkers = this.findBombsiteFloors();
     this.createTargets();
     this.character = physics.createCharacter(spawn.position);
     this.state = createMovementState(spawn.position);
@@ -385,6 +384,8 @@ export class GameRuntime {
     this.rules = options.rules ?? TARGET_ROUNDS_RULES;
     const bombDef = this.weaponCtx.weapons[ROUNDS_BOMB] as WeaponDefinition | undefined;
     this.bombDef = this.mode === 'rounds' && this.bombsites.length > 0 && bombDef && isBomb(bombDef) ? bombDef : null;
+    // Sites are painted only where the bomb can be planted: practice has no bomb, so no paint (MASTER_PROMPT §4.7).
+    this.bombsiteMarkers = this.bombDef ? this.findBombsiteFloors() : [];
     if (this.mode === 'rounds') {
       if (this.targets.size === 0) throw new Error(`Map "${this.map.id}" has no targets to play rounds against`);
       this.match = createMatchState(this.rules, physics.fixedDelta);
