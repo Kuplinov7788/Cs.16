@@ -345,5 +345,6 @@
 
 
 
+salom dunyo
 
 
