@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BUY_CATEGORIES,
+  BUY_CATEGORY_IDS,
   BUY_MENU,
   CONTROL_ACTIONS,
+  WEAPON_IDS,
+  buyCategoryItems,
+  validateBuyCategories,
   DEFAULT_AUDIO_CONFIG,
   SURFACE_SOUNDS,
   WEAPON_SOUNDS,
@@ -255,6 +260,52 @@ describe('economy (D-037)', () => {
     expect(validateBuyMenu(['bazooka' as never])).toEqual(['unknown buy item "bazooka"']);
     expect(DEFAULT_ECONOMY_CONFIG.equipmentPrice.vest).toBeGreaterThan(0);
     expect(DEFAULT_COMBAT_CONFIG.maxArmor).toBeGreaterThan(0);
+  });
+
+  it('the buy menu by category (D-042): every gun for sale in one place, at most 5 per side in each category', () => {
+    expect(validateBuyCategories(BUY_CATEGORIES)).toEqual([]);
+    expect(BUY_CATEGORIES.map((c) => c.id)).toEqual([...BUY_CATEGORY_IDS]);
+    const listed = BUY_CATEGORIES.flatMap((c) => c.items);
+    const forSale = WEAPON_IDS.filter((id) => WEAPONS[id].price > 0);
+    expect([...listed].sort()).toEqual([...forSale].sort()); // armor and the kit wait for Phase 5
+    const rifles = BUY_CATEGORIES.find((c) => c.id === 'rifles')!;
+    expect(buyCategoryItems(rifles, 'attack')).toEqual(['lochin_ar7', 'kalxat_sr2', 'burgut_sr1']);
+    expect(buyCategoryItems(rifles, 'defense')).toEqual(['sunqor_m4', 'kalxat_sr2', 'burgut_sr1']);
+    // The same key buys each side's own rifle.
+    expect(buyCategoryItems(rifles, 'attack').indexOf('lochin_ar7')).toBe(buyCategoryItems(rifles, 'defense').indexOf('sunqor_m4'));
+    for (const c of BUY_CATEGORIES) for (const item of c.items) if (!isEquipmentId(item)) expect(WEAPONS[item].kind).not.toBe('bomb');
+  });
+
+  it('the categorised menu validator reports mistakes', () => {
+    const six = ['qalqon_p9', 'uchqun_p3', 'bars_d50', 'tofon_d12', 'ajdar_mg1', 'shamol_s5'] as const;
+    expect(validateBuyCategories([])).toEqual(['the buy menu has no categories']);
+    expect(validateBuyCategories([{ id: 'pistols', items: six }])).toEqual([
+      'category "pistols" has more items for attack than number keys (5)',
+      'category "pistols" has more items for defense than number keys (5)',
+    ]);
+    expect(
+      validateBuyCategories([
+        { id: 'pistols', items: ['qalqon_p9', 'bazooka' as never, 'tig_knife'] },
+        { id: 'pistols', items: ['qalqon_p9'] },
+        { id: 'rifles', items: ['lochin_ar7'] },
+      ]),
+    ).toEqual([
+      'the buy menu repeats a category',
+      'unknown buy item "bazooka"',
+      '"tig_knife" has no price',
+      '"qalqon_p9" is in the buy menu twice',
+      'category "rifles" is empty for defense',
+    ]);
+    const tooMany = Array.from({ length: 6 }, () => ({ id: 'heavy' as const, items: ['tofon_d12'] as const }));
+    expect(validateBuyCategories(tooMany)).toContain('the buy menu has more categories than number keys (5)');
+  });
+
+  it('kill rewards for the new kinds of gun (D-042): close range pays more than the rifle', () => {
+    const k = DEFAULT_ECONOMY_CONFIG.killReward;
+    expect(k.smg).toBeGreaterThan(k.rifle);
+    expect(k.shotgun).toBeGreaterThan(k.smg);
+    expect(k.machinegun).toBeGreaterThan(0);
+    expect(validateEconomyConfig(DEFAULT_ECONOMY_CONFIG)).toEqual([]);
   });
 
   it('rounds start with the pistol and the knife; B opens the buy menu, Tab holds the scoreboard', () => {

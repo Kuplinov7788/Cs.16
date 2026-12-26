@@ -88,6 +88,15 @@ export const WEAPON_SOUNDS: Readonly<Record<WeaponId, ShotSound | null>> = Objec
   chaqin_fb: null,
   tuman_sg: null,
   zilzila_z1: null,
+  // TASK 017 (D-042): small guns crack high and short, big ones thump low and ring longer.
+  uchqun_p3: Object.freeze({ crackHz: 2500, crackSeconds: 0.055, thumpHz: 220, thumpSeconds: 0.07, tailSeconds: 0.18, volume: 0.55 }),
+  bars_d50: Object.freeze({ crackHz: 1700, crackSeconds: 0.1, thumpHz: 120, thumpSeconds: 0.16, tailSeconds: 0.45, volume: 0.85 }),
+  shamol_s5: Object.freeze({ crackHz: 2800, crackSeconds: 0.05, thumpHz: 240, thumpSeconds: 0.06, tailSeconds: 0.2, volume: 0.55 }),
+  boron_s9: Object.freeze({ crackHz: 2300, crackSeconds: 0.06, thumpHz: 190, thumpSeconds: 0.08, tailSeconds: 0.25, volume: 0.62 }),
+  tofon_d12: Object.freeze({ crackHz: 900, crackSeconds: 0.14, thumpHz: 85, thumpSeconds: 0.2, tailSeconds: 0.6, volume: 0.95 }),
+  sunqor_m4: Object.freeze({ crackHz: 2100, crackSeconds: 0.08, thumpHz: 165, thumpSeconds: 0.11, tailSeconds: 0.32, volume: 0.75 }),
+  kalxat_sr2: Object.freeze({ crackHz: 1600, crackSeconds: 0.12, thumpHz: 115, thumpSeconds: 0.16, tailSeconds: 0.7, volume: 0.85 }),
+  ajdar_mg1: Object.freeze({ crackHz: 1500, crackSeconds: 0.1, thumpHz: 110, thumpSeconds: 0.14, tailSeconds: 0.45, volume: 0.85 }),
 });
 
 export const SURFACE_SOUNDS: Readonly<Record<SurfaceMaterial, SurfaceSound>> = Object.freeze({

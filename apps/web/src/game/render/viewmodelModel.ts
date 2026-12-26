@@ -143,6 +143,10 @@ export const VIEWMODEL_FOR_CATEGORY = {
   rifle: 'rifle',
   pistol: 'pistol',
   sniper: 'sniper',
+  // Until each weapon has its own model (TASK 017.4): the nearest existing one.
+  smg: 'rifle',
+  shotgun: 'rifle',
+  machinegun: 'rifle',
   knife: 'knife',
   grenade: 'grenade',
   bomb: 'bomb',

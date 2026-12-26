@@ -1,10 +1,20 @@
-import { ROUND_END_REASONS, type RoundEndReason } from '../types/match.ts';
+import { ROUND_END_REASONS, TEAMS, type RoundEndReason, type Team } from '../types/match.ts';
 import { WEAPON_SLOTS } from '../types/weapon.ts';
-import { WEAPON_IDS, type WeaponDefinition, type WeaponId } from './weapons.ts';
+import { WEAPON_IDS, WEAPONS, isWeaponId, type WeaponDefinition, type WeaponId } from './weapons.ts';
 
 /** Kill rewards are paid by the kind of weapon that made the kill (D-037). */
 export type KillRewardCategory = WeaponDefinition['category'];
-export const KILL_REWARD_CATEGORIES: readonly KillRewardCategory[] = ['rifle', 'sniper', 'pistol', 'knife', 'grenade', 'bomb'];
+export const KILL_REWARD_CATEGORIES: readonly KillRewardCategory[] = [
+  'rifle',
+  'sniper',
+  'pistol',
+  'smg',
+  'shotgun',
+  'machinegun',
+  'knife',
+  'grenade',
+  'bomb',
+];
 
 /** Things bought that are not weapons: body armor, armor with a helmet, the defuse kit (defenders only). */
 export const EQUIPMENT_IDS = ['vest', 'vestHelmet', 'defuseKit'] as const;
@@ -43,7 +53,17 @@ export interface EconomyConfig {
 export const DEFAULT_ECONOMY_CONFIG: EconomyConfig = Object.freeze({
   startMoney: 1000,
   maxMoney: 12_000,
-  killReward: Object.freeze({ rifle: 250, sniper: 150, pistol: 350, knife: 1200, grenade: 350, bomb: 0 }),
+  killReward: Object.freeze({
+    rifle: 250,
+    sniper: 150,
+    pistol: 350,
+    smg: 550, // close range pays more (D-042)
+    shotgun: 800,
+    machinegun: 250,
+    knife: 1200,
+    grenade: 350,
+    bomb: 0,
+  }),
   winReward: Object.freeze({ elimination: 3000, time: 3000, detonation: 3300, defuse: 3300 }),
   lossReward: 1500,
   lossStreakStep: 450,
@@ -58,6 +78,72 @@ export const DEFAULT_ECONOMY_CONFIG: EconomyConfig = Object.freeze({
  * once they can matter (a player that takes damage, a defending player: Phase 5).
  */
 export const BUY_MENU: readonly BuyItemId[] = Object.freeze(['lochin_ar7', 'burgut_sr1', 'guldurak_he', 'chaqin_fb', 'tuman_sg']);
+
+/** The buy menu's categories (D-042): the first number key picks one, the second buys in it. */
+export const BUY_CATEGORY_IDS = ['pistols', 'heavy', 'smgs', 'rifles', 'grenades'] as const;
+export type BuyCategoryId = (typeof BUY_CATEGORY_IDS)[number];
+
+export interface BuyCategory {
+  readonly id: BuyCategoryId;
+  /** In menu order; a side sees only what it may buy (`WeaponDefinition.team`), numbered from 1. */
+  readonly items: readonly BuyItemId[];
+}
+
+/**
+ * The buy menu with categories (D-042). Armor and the defuse kit join it once they can matter (a player that takes
+ * damage, a defending player: Phase 5).
+ */
+const buyCategory = (id: BuyCategoryId, items: readonly BuyItemId[]): BuyCategory => Object.freeze({ id, items: Object.freeze([...items]) });
+
+export const BUY_CATEGORIES: readonly BuyCategory[] = Object.freeze([
+  buyCategory('pistols', ['qalqon_p9', 'uchqun_p3', 'bars_d50']),
+  buyCategory('heavy', ['tofon_d12', 'ajdar_mg1']),
+  buyCategory('smgs', ['shamol_s5', 'boron_s9']),
+  buyCategory('rifles', ['lochin_ar7', 'sunqor_m4', 'kalxat_sr2', 'burgut_sr1']),
+  buyCategory('grenades', ['guldurak_he', 'chaqin_fb', 'tuman_sg']),
+]);
+
+/** The items of a category that `team` sees, in order: the number keys 1… (equipment is listed for both sides). */
+export const buyCategoryItems = (
+  category: BuyCategory,
+  team: Team,
+  weapons: Readonly<Record<WeaponId, WeaponDefinition>> = WEAPONS,
+): readonly BuyItemId[] =>
+  category.items.filter((item) => isEquipmentId(item) || weapons[item].team === undefined || weapons[item].team === team);
+
+/**
+ * Returns a list of problems with a categorised buy menu (empty = valid): one number key per category and, for each
+ * side, per item; known items with a price, each in one place only.
+ */
+export const validateBuyCategories = (
+  categories: readonly BuyCategory[],
+  weapons: Readonly<Record<WeaponId, WeaponDefinition>> = WEAPONS,
+): string[] => {
+  const problems: string[] = [];
+  const keys = WEAPON_SLOTS.length;
+  if (categories.length === 0) problems.push('the buy menu has no categories');
+  if (categories.length > keys) problems.push(`the buy menu has more categories than number keys (${keys})`);
+  if (new Set(categories.map((c) => c.id)).size !== categories.length) problems.push('the buy menu repeats a category');
+  const seen = new Set<BuyItemId>();
+  for (const category of categories) {
+    for (const item of category.items) {
+      if (!isEquipmentId(item) && !isWeaponId(item)) {
+        problems.push(`unknown buy item "${item}"`);
+        continue;
+      }
+      if (seen.has(item)) problems.push(`"${item}" is in the buy menu twice`);
+      seen.add(item);
+      if (isWeaponId(item) && !(weapons[item].price > 0)) problems.push(`"${item}" has no price`);
+    }
+    for (const team of TEAMS) {
+      const known = category.items.filter((item) => isEquipmentId(item) || isWeaponId(item));
+      const count = buyCategoryItems({ ...category, items: known }, team, weapons).length;
+      if (count === 0) problems.push(`category "${category.id}" is empty for ${team}`);
+      if (count > keys) problems.push(`category "${category.id}" has more items for ${team} than number keys (${keys})`);
+    }
+  }
+  return problems;
+};
 
 /** Returns a list of problems (empty = valid). */
 export const validateEconomyConfig = (c: EconomyConfig): string[] => {

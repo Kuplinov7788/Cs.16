@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_KEY_BINDINGS,
   EMPTY_WEAPON_INPUT,
+  FIREARM_CATEGORIES,
   ROUNDS_BOMB,
   TRAINING_LOADOUT,
   TRAINING_GRENADES,
@@ -116,6 +117,60 @@ describe('weapon catalogue', () => {
       'zilzila_z1: pickupDelaySeconds and dropSpeed must be >= 0',
       'zilzila_z1: the bomb belongs in slot 5',
     ]);
+  });
+
+  it('the full arsenal (D-042): every firearm category, pistols in slot 2, the rest of the guns in slot 1', () => {
+    const firearms = WEAPON_IDS.map((id) => WEAPONS[id]).filter(isFirearm);
+    expect(new Set(firearms.map((w) => w.category))).toEqual(new Set(FIREARM_CATEGORIES));
+    for (const w of firearms) expect(w.slot, w.id).toBe(w.category === 'pistol' ? 2 : 1);
+    expect(firearms.length).toBe(11);
+    // Every gun is bought (the start pistol too); names are unique.
+    for (const w of firearms) expect(w.price, w.id).toBeGreaterThan(0);
+    expect(new Set(WEAPON_IDS.map((id) => WEAPONS[id].name)).size).toBe(WEAPON_IDS.length);
+  });
+
+  it('team rifles (D-042): the attackers buy Lochin AR-7, the defenders Sunqor M-4; the rest is for both', () => {
+    expect(WEAPONS.lochin_ar7.team).toBe('attack');
+    expect(WEAPONS.sunqor_m4.team).toBe('defense');
+    const teamOnly = WEAPON_IDS.filter((id) => (WEAPONS[id] as WeaponDefinition).team !== undefined);
+    expect(teamOnly.sort()).toEqual(['lochin_ar7', 'sunqor_m4']);
+    // The defenders' rifle is a little more accurate and does not take a helmeted head in one bullet.
+    const helmetHead = (id: 'lochin_ar7' | 'sunqor_m4') => WEAPONS[id].damage * 4 * WEAPONS[id].armorPenetration;
+    expect(helmetHead('sunqor_m4')).toBeLessThan(100);
+    expect(WEAPONS.sunqor_m4.spread.baseDeg).toBeLessThan(WEAPONS.lochin_ar7.spread.baseDeg);
+  });
+
+  it('the shotgun fires pellets (D-042): strong up close, weak across a street', () => {
+    const shotgun = WEAPONS.tofon_d12;
+    expect(shotgun.pellets).toBe(9);
+    const atMeters = (m: number) => shotgun.pellets * shotgun.damage * shotgun.falloffPer10m ** (m / 10);
+    expect(atMeters(2)).toBeGreaterThan(150); // a body shot at a door kills
+    expect(atMeters(20)).toBeLessThan(60); // across a street it does not
+    expect(shotgun.rangeMeters).toBeLessThan(50);
+  });
+
+  it('the burst pistol (D-042): three rounds per press, faster than its pause between bursts', () => {
+    const p3 = WEAPONS.uchqun_p3;
+    expect(p3.fireMode).toBe('burst');
+    expect(p3.burst.shots).toBe(3);
+    expect(p3.burst.intervalSeconds).toBeLessThan(p3.fireIntervalSeconds);
+    expect(p3.magazineSize % p3.burst.shots).toBe(0);
+  });
+
+  it('the validator checks pellets and burst fire', () => {
+    const shotgun = WEAPONS.tofon_d12;
+    expect(validateWeaponDefinition({ ...shotgun, pellets: 0 })).toEqual(['tofon_d12: pellets must be a whole number >= 1']);
+    expect(validateWeaponDefinition({ ...shotgun, pellets: 2.5 })).toEqual(['tofon_d12: pellets must be a whole number >= 1']);
+    expect(validateWeaponDefinition({ ...shotgun, pelletSpreadDeg: undefined })).toEqual(['tofon_d12: pellets need pelletSpreadDeg > 0']);
+    expect(validateWeaponDefinition({ ...WEAPONS.lochin_ar7, pelletSpreadDeg: 2 })).toEqual(['lochin_ar7: pelletSpreadDeg without pellets']);
+    const p3 = WEAPONS.uchqun_p3;
+    expect(validateWeaponDefinition({ ...p3, burst: undefined })).toEqual(['uchqun_p3: burst fire needs its burst config']);
+    expect(validateWeaponDefinition({ ...p3, burst: { shots: 1, intervalSeconds: 0 } })).toEqual([
+      'uchqun_p3: burst.shots must be a whole number >= 2',
+      'uchqun_p3: burst.intervalSeconds must be > 0',
+    ]);
+    expect(validateWeaponDefinition({ ...p3, magazineSize: 2 })).toEqual(['uchqun_p3: burst.shots must fit the magazine']);
+    expect(validateWeaponDefinition({ ...WEAPONS.qalqon_p9, burst: p3.burst })).toEqual(['qalqon_p9: burst config without burst fire']);
   });
 
   it('fire is bound to the left mouse button, the scope to the right one, slots to the digit row', () => {

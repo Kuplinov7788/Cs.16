@@ -289,8 +289,9 @@
 - [x] 017.1 Reja va qaror (D-042): 8 ta yangi qurol (Uchqun P-3 burst, Bars D-50, Shamol S-5, Bo'ron S-9, To'fon D-12 drobovik,
       Sunqor M-4 — himoya, Kalxat SR-2, Ajdar MG-1), narx va balans jadvali; AR-7 — hujum, M-4 — himoya; menyu 5 kategoriya; zirh/kit —
       Phase 5 (D-037 sababi)
-- [ ] 017.2 `shared`: kategoriyalar (`smg`, `shotgun`, `machinegun`), `pellets`/`pelletSpreadDeg`, `burst` rejimi, `team`, katalog, kill
-      mukofotlari, `BUY_MENU` kategoriyalari, mashq tanlovi; validator testlari
+- [x] 017.2 `shared`: kategoriyalar (`smg`, `shotgun`, `machinegun`), `pellets`/`pelletSpreadDeg`, `burst` rejimi, `team`, 8 ta qurol
+      katalogda (+ ovozlari), kill mukofotlari, `BUY_CATEGORIES` + `buyCategoryItems` + validator; testlar 410 → 418 (mutatsiyalar qizil).
+      Runtime hali eski tekis `BUY_MENU` da, yangi modellar o'rniga vaqtincha yaqin model (017.3–017.4 da almashadi)
 - [ ] 017.3 `game-logic` + runtime: pellet'lar (deterministik), burst navbati, jamoa bo'yicha xarid, kategoriyali menyu holati (B — orqaga/
       yopish), pellet zarbasi bitta hit marker/kill feed, HUD/debug; testlar
 - [ ] 017.4 Ko'rinish: har o'q otuvchining birinchi shaxs modeli, ovozlari, menyu UI (kategoriyalar), HUD "×3", mashqda qurol tanlovi

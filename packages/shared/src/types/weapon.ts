@@ -5,8 +5,11 @@ export type WeaponSlot = (typeof WEAPON_SLOTS)[number];
 export const isWeaponSlot = (value: unknown): value is WeaponSlot =>
   typeof value === 'number' && (WEAPON_SLOTS as readonly number[]).includes(value);
 
-/** `automatic` fires while the trigger is held; `semi` fires once per press. */
-export type FireMode = 'automatic' | 'semi';
+/**
+ * `automatic` fires while the trigger is held; `semi` fires once per press; `burst` fires a short burst per press
+ * (`FirearmDefinition.burst`, D-042).
+ */
+export type FireMode = 'automatic' | 'semi' | 'burst';
 
 /** Weapon commands for one simulation tick (edges are "since the previous tick"). */
 export interface WeaponInput {

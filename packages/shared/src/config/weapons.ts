@@ -1,3 +1,4 @@
+import type { Team } from '../types/match.ts';
 import type { FireMode, WeaponSlot } from '../types/weapon.ts';
 
 /** Inaccuracy cone (degrees, radius of the cone at the muzzle). */
@@ -40,12 +41,23 @@ export interface WeaponScopeConfig {
   readonly rezoomAfterShot: boolean;
 }
 
+/**
+ * Burst fire (D-042): one press fires `shots` rounds `intervalSeconds` apart, even if the trigger is let go; the
+ * next burst can start `fireIntervalSeconds` after the last round of this one.
+ */
+export interface WeaponBurstConfig {
+  readonly shots: number;
+  readonly intervalSeconds: number;
+}
+
 /** Properties every weapon has. */
 interface WeaponBase {
   readonly id: string;
   /** Display name (original, D-009). */
   readonly name: string;
   readonly slot: WeaponSlot;
+  /** Only this side can buy it (D-042); omitted = both sides. */
+  readonly team?: Team;
   /** Time to draw the weapon after switching before it can be used, s. */
   readonly deploySeconds: number;
   /** Movement speed multiplier while this weapon is active (1 = unarmed speed). */
@@ -56,12 +68,24 @@ interface WeaponBase {
   readonly price: number;
 }
 
+export const FIREARM_CATEGORIES = ['pistol', 'smg', 'shotgun', 'rifle', 'sniper', 'machinegun'] as const;
+export type FirearmCategory = (typeof FIREARM_CATEGORIES)[number];
+
 export interface FirearmDefinition extends WeaponBase {
   readonly kind: 'firearm';
-  readonly category: 'rifle' | 'pistol' | 'sniper';
+  readonly category: FirearmCategory;
   readonly fireMode: FireMode;
-  /** Damage of one bullet at point-blank range, before the hit-zone multiplier and armor (D-029). */
+  /** With `fireMode: 'burst'`: rounds per press and their interval (`fireIntervalSeconds` is then the pause between bursts). */
+  readonly burst?: WeaponBurstConfig;
+  /**
+   * Damage of one bullet (one pellet of a shotgun shell) at point-blank range, before the hit-zone multiplier and
+   * armor (D-029).
+   */
   readonly damage: number;
+  /** Pellets per shot (shotgun, D-042): each is a bullet of its own; omitted = 1. */
+  readonly pellets?: number;
+  /** The pellets scatter around the shot's direction within this cone (radius, degrees); needed with pellets > 1. */
+  readonly pelletSpreadDeg?: number;
   /** Damage multiplier per 10 m of distance (1 = no falloff). */
   readonly falloffPer10m: number;
   /** Maximum bullet distance, m. */
@@ -190,19 +214,29 @@ export const WEAPON_IDS = [
   'chaqin_fb',
   'tuman_sg',
   'zilzila_z1',
+  // TASK 017 (D-042)
+  'uchqun_p3',
+  'bars_d50',
+  'shamol_s5',
+  'boron_s9',
+  'tofon_d12',
+  'sunqor_m4',
+  'kalxat_sr2',
+  'ajdar_mg1',
 ] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
 
 export const isWeaponId = (value: unknown): value is WeaponId =>
   typeof value === 'string' && (WEAPON_IDS as readonly string[]).includes(value);
 
-/** Weapon catalogue. Values are original tuning for this game (D-009, D-028, D-030). */
+/** Weapon catalogue. Values are original tuning for this game (D-009, D-028, D-030, D-042). */
 export const WEAPONS = Object.freeze({
   lochin_ar7: {
     kind: 'firearm',
     id: 'lochin_ar7',
     name: 'Lochin AR-7',
     slot: 1,
+    team: 'attack', // the defenders' rifle is Sunqor M-4 (D-042)
     category: 'rifle',
     fireMode: 'automatic',
     damage: 32,
@@ -389,6 +423,280 @@ export const WEAPONS = Object.freeze({
     dropSpeed: 4,
     projectileRadius: 0.1,
   },
+  // ---- TASK 017 (D-042): the rest of the arsenal ----
+  uchqun_p3: {
+    kind: 'firearm',
+    id: 'uchqun_p3',
+    name: 'Uchqun P-3',
+    slot: 2,
+    category: 'pistol',
+    fireMode: 'burst',
+    burst: { shots: 3, intervalSeconds: 0.055 },
+    damage: 24,
+    armorPenetration: 0.5,
+    falloffPer10m: 0.9,
+    rangeMeters: 70,
+    fireIntervalSeconds: 0.45, // pause after a burst
+    magazineSize: 18,
+    reserveAmmo: 72,
+    reloadSeconds: 2.3,
+    deploySeconds: 0.5,
+    moveSpeedMultiplier: 0.96,
+    price: 400,
+    spread: { baseDeg: 0.25, movingDeg: 2.2, airDeg: 4.5, crouchMultiplier: 0.8 },
+    recoil: {
+      pattern: [
+        [0.6, 0],
+        [0.7, 0.1],
+        [0.8, -0.1],
+      ],
+      loopFrom: 1,
+      recoveryDegPerSecond: 9,
+      maxPitchDeg: 4,
+      maxYawDeg: 1,
+    },
+  },
+  bars_d50: {
+    kind: 'firearm',
+    id: 'bars_d50',
+    name: 'Bars D-50',
+    slot: 2,
+    category: 'pistol',
+    fireMode: 'semi',
+    damage: 55,
+    armorPenetration: 0.9,
+    falloffPer10m: 0.93,
+    rangeMeters: 100,
+    fireIntervalSeconds: 0.27,
+    magazineSize: 7,
+    reserveAmmo: 35,
+    reloadSeconds: 2.3,
+    deploySeconds: 0.6,
+    moveSpeedMultiplier: 0.94,
+    price: 700,
+    spread: { baseDeg: 0.3, movingDeg: 3, airDeg: 6, crouchMultiplier: 0.75 },
+    recoil: {
+      pattern: [[2.6, 0.2]],
+      loopFrom: 0,
+      recoveryDegPerSecond: 7,
+      maxPitchDeg: 6,
+      maxYawDeg: 1.5,
+    },
+  },
+  shamol_s5: {
+    kind: 'firearm',
+    id: 'shamol_s5',
+    name: 'Shamol S-5',
+    slot: 1,
+    category: 'smg',
+    fireMode: 'automatic',
+    damage: 25,
+    armorPenetration: 0.6,
+    falloffPer10m: 0.86,
+    rangeMeters: 60,
+    fireIntervalSeconds: 0.075, // 800 rounds per minute
+    magazineSize: 30,
+    reserveAmmo: 120,
+    reloadSeconds: 2.3,
+    deploySeconds: 0.6,
+    moveSpeedMultiplier: 0.97,
+    price: 1200,
+    spread: { baseDeg: 0.35, movingDeg: 1.6, airDeg: 5, crouchMultiplier: 0.8 },
+    recoil: {
+      pattern: [
+        [0.25, 0],
+        [0.3, 0.05],
+        [0.35, -0.05],
+        [0.35, 0.1],
+        [0.3, 0.15],
+        [0.25, -0.15],
+        [0.2, -0.2],
+        [0.15, 0.2],
+        [0.1, 0.25],
+        [0.1, -0.25],
+      ],
+      loopFrom: 6,
+      recoveryDegPerSecond: 11,
+      maxPitchDeg: 3.5,
+      maxYawDeg: 1.5,
+    },
+  },
+  boron_s9: {
+    kind: 'firearm',
+    id: 'boron_s9',
+    name: "Bo'ron S-9",
+    slot: 1,
+    category: 'smg',
+    fireMode: 'automatic',
+    damage: 29,
+    armorPenetration: 0.65,
+    falloffPer10m: 0.88,
+    rangeMeters: 70,
+    fireIntervalSeconds: 0.085, // ~700 rounds per minute
+    magazineSize: 25,
+    reserveAmmo: 100,
+    reloadSeconds: 2.5,
+    deploySeconds: 0.6,
+    moveSpeedMultiplier: 0.95,
+    price: 1500,
+    spread: { baseDeg: 0.3, movingDeg: 2, airDeg: 5.5, crouchMultiplier: 0.8 },
+    recoil: {
+      pattern: [
+        [0.3, 0],
+        [0.4, 0.05],
+        [0.45, -0.05],
+        [0.45, 0.1],
+        [0.4, 0.15],
+        [0.3, -0.2],
+        [0.25, -0.25],
+        [0.2, 0.25],
+        [0.15, 0.3],
+        [0.1, -0.3],
+      ],
+      loopFrom: 6,
+      recoveryDegPerSecond: 10,
+      maxPitchDeg: 4,
+      maxYawDeg: 1.8,
+    },
+  },
+  tofon_d12: {
+    kind: 'firearm',
+    id: 'tofon_d12',
+    name: "To'fon D-12",
+    slot: 1,
+    category: 'shotgun',
+    fireMode: 'semi',
+    damage: 24, // per pellet
+    pellets: 9,
+    pelletSpreadDeg: 3.2,
+    armorPenetration: 0.5,
+    falloffPer10m: 0.45, // strong at the door, weak across a street
+    rangeMeters: 35,
+    fireIntervalSeconds: 0.85, // pump action
+    magazineSize: 7,
+    reserveAmmo: 32,
+    reloadSeconds: 3,
+    deploySeconds: 0.7,
+    moveSpeedMultiplier: 0.9,
+    price: 1100,
+    spread: { baseDeg: 0.5, movingDeg: 1.5, airDeg: 4, crouchMultiplier: 0.9 },
+    recoil: {
+      pattern: [[3, 0]],
+      loopFrom: 0,
+      recoveryDegPerSecond: 8,
+      maxPitchDeg: 6,
+      maxYawDeg: 1,
+    },
+  },
+  sunqor_m4: {
+    kind: 'firearm',
+    id: 'sunqor_m4',
+    name: 'Sunqor M-4',
+    slot: 1,
+    team: 'defense', // the attackers' rifle is Lochin AR-7 (D-042)
+    category: 'rifle',
+    fireMode: 'automatic',
+    damage: 30,
+    armorPenetration: 0.7,
+    falloffPer10m: 0.97,
+    rangeMeters: 150,
+    fireIntervalSeconds: 0.09, // ~670 rounds per minute
+    magazineSize: 30,
+    reserveAmmo: 90,
+    reloadSeconds: 3,
+    deploySeconds: 0.8,
+    moveSpeedMultiplier: 0.9,
+    price: 3000,
+    spread: { baseDeg: 0.1, movingDeg: 3.2, airDeg: 6, crouchMultiplier: 0.7 },
+    recoil: {
+      pattern: [
+        [0.3, 0],
+        [0.4, 0.05],
+        [0.45, -0.05],
+        [0.5, 0.1],
+        [0.5, 0.12],
+        [0.4, -0.15],
+        [0.35, -0.25],
+        [0.25, -0.25],
+        [0.2, 0.3],
+        [0.15, 0.3],
+        [0.1, 0.25],
+        [0.1, -0.3],
+      ],
+      loopFrom: 8,
+      recoveryDegPerSecond: 9.5,
+      maxPitchDeg: 4.5,
+      maxYawDeg: 1.8,
+    },
+  },
+  kalxat_sr2: {
+    kind: 'firearm',
+    id: 'kalxat_sr2',
+    name: 'Kalxat SR-2',
+    slot: 1,
+    category: 'sniper',
+    fireMode: 'semi',
+    damage: 78,
+    armorPenetration: 0.85,
+    falloffPer10m: 0.98,
+    rangeMeters: 220,
+    fireIntervalSeconds: 1.2, // bolt action
+    magazineSize: 10,
+    reserveAmmo: 30,
+    reloadSeconds: 3,
+    deploySeconds: 1,
+    moveSpeedMultiplier: 0.94,
+    price: 1800,
+    spread: { baseDeg: 0.03, movingDeg: 4.5, airDeg: 9, crouchMultiplier: 0.8 },
+    recoil: {
+      pattern: [[1.6, 0]],
+      loopFrom: 0,
+      recoveryDegPerSecond: 6,
+      maxPitchDeg: 3,
+      maxYawDeg: 0.5,
+    },
+    scope: { fovLevels: [40, 18], unscopedSpreadDeg: 2.2, scopedSpeedMultiplier: 0.7, rezoomAfterShot: true },
+  },
+  ajdar_mg1: {
+    kind: 'firearm',
+    id: 'ajdar_mg1',
+    name: 'Ajdar MG-1',
+    slot: 1,
+    category: 'machinegun',
+    fireMode: 'automatic',
+    damage: 31,
+    armorPenetration: 0.75,
+    falloffPer10m: 0.96,
+    rangeMeters: 140,
+    fireIntervalSeconds: 0.08, // 750 rounds per minute
+    magazineSize: 100,
+    reserveAmmo: 200,
+    reloadSeconds: 5.5,
+    deploySeconds: 1.3,
+    moveSpeedMultiplier: 0.8,
+    price: 5000,
+    spread: { baseDeg: 0.45, movingDeg: 4.5, airDeg: 8, crouchMultiplier: 0.65 },
+    recoil: {
+      pattern: [
+        [0.4, 0],
+        [0.5, 0.1],
+        [0.55, -0.1],
+        [0.55, 0.15],
+        [0.5, 0.2],
+        [0.4, -0.25],
+        [0.35, -0.3],
+        [0.3, 0.35],
+        [0.25, 0.4],
+        [0.2, -0.4],
+        [0.2, 0.4],
+        [0.15, -0.35],
+      ],
+      loopFrom: 6,
+      recoveryDegPerSecond: 7,
+      maxPitchDeg: 6,
+      maxYawDeg: 3,
+    },
+  },
 } as const satisfies Record<WeaponId, WeaponDefinition>);
 
 /** The bomb the attackers get in rounds on a map with bombsites (D-035). */
@@ -518,6 +826,21 @@ export const validateWeaponDefinition = (w: WeaponDefinition): string[] => {
   if (!(w.spread.crouchMultiplier > 0 && w.spread.crouchMultiplier <= 1)) problems.push(`${w.id}: crouchMultiplier must be in (0, 1]`);
   if (w.recoil.pattern.length === 0) problems.push(`${w.id}: recoil pattern is empty`);
   if (!(w.recoil.loopFrom >= 0 && w.recoil.loopFrom < w.recoil.pattern.length)) problems.push(`${w.id}: recoil.loopFrom out of range`);
+  const pellets = w.pellets ?? 1;
+  if (!(Number.isInteger(pellets) && pellets >= 1)) problems.push(`${w.id}: pellets must be a whole number >= 1`);
+  if (pellets > 1 && !(w.pelletSpreadDeg !== undefined && w.pelletSpreadDeg > 0 && Number.isFinite(w.pelletSpreadDeg))) {
+    problems.push(`${w.id}: pellets need pelletSpreadDeg > 0`);
+  }
+  if (pellets === 1 && w.pelletSpreadDeg !== undefined) problems.push(`${w.id}: pelletSpreadDeg without pellets`);
+  if (w.fireMode === 'burst') {
+    const b = w.burst;
+    if (!b) problems.push(`${w.id}: burst fire needs its burst config`);
+    else {
+      if (!(Number.isInteger(b.shots) && b.shots >= 2)) problems.push(`${w.id}: burst.shots must be a whole number >= 2`);
+      if (!(b.intervalSeconds > 0 && Number.isFinite(b.intervalSeconds))) problems.push(`${w.id}: burst.intervalSeconds must be > 0`);
+      if (b.shots > w.magazineSize) problems.push(`${w.id}: burst.shots must fit the magazine`);
+    }
+  } else if (w.burst) problems.push(`${w.id}: burst config without burst fire`);
   if (w.scope) {
     const { fovLevels, unscopedSpreadDeg, scopedSpeedMultiplier } = w.scope;
     if (fovLevels.length === 0 || fovLevels.some((f) => !(f > 0 && f < 180))) problems.push(`${w.id}: scope.fovLevels must be in (0, 180)`);
