@@ -348,3 +348,6 @@
 
 
 Ertan emirhan Bergan tasjlar 
+
+
+men zo'r qolganlan pazor 
