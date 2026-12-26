@@ -342,3 +342,9 @@
 - [ ] Web hosting, game server hosting (WebSocket, TLS)
 - [ ] PostgreSQL hosting, backup
 - [ ] Monitoring va loglar
+
+
+
+
+
+Ertan emirhan Bergan tasjlar 
