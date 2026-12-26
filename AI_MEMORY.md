@@ -19,7 +19,7 @@
 - **Keyingi:** TASK 017 — barcha qurollar (`next-session.md`): reja va qaror (017.1) dan boshlab.
 - **Qoida:** `CLAUDE.md` "QONUN" — har sessiya boshida CLAUDE.md, MASTER_PROMPT.md va barcha root `*.md` to'liq o'qiladi.
   Claude Code'da hook bilan majburiy (D-036): o'qilmaguncha Bash/Edit/Write bloklanadi.
-- **Repo:** `~/Desktop/counter 1.6`, git `main`, remote `origin` → `github.com/Kuplinov7788/Cs.16` (public, 2026-12-22).
+- **Repo:** `~/Desktop/Cs.16`, git `main`, remote `origin` → `github.com/Kuplinov7788/Cs.16` (public, 2026-12-22).
 
 ### Nima ishlaydi (dalil: `qlindi.md` Q-003…Q-007)
 - `/` bosh menyu (xarita tanlash), `/play?map=<id>` (yo'q — default, noma'lum — xato oynasi) — "Training Yard" ("Mashq hovlisi"):
@@ -220,3 +220,5 @@ Sohil 30 (chegara 50).
   dev server ochildi.
 - **S-011 (2026-12-22):** "bag'larni yo'qot va GitHub'ga push qil" → to'liq tekshiruv, BR-029 (`test:hooks` Node 24) va BR-030
   (mashqda sayt belgisi) tuzatildi, `origin` ulandi va push qilindi.
+- **S-012 (2026-12-26):** "o'zgarishimni tekshir, conflict bo'lmasa push va merge qil" → foydalanuvchining `task.md` dagi qo'lda
+  yozgan qatorlari tekshirildi va push qilindi; faqat `main` branch, PR yo'q — merge qiladigan narsa yo'q edi.

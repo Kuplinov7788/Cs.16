@@ -580,3 +580,16 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
 - **Tekshiruv natijalari:** `check:boundaries` ✅ 152 fayl · `typecheck` ✅ · `test` ✅ 410/410 · `lint` ✅ 0 · `test:hooks` ❌ Node 24
   da (BR-029) → tuzatildi, 11/11 · `check:node` ✅ · `build` ✅ · `test:e2e` ✅ 133/133 · `npm audit` 0 zaiflik.
 - Remote `origin` qo'shildi, `main` push qilindi.
+
+## S-012 · 2026-12-26 · Foydalanuvchi o'zgarishini tekshirish va push
+
+### Q-046 — Natija
+- Qonun bo'yicha 12 ta hujjat to'liq o'qildi (hook, D-036).
+- Foydalanuvchi: **"o'zgarishimni tekshirib chiq, reponi ham tekshir, conflict bor-yo'qligiga qarab push va merge qil"**.
+- **Holat:** `origin/main` da foydalanuvchining 3 ta "asd" commit'i (`f6921ae`, `2af5c0e`, `0c08bda`) — faqat `task.md` oxiri, sof
+  natija 5 ta bo'sh qator; ishchi daraxtda `task.md` ga "salom dunyo" qatori. Faqat `main` branch, PR yo'q, lokal va `origin/main`
+  teng — conflict yo'q, merge qiladigan branch yo'q.
+- **Repo tekshiruvi:** `git fsck` ✅ · conflict belgilari yo'q · `node_modules` yo'q edi → `npm ci` (0 zaiflik) · `npm run verify` ✅
+  (boundaries 152 fayl, typecheck, test 410/410, `test:hooks` 11/11, `check:node`, build) · `lint` ✅ 0. E2E ishga tushirilmadi —
+  kod o'zgarmagan, faqat `.md`.
+- `AI_MEMORY.md` dagi eskirgan repo yo'li (`~/Desktop/counter 1.6`) → `~/Desktop/Cs.16`.
