@@ -285,12 +285,16 @@
 ### TASK 017 — Barcha qurollar
 > 2026-12-17 (S-009): foydalanuvchi "undan keyin qurollarni barchasini qo'shib qo'yishing kerak bo'ladi" dedi. Janrning to'liq arsenali,
 > nomlar va modellar original (D-009), qurol faqat ma'lumot (`WEAPONS`, D-028) + viewmodel modeli + ovozi (TASK 016).
-- [ ] 017.1 Reja va qaror: ro'yxat (to'pponchalar, pistolet-pulemyotlar, drobovik, avtomatlar, snayperlar, pulemyot), har biriga original
-      nom, narx va balans; jamoaga xos qurollar; zirh/dubulg'a/kit menyuga (zarar manbai Phase 5 da — qaror bilan)
-- [ ] 017.2 `shared`: yangi qurol turlari (masalan drobovik — bir o'qda bir nechta "pellet"), katalog va validator testlari
-- [ ] 017.3 `game-logic` + runtime: yangi mexanikalar (pellet, otish rejimlari), xarid menyusi kategoriyalar bilan (5 banddan ko'p)
-- [ ] 017.4 Render: har qurolning birinchi shaxs modeli, HUD; ovozlari
-- [ ] 017.5 E2E (har kategoriyadan xarid va otish), hujjatlar, versiya
+> 2026-12-26 (S-012): foydalanuvchi "ishni davom ettiraver, har bir task bajarilganda GitHub'ga push qil" dedi. Qaror: D-042.
+- [x] 017.1 Reja va qaror (D-042): 8 ta yangi qurol (Uchqun P-3 burst, Bars D-50, Shamol S-5, Bo'ron S-9, To'fon D-12 drobovik,
+      Sunqor M-4 — himoya, Kalxat SR-2, Ajdar MG-1), narx va balans jadvali; AR-7 — hujum, M-4 — himoya; menyu 5 kategoriya; zirh/kit —
+      Phase 5 (D-037 sababi)
+- [ ] 017.2 `shared`: kategoriyalar (`smg`, `shotgun`, `machinegun`), `pellets`/`pelletSpreadDeg`, `burst` rejimi, `team`, katalog, kill
+      mukofotlari, `BUY_MENU` kategoriyalari, mashq tanlovi; validator testlari
+- [ ] 017.3 `game-logic` + runtime: pellet'lar (deterministik), burst navbati, jamoa bo'yicha xarid, kategoriyali menyu holati (B — orqaga/
+      yopish), pellet zarbasi bitta hit marker/kill feed, HUD/debug; testlar
+- [ ] 017.4 Ko'rinish: har o'q otuvchining birinchi shaxs modeli, ovozlari, menyu UI (kategoriyalar), HUD "×3", mashqda qurol tanlovi
+- [ ] 017.5 E2E (har kategoriyadan xarid va otish, drobovik pellet'lari, burst), hujjatlar, 0.13.0
 
 ### Phase 4 — funksiyalar ro'yxati
 - [x] Map format kengaytmasi (zonalar: spawn, buy zone, bombsite A/B, rotation, ramp) — TASK 013 (spawn/buy zone ikkala tomonga,

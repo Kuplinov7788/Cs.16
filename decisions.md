@@ -571,3 +571,57 @@
   e2e (+8: klikdan oldin ovoz yo'q, klik ovozni yoqadi, otish/tegish, qadamlar, granata, menyuda pasayish, slayder + namuna,
   saqlanish, raund va bomba ovozlari). Mutatsiyalar qizil: runtime 5/5 (bittasi avval yashil edi — test kuchaytirildi), audio 6/6.
 - **Avtomatik tekshirilmaydi:** tovush sifati, balans va 3D yo'nalish "hissi" — headless brauzer chaladi, lekin eshitib bo'lmaydi.
+
+## D-042 — Barcha qurollar: arsenal, drobovik "pellet"lari, burst rejimi, kategoriyali xarid menyusi, jamoa qurollari
+- **Sana:** 2026-12-26 · **Holat:** Qabul qilindi (TASK 017.1; foydalanuvchi: "ishni davom ettiraver", navbat S-009 da belgilangan)
+- **Qaror:**
+  - **Arsenal (original nomlar, D-009):** mavjud 3 ta o'q otuvchi + 8 ta yangi. Qiymatlar o'yin sinovida sozlanadi, hammasi
+    `WEAPONS` da (D-028), har biri validator va ovozga ega:
+
+    | Id | Nom | Tur (slot) | Jamoa | Narx | Zarar | Pen | Otish | Magazin | Asosiy farq |
+    |---|---|---|---|---|---|---|---|---|---|
+    | `qalqon_p9` | Qalqon P-9 | to'pponcha (2) | ikkalasi | 200 | 26 | 0.52 | semi, 0.16 s | 13/52 | boshlang'ich (o'zgarmaydi) |
+    | `uchqun_p3` | Uchqun P-3 | to'pponcha (2) | ikkalasi | 400 | 24 | 0.50 | **burst 3** × 0.055 s, 0.45 s | 18/72 | bosishga 3 o'q |
+    | `bars_d50` | Bars D-50 | to'pponcha (2) | ikkalasi | 700 | 55 | 0.90 | semi, 0.27 s | 7/35 | og'ir: dubulg'ali boshga bitta o'q |
+    | `shamol_s5` | Shamol S-5 | PP (1) | ikkalasi | 1200 | 25 | 0.60 | auto, 0.075 s | 30/120 | tez, yurganda aniq, yaqin masofa |
+    | `boron_s9` | Bo'ron S-9 | PP (1) | ikkalasi | 1500 | 29 | 0.65 | auto, 0.085 s | 25/100 | og'irroq PP |
+    | `tofon_d12` | To'fon D-12 | drobovik (1) | ikkalasi | 1100 | 9 × 24 | 0.50 | semi, 0.85 s | 7/32 | **9 pellet**, 35 m, tez so'nadi |
+    | `lochin_ar7` | Lochin AR-7 | avtomat (1) | **hujum** | 2700 | 32 | 0.77 | auto, 0.1 s | 30/90 | (mavjud) |
+    | `sunqor_m4` | Sunqor M-4 | avtomat (1) | **himoya** | 3000 | 30 | 0.70 | auto, 0.09 s | 30/90 | aniqroq, dubulg'ali boshga 1 o'q emas |
+    | `kalxat_sr2` | Kalxat SR-2 | snayper (1) | ikkalasi | 1800 | 78 | 0.85 | bolt, 1.2 s | 10/30 | yengil, tez yuradi, prizma 40°/18° |
+    | `burgut_sr1` | Burgut SR-1 | snayper (1) | ikkalasi | 4600 | 115 | 0.97 | bolt, 1.45 s | 5/20 | (mavjud) |
+    | `ajdar_mg1` | Ajdar MG-1 | pulemyot (1) | ikkalasi | 5000 | 31 | 0.75 | auto, 0.08 s | 100/200 | sekin, uzoq reload, katta tarqoqlik |
+
+    Yangi kategoriyalar: `smg`, `shotgun`, `machinegun` (o'q otuvchi). Kill mukofoti tur bo'yicha (D-037): PP 550, drobovik 800,
+    pulemyot 250 (avtomat 250, snayper 150, to'pponcha 350 — o'zgarmaydi).
+  - **Drobovik — bir o'qda N "pellet"** (`FirearmDefinition.pellets`, `pelletSpreadDeg`): bitta tetik — bitta patron, N ta
+    `ShotRequest` (bir xil `shotIndex`, `pellet` indeksi). Yo'nalish: o'qning umumiy og'ishi (inaccuracy, D-028) + har pellet'ning
+    `pelletSpreadDeg` doirasidagi deterministik og'ishi `hashUnit(seed, shotIndex, 2 + 2p / 3 + 2p)` — `Math.random` yo'q.
+    Zarar har pellet'ga alohida (masofa, zona, zirh — har biri o'q kabi). Runtime bitta o'qning pellet'larini **bitta zarba**
+    sifatida bildiradi: har nishonga bitta hit marker / tegish ovozi / "oxirgi zarba" (yig'indi zarar), kill feed bir marta
+    (o'ldirgan pellet bo'yicha), devorga tegish ovozi bitta (izlar har pellet'ga).
+  - **Burst rejimi** (`fireMode: 'burst'`, `burst: { shots, intervalSeconds }`): bosish (edge) navbatni boshlaydi, o'qlar
+    `intervalSeconds` oralig'ida tetik qo'yib yuborilsa ham chiqadi; navbatdan keyingi navbat `fireIntervalSeconds` dan keyin.
+    Almashtirish, reload yoki magazin tugashi navbatni bekor qiladi. Holat `WeaponsState.burstQueue`.
+  - **Jamoa qurollari:** `WeaponBase.team?` — berilsa faqat shu tomon sotib oladi (`buyRefusal` → `team`), menyuda boshqa tomonga
+    ko'rinmaydi. Avtomatlar jufti: hujum — AR-7, himoya — M-4. Hozir o'yinchi raundlarda doim hujumchi (D-034), shuning uchun M-4
+    o'yinda faqat tomon almashadigan qoidalarda (runtime testlari) va mashqda; Phase 5 bilan to'liq ishlaydi.
+  - **Xarid menyusi kategoriyalar bilan** (`BUY_MENU`: ≤ 5 kategoriya, har birida jamoa bo'yicha ≤ 5 band): 1 — To'pponchalar
+    (P-9, P-3, D-50), 2 — Og'ir (D-12, MG-1), 3 — Pistolet-pulemyotlar (S-5, S-9), 4 — Miltiqlar (AR-7 | M-4, SR-2, SR-1),
+    5 — Granatalar (HE, FB, SG). B — ochadi (kategoriyalar); raqam — kategoriya; raqam — xarid, keyin yana kategoriyalar (bir
+    necha narsani tez olish: B 4 1, 5 1). Kategoriya ichida B — orqaga, kategoriyalarda B — yopish. Xarid tugasa o'zi yopiladi.
+  - **Zirh, dubulg'a, defuse kit menyuga qo'yilmaydi** — D-037 sababi o'zgarmagan: o'yinchiga zarar manbai va himoyachi o'yinchi
+    Phase 5 da (MASTER_PROMPT §4.7). Config, qoida va testlar tayyor; Phase 5 da 5-kategoriyaga qo'shiladi.
+  - **Mashqda asosiy qurol tanlovi** barcha slot-1 o'q otuvchilari (AR-7, M-4, S-5, S-9, D-12, MG-1, SR-2, SR-1) — qurollarni
+    pulsiz sinash uchun; `UserSettings.trainingPrimary` eski qiymatlari o'z kuchida.
+  - **Ko'rinish va ovoz:** har o'q otuvchining o'z birinchi shaxs modeli (`VIEWMODEL_FOR_WEAPON: Record<WeaponId, …>` — yangi qurol
+    modelsiz kompilyatsiya bo'lmaydi), har birining `WEAPON_SOUNDS` yozuvi (D-041). HUD: burst — o'q soni yonida "×3", drobovik —
+    patronlar.
+- **Sabab:** janrning to'liq arsenali (TASK 017), qurol faqat ma'lumot bo'lib qoladi; pellet va burst — `stepWeapons` ga kichik,
+  sof, deterministik qo'shimcha (server bilan bir xil). 11 ta narsa 5 ta raqam tugmasiga sig'maydi — ikki bosqichli menyu klaviaturada
+  qoladi (D-037 sababi: pointer lock saqlanadi).
+- **Rad etilgan:** drobovikka bitta "keng" nur (zarar taqsimoti va masofa sezilmaydi); patronni bittalab solish (reload holat mashinasi
+  murakkablashadi — butun magazin reload, keyin qayta ko'riladi); otish rejimini almashtirish tugmasi (har qurolning o'z rejimi
+  yetarli); sichqoncha bilan bosiladigan menyu (D-037); yarim avtomat og'ir snayper (janrda balansni buzadi).
+- **Bajarilishi:** 017.2 `shared` (turlar, katalog, menyu, validatorlar) → 017.3 `game-logic` + runtime (pellet, burst, jamoa,
+  kategoriyali menyu, HUD) → 017.4 ko'rinish (modellar, ovozlar, menyu UI, mashq tanlovi) → 017.5 e2e, hujjatlar, 0.13.0.
