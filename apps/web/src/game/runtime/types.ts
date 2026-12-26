@@ -381,11 +381,16 @@ export interface DebugWeaponConfig {
   /** Grenades: effect and how many are carried (null / 0 otherwise). */
   readonly effect: string | null;
   readonly maxCarry: number;
+  /** Firearms: pellets per shell (1 for a bullet; 0 for other weapons) and rounds per press of a burst (null without), D-042. */
+  readonly pellets: number;
+  readonly burstShots: number | null;
 }
 
 /** Configuration the runtime actually uses, exposed to the `?debug=1` hook so e2e tests do not copy it. */
 export interface DebugConfig {
   readonly loadout: readonly DebugWeaponConfig[];
+  /** Every weapon of the runtime's own set, the ones that can be bought too (D-042). */
+  readonly arsenal: readonly DebugWeaponConfig[];
   /** Sound settings (TASK 016): default volume, the menu duck, stride, bomb beeps. */
   readonly audio: AudioConfig;
   readonly walkSpeed: number;

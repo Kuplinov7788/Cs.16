@@ -1,31 +1,23 @@
 # Next session — handoff
 
-> Oxirgi yangilanish: 2026-12-18, S-010 (TASK 016, 0.12.0 — ovoz). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
+> Oxirgi yangilanish: 2026-12-26, S-012 (TASK 017, 0.13.0 — barcha qurollar). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
-**TASK 017.5** (2026-12-26 holati): 017.1–017.4 ✅ va push qilingan (D-042; katalog, pellet, burst, jamoa, kategoriyali menyu va UI,
-8 ta model — `VIEWMODEL_FOR_WEAPON`, HUD "×3", mashqda barcha slot-1 qurollar). Qolgani: 017.5 — e2e (raundlarda har bo'limdan
-xarid va otish: P-3 burst — bitta bosishda 3 o'q va "×3", D-12 — bitta patron bir nechta iz, S-5/MG-1/SR-2; model skrinshotlari),
-hujjatlar, 0.13.0 (`npm version 0.13.0 --workspaces --include-workspace-root --no-git-tag-version`, menyu matni v0.13). Pulga
-e'tibor: raund 1 da $1000 — xaridlar uchun bir necha raund yoki "Qaytadan boshlash". Foydalanuvchi qoidasi: har band
-tekshirilgach commit va `git push origin main`.
+**Phase 5 — bot AI: bo'linishni taklif qilib tasdiqlatish** (oldingi fazalardagidek, foydalanuvchi "davom et" desa — qabul qilindi).
+Navbat S-009 da belgilangan: 016 ovoz ✅ → 017 barcha qurollar ✅ (0.13.0, D-042) → **Phase 5**. Foydalanuvchi qoidasi (S-012): har
+`task.md` bandi tekshirilgach commit va `git push origin main`.
 
-Quyida — 017 boshlanishidagi reja (tarix uchun):
-**TASK 017 — Barcha qurollar** (`task.md` 017.1–017.5). Navbatni foydalanuvchi belgilagan (S-009): 016 ovoz ✅ → **017** → Phase 5
-(bot'lar). Boshlash:
-- 017.1 — reja va qaror (D-042): janr arsenali original nomlar bilan (D-009) — to'pponchalar (2–3), pistolet-pulemyotlar (2), drobovik
-  (1–2), avtomatlar (har tomonga 1 tadan + mavjud AR-7), snayperlar (mavjud SR-1 + yarim avtomat?), pulemyot (1); narx va balans
-  (zarar, otish tezligi, `armorPenetration`, tezlik koeffitsiyenti, spread/recoil); jamoaga xos qurollar (`BuyItem.team`); zirh,
-  dubulg'a, defuse kit menyuga chiqadimi — zarar manbai Phase 5 da (MASTER_PROMPT §4.7) — qaror bilan.
-- Qurol — faqat ma'lumot (`WEAPONS`, D-028) + `WEAPON_SOUNDS` (typecheck talab qiladi, D-041) + viewmodel modeli (`viewmodelModel.ts`,
-  kategoriya — `VIEWMODEL_FOR_CATEGORY` typecheck'da qizil bo'ladi) + kill mukofoti turi (`killRewardFor`).
-- Yangi mexanika: drobovik — bir o'qda bir nechta "pellet" (`stepWeapons` `shots` ga N ta, spread har pellet'ga deterministik
-  `hashUnit(seed, shotIndex, pelletIndex)`), masofada tez so'nish; otish rejimlari (agar kerak bo'lsa). `resolveShot` pellet'lar bilan
-  bir nechta tegish — kill feed/hit marker bir marta.
-- Xarid menyusi 5 banddan ko'p → kategoriyalar (masalan 1 — to'pponchalar, 2 — SMG/drobovik, 3 — avtomatlar, 4 — snayper/pulemyot,
-  5 — granatalar; ikkinchi raqam — band). `BUY_MENU` tekis ro'yxatdan daraxtga; e2e xarid oqimi o'zgaradi (B → 1 → 1).
-- Slotlar: asosiy (1) — bitta, ikkinchi (2) — to'pponcha; sotib olingan asosiy eski asosiyni almashtiradi (yerga tashlash — keyin).
-- Ochiq savol (javob kutmaydi): D-017 (15 raund yoki MR15) — default config'da.
+Taklif (hali tasdiqlanmagan):
+- **TASK 018 — O'yinchi HP, o'lim va spectator; pozali hitbox'lar.** Umumiy "aktor" (o'yinchi va bot): HP/zirh (`applyDamage`),
+  harakatlanuvchi zonali hitbox'lar (har tick poza, cho'kish), o'lim → spectator kamera, raundda o'lgan aktor qaytmaydi; zirh/dubulg'a
+  menyuga (D-037/D-042 sababi yopiladi). Bot'larsiz ham tekshiriladi (masalan, granata o'z egasiga).
+- **TASK 019 — Navigatsiya grafi:** har xaritaga waypoint grafi (sof ma'lumot, `game-logic`), A*, validator (yurish to'ri bilan mos:
+  har spawn → har sayt, tomga chiqmaydi), testlar uchala xaritada.
+- **TASK 020 — Bot asosi:** bot aktori (KCC, qurollar, hitbox), ko'rish (LOS, FOV, tutun), nishonga olish (reaksiya, aniqlik, recoil
+  nazorati — qiyinlik darajalari); nishonlar o'rniga himoyachi bot'lar (rounds), o'yinchiga zarar.
+- **TASK 021 — Bot xulq-atvori va 5v5:** patrul, hujum, saytga borish, plant/defuse (defuse runtime'ga ulanadi, kit menyuga), chekinish;
+  bot xaridi; slotlarni bot'lar bilan to'ldirish; tomon almashishi (halftime) o'yinda.
+- Server'da ishlash — Phase 6 (bot qarorlari sof funksiya bo'lsa, o'zi o'tadi).
 
 TASK 012 dan qolgan (Phase 5 bilan): zirh/dubulg'a/defuse kit xaridi menyuga (qoida va config tayyor), qurolni yerga tashlash.
 TASK 007 dan qolgan (Phase 5 bilan): o'yinchi HP/o'limi + spectator kamera, harakatlanuvchi hitbox'lar (har tick poza, cho'kish).
@@ -34,7 +26,7 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 
 ## Boshlashdan oldin
 1. `MASTER_PROMPT.md` §3 tartibida o'qi: `AI_MEMORY.md` → shu fayl → `task.md` → `qlindi.md` → `architecture.md` → `decisions.md` → `bug-report.md`.
-2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 410/410 test, `test:hooks` 11/11, `check:node`, e2e 133/133 ikkala rejimda).
+2. `npm install` (kerak bo'lsa), so'ng `npm run verify` — hammasi yashil bo'lishi kerak (oxirgi: 433/433 test, `test:hooks` 11/11, `check:node`, e2e 143/143 ikkala rejimda).
 3. Brauzerda tekshirish: `npm run dev` → `http://localhost:3000/play` (Sohil: `/play?mode=rounds&map=sohil`); avtomatik: `npm run build && npm run test:e2e`.
 
 ## Tuzoqlar (o'qimasdan kod yozma)
@@ -65,8 +57,12 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 - Iqtisod (D-037): raund boshida qurollar `resetRound(fresh)` — saqlanadi va to'ldiriladi (`restockWeapons`), yangi match/halftime'da
   yangidan. Menyu ochiq paytda 1–5 xarid qiladi — testda va e2e'da avval B bilan yopish. Rounds rejimi P-9 bilan boshlanadi: AR-7
   kutadigan runtime testlariga `loadout: TRAINING_LOADOUT`. Yangi xarita buy zone'siz bo'lsa xarid umuman ochilmaydi.
-- E2E raundlar bo'limi: 1-raund to'pponcha bilan (`shootAllHeads(6)`, magazin bo'shasa R), 2-raundda B → 1, 3-raundgacha o'ynaydi;
-  raund/muzlatish vaqtlari o'zgarsa — shu bo'lim vaqtini qayta ko'r.
+- E2E raundlar bo'limi: 1-raund to'pponcha bilan (`shootAllHeads(6)`, magazin bo'shasa R), 2-raundda B → bo'lim → band, 3-raundgacha
+  o'ynaydi; raund/muzlatish vaqtlari o'zgarsa — shu bo'lim vaqtini qayta ko'r. Arsenal bo'limi (D-042) yangi sahifada: P-3 ($1000 dan),
+  2-raundda D-50 + HE + D-12, keyin S-5 — narx o'zgarsa pul yetishini qayta hisobla; sonlar `config().arsenal` / `economy.menu` dan.
+- Qurollar to'plami (D-042): yangi qurol — `WEAPONS` + `WEAPON_SOUNDS` + `VIEWMODEL_FOR_WEAPON` (typecheck uchalasini talab qiladi) +
+  kill mukofoti turi; pellet'lar bitta patron (`ShotRequest.pellet`, ovoz va `shotsFired` faqat `pellet === 0`), nishonga xabar
+  patron bo'yicha bir marta (`mergeHitReports`); menyu ikki bosqichli (runtime testida `pressKeys(input, run, MENU.rifles, 1)`).
 - `UserSettings` ga maydon qo'shilsa: `settingsStore` dagi `selectUserSettings` / `partialize` va `parseUserSettings` testlari ham.
 - CSP nonce bilan `apps/web/src/security/csp.ts` + `src/proxy.ts` da (D-032): yangi tashqi resurs (font, CDN, WebSocket) qo'shilsa —
   shu yerda yangila; root layout'dagi `await connection()` ni olib tashlama (statik sahifada skriptlar bloklanadi, o'yin yuklanmaydi).
@@ -90,7 +86,8 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
   klikdan keyin (`unlock`), aks holda konsol ogohlantirishi → e2e qizil. Bir tick'da ikki holat o'zgarishi (tez bosish) — runtime
   testida `tap` bilan. E2E: `__TACTICAL_DEBUG__.audio()`; menyu pasaytirishi effektda — kut.
 - E2E yo'llari (BR-028): sprintda haydovchi nuqtadan o'tib ketib, qaytib "yetishi" mumkin — oxirgi nuqtada o'yinchi to'xtagan holda
-  ichida bo'lguncha yur (Sohil namunasi).
+  ichida bo'lguncha yur (Sohil namunasi). Yo'l nuqtalariga `walkThrough` (BR-032: sahifa har kadrda tekshiradi; `walkTo` ning sikl
+  boshidagi tekshiruvi nuqta atrofida aylanib qolardi).
 - `apps/web/AGENTS.md` — Next.js avtomatik fayli (D-025), o'chirma.
 - Kontent original (D-009): jamoalar Hujumchilar/Himoyachilar, xaritalar original layout, real o'yin nomi/asset'lari ishlatilmaydi.
 - E2E `KNOWN_WARNINGS` faqat `THREE.Clock` (BR-004); yangi warning chiqsa — tekshir, allowlist'ga avtomatik qo'shma.
@@ -103,6 +100,8 @@ Real sichqoncha hissi (DPI, flick — BR-001), fullscreen + Keyboard Lock (Ctrl+
 **ovoz** (sifat, balans, chap/o'ng va masofa hissi — quloq bilan; Safari/Firefox'da Web Audio).
 
 ## Tarix
+- **S-010 handoff:** "TASK 017 — barcha qurollar." → S-012 da foydalanuvchi "ishni davom etiraver, har bir task bajarilganda GitHub'ga
+  push qil" dedi; TASK 017 bajarildi (D-042, 017.1–017.5 har biri push qilindi), BR-031 tuzatildi, 0.13.0.
 - **S-009 handoff:** "TASK 016 — ovoz." → S-010 da foydalanuvchi "tasklarni davom et va undan keyin menga run qlib ber" dedi; ishchi
   daraxtda topilgan commit qilinmagan 016.1–016.2 tekshirilib commit qilindi, TASK 016 yakunlandi (D-041), 0.12.0, dev server ochildi.
 - **S-008 handoff:** "TASK 015 — Map 2 va performance." → S-009 da foydalanuvchi "xali ochiq tasklar bor shularni qlishni boshla,

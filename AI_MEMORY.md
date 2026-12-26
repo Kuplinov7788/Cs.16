@@ -3,21 +3,21 @@
 > Loyihaning **hozirgi holati** uchun yagona manba. Har sessiya oxirida yangilanadi.
 > Eski sessiyalar tarixi pastdagi "Sessiyalar tarixi" bo'limida saqlanadi (o'chirilmaydi).
 
-## Hozirgi holat (2026-12-18, S-010 — TASK 016 yakuni)
+## Hozirgi holat (2026-12-26, S-012 — TASK 017 yakuni)
 
-- **Versiya:** 0.12.0 — single-player harakat/fizika + qurollar (avtomat, snayper prizma bilan, to'pponcha, pichoq, 3 xil granata) +
+- **Versiya:** 0.13.0 — single-player harakat/fizika + qurollar (11 ta o'q otuvchi: to'pponchalar, PP, drobovik, avtomatlar, snayperlar,
+  pulemyot — D-042; pichoq, 3 xil granata) +
   zarar modeli + birinchi shaxs qurol modellari + raundlar (mashq nishonlariga qarshi) + bomba (A va B saytlari) + pul, xarid,
   scoreboard + xarita tanlash (registr, tomonli spawn'lar, raund xaritasi validatori) + **Map 1 "Sarob"** (cho'l shaharchasi) +
   **Map 2 "Sohil"** (qirg'oq qishlog'i) + birlashtirilgan xarita mesh'lari (draw call 45/89 → 24/29) + **ovoz** (protsedural Web Audio,
-  3D joylashuv, balandlik sozlamasi — D-041).
+  3D joylashuv, balandlik sozlamasi — D-041) + kategoriyali xarid menyusi va har qurolning o'z modeli (D-042).
 - **Faza:** Phase 2 ✅ (006–009; o'yinchi o'limi va harakatlanuvchi hitbox'lar — Phase 5). Phase 3 ✅ nishonlarga qarshi
   (010 raundlar · 011 bomba · 012 pul/xarid/scoreboard; 5v5 va defuse o'yinda — bot'lar bilan). D-017 (15 raund) — default, tasdiq ochiq.
   **Phase 4:** 013 ✅ format + tanlash (D-038), 014 ✅ Map 1 "Sarob" (D-039), 015 ✅ Map 2 "Sohil" + performance (D-040); bot
-  navigatsiya grafi — Phase 5 bilan. **Foydalanuvchi navbati (S-009):** TASK 016 ovoz ✅ (0.12.0, D-041) → TASK 017 barcha qurollar → Phase 5.
+  navigatsiya grafi — Phase 5 bilan. **Foydalanuvchi navbati (S-009):** TASK 016 ovoz ✅ (0.12.0, D-041) → TASK 017 barcha qurollar ✅ (0.13.0, D-042) → Phase 5.
 - **Ochiq bug'lar:** faqat Low — BR-026 (0.43–0.47 m to'siqda tebranish; 0.9.0 dan xarita validatori ushlaydi) va uchinchi tomon
-  BR-004/006/018. TASK 005 va TASK 007 review'i to'liq yopildi (0.3.2). BR-028 (e2e poygasi) 0.12.0 da tuzatildi. Tafsilot: `bug-report.md`.
-- **Keyingi:** TASK 017 — barcha qurollar (D-042): 017.1–017.4 ✅ (katalog, pellet, burst, jamoa, kategoriyali menyu, modellar,
-  HUD "×3", mashq tanlovi), navbatda 017.5 (e2e har kategoriya, 0.13.0) — `next-session.md`.
+  BR-004/006/018. TASK 005 va TASK 007 review'i to'liq yopildi (0.3.2). BR-028 (e2e poygasi) 0.12.0 da, BR-031 va BR-032 (e2e poygalari) 0.13.0 da tuzatildi. Tafsilot: `bug-report.md`.
+- **Keyingi:** Phase 5 — bot AI: bo'linish taklifi `next-session.md` da, foydalanuvchi tasdig'ini kutadi (oldingi fazalardagidek).
 - **Qoida:** `CLAUDE.md` "QONUN" — har sessiya boshida CLAUDE.md, MASTER_PROMPT.md va barcha root `*.md` to'liq o'qiladi.
   Claude Code'da hook bilan majburiy (D-036): o'qilmaguncha Bash/Edit/Write bloklanadi.
 - **Repo:** `~/Desktop/Cs.16`, git `main`, remote `origin` → `github.com/Kuplinov7788/Cs.16` (public, 2026-12-22).
@@ -36,7 +36,7 @@
 - HUD: crosshair (hit marker), tezlik, holat, sirt, oxirgi zarba, qurol/ammo paneli, FPS (10 Hz).
 - **Qurollar (D-028):** Lochin AR-7 (avtomat, slot 1) va Qalqon P-9 (to'pponcha, slot 2); chap tugma — otish, R — reload, 1–5 — slot,
   Q — oldingi qurol; spread (harakat/havo/cho'kish), recoil pattern + tiklanish, deploy vaqti, qurol bilan sekinroq yurish.
-- **TASK 017 (D-042, 0.13.0 da yakunlanadi):** 11 ta o'q otuvchi (+ P-3 burst, D-50, S-5, S-9, D-12 drobovik — 9 pellet, M-4 —
+- **TASK 017 (D-042, 0.13.0):** 11 ta o'q otuvchi (+ P-3 burst, D-50, S-5, S-9, D-12 drobovik — 9 pellet, M-4 —
   himoya, SR-2, MG-1), har birining o'z modeli va ovozi; xarid menyusi 5 bo'lim (B → raqam → raqam); HUD "×3"; mashqda istalgan
   slot-1 qurol.
 - 3 ta mashq nishoni (hitbox + player clip, tekkanda chaqnaydi), devor/yerdagi o'q izlari.
@@ -74,12 +74,11 @@
 ### Nima YO'Q (hali qilinmagan)
 O'yinchining HP/o'limi va spectator kamera (zarar manbai yo'q — Phase 5), harakatlanuvchi hitbox'lar (o'yinchi/bot), o'yinda defuse
 (mantiq bor, bot'lar kerak), zirh/dubulg'a/kit xaridi menyuda (qoida bor, zarar manbai yo'q), qurolni yerga tashlash, bot AI, multiplayer (game-server), DB/Prisma,
-akkaunt, private room, do'stlar, **qurollarning to'liq to'plami (TASK 017:** SMG, drobovik, pulemyot, boshqa
-to'pponcha/avtomat/snayperlar), bot navigatsiya grafi, key rebinding UI, crouch-jump, grafik sozlamalari.
+akkaunt, private room, do'stlar, otish rejimini almashtirish va patronni bittalab solish (D-042 rad etgan), bot navigatsiya grafi, key rebinding UI, crouch-jump, grafik sozlamalari.
 
-### Tekshiruv (oxirgi ishga tushirish: 2026-12-18, 0.12.0)
-`check:boundaries` ✅ (152 fayl) · `typecheck` ✅ · `test` ✅ 410/410 · `test:hooks` ✅ 11/11 · `check:node` ✅ (training, sarob, sohil) ·
-`lint` ✅ · `build` ✅ · `test:e2e` ✅ 133/133 (×2) · `test:e2e:dev` ✅ 133/133. Draw call/kadr (spawn'da, e2e): Training Yard 24, Sarob 29,
+### Tekshiruv (oxirgi ishga tushirish: 2026-12-26, 0.13.0)
+`check:boundaries` ✅ (152 fayl) · `typecheck` ✅ · `test` ✅ 433/433 · `test:hooks` ✅ 11/11 · `check:node` ✅ (training, sarob, sohil) ·
+`lint` ✅ · `build` ✅ · `test:e2e` ✅ 143/143 · `test:e2e:dev` ✅ 143/143. Draw call/kadr (spawn'da, e2e): Training Yard 24, Sarob 29,
 Sohil 30 (chegara 50).
 
 ## Loyiha qisqacha
@@ -119,7 +118,7 @@ Sohil 30 (chegara 50).
 | `apps/web/src/game/runtime/movementPhysics.test.ts` | game-logic + real Rapier integratsiya testlari (qiyalik, ship) |
 | `packages/shared/src/config/audio.ts` | `DEFAULT_AUDIO_CONFIG` (balandlik, menyuda pasayish, ovozlar chegarasi, masofa, qadam, "pip"), `WEAPON_SOUNDS`, `SURFACE_SOUNDS`, `bombBeepPeriod` (D-041) |
 | `apps/web/src/game/audio/` | `recipes.ts` (hodisa → oscillator/shovqin qatlamlari, sof), `mix.ts` (`VoicePool`, `masterGain`, `listenerAxes`), `SoundEngine.ts` (Web Audio); R3F: `components/game/SoundSystem.tsx` |
-| `apps/web/e2e/smoke.mjs` | Brauzer smoke test (`?debug=1` hook orqali), 133 tekshiruv; draw call o'lchovi (`drawCallsPerFrame`, chegara `MAX_DRAW_CALLS_PER_FRAME` 50) |
+| `apps/web/e2e/smoke.mjs` | Brauzer smoke test (`?debug=1` hook orqali), 143 tekshiruv; draw call o'lchovi (`drawCallsPerFrame`, chegara `MAX_DRAW_CALLS_PER_FRAME` 50) |
 
 ## Muhim tuzoqlar (keyingi AI uchun)
 - **Rapier query'lar faqat `step()` dan keyin yangi geometriyani ko'radi** → yangi collider'dan keyin `refreshQueries()` (D-022).
@@ -181,6 +180,8 @@ Sohil 30 (chegara 50).
   Jamoa quroli (`team`) boshqa tomon menyusida ko'rinmaydi; o'yinchi raundlarda hujumchi — M-4 faqat halftime testida.
   Model qurol id'si bo'yicha (`VIEWMODEL_FOR_WEAPON`, `ViewmodelState.weaponId`), yangi model — chaqnash stvol uchida (test).
   Mashq tanlovi `TRAINING_PRIMARIES` = barcha slot-1 o'q otuvchilari (test); P-3/D-50 faqat raundlarda xarid bilan.
+  E2E qurol sonlarini (pellet, burst, narx, tugmalar) `config().arsenal` va `config().economy.menu` dan oladi; arsenal bo'limi
+  yangi sahifada: 1-raundda $1000 bilan P-3, 2-raundda D-50 + HE + D-12, keyin S-5 — narxlar o'zgarsa pul yetishini qayta hisobla.
 - **Ovoz (D-041):** runtime faqat `SoundEvent` yozadi (`this.sound(cue, position)`), Web Audio faqat `game/audio` da. Yangi hodisa turi —
   `SoundCue` ga, `recipes.ts` switch'iga (`never` — typecheck talab qiladi) va `recipes.test.ts` `SAMPLES` ga. Yangi qurol (TASK 017) —
   `WEAPON_SOUNDS` ga yozuv (typecheck talab qiladi; o'q otmaydigan — `null`). `AudioContext` faqat foydalanuvchi harakatidan keyin
@@ -188,6 +189,8 @@ Sohil 30 (chegara 50).
   o'zgarishini o'tkazib yuborishi mumkin (masalan, tez bosishda `grip` va otish bir qadamda) — runtime testida `tap` bilan tekshir.
   E2E'da ovozni eshitib bo'lmaydi — `__TACTICAL_DEBUG__.audio()` (holat, `played`, `byKind`, `master`); menyu pasaytirishi effektda,
   `waitSnap` bilan o'qi. Sohil e2e yo'li oxirida o'yinchi to'xtagan holda ichida bo'lguncha yuradi (BR-028).
+- **E2E yo'l nuqtalari (BR-032):** kichik nuqtaga `walkThrough` bilan yur (sahifa har kadrda tekshiradi) — `walkTo` ning o'z tekshiruvi
+  sikl boshida (0.8 s gacha), sprintda nuqtadan o'tib ketib, atrofida aylanib qoladi. `walkTo` faqat katta hudud (sayt ichi) uchun.
 
 ## Muhim fayllar
 | Fayl | Nima uchun |
@@ -196,7 +199,7 @@ Sohil 30 (chegara 50).
 | `task.md` | Barcha vazifalar (checkbox) |
 | `qlindi.md` | Bajarilgan ishlar jurnali (dalil bilan) |
 | `architecture.md` | Modullar, import yo'nalishlari, protokol, xavfsizlik, dependency jadvali |
-| `decisions.md` | Qarorlar D-001 … D-041 |
+| `decisions.md` | Qarorlar D-001 … D-042 |
 | `bug-report.md` | Audit natijalari va ochiq muammolar |
 | `next-session.md` | Keyingi qadam |
 
@@ -231,4 +234,6 @@ Sohil 30 (chegara 50).
 - **S-011 (2026-12-22):** "bag'larni yo'qot va GitHub'ga push qil" → to'liq tekshiruv, BR-029 (`test:hooks` Node 24) va BR-030
   (mashqda sayt belgisi) tuzatildi, `origin` ulandi va push qilindi.
 - **S-012 (2026-12-26):** "o'zgarishimni tekshir, conflict bo'lmasa push va merge qil" → foydalanuvchining `task.md` dagi qo'lda
-  yozgan qatorlari tekshirildi va push qilindi; faqat `main` branch, PR yo'q — merge qiladigan narsa yo'q edi.
+  yozgan qatorlari tekshirildi va push qilindi; faqat `main` branch, PR yo'q — merge qiladigan narsa yo'q edi. Keyin "ishni davom
+  etiraver, har bir task bajarilganda GitHub'ga push qil" → TASK 017 barcha qurollar (D-042, 0.13.0) — 433 test, e2e 143/143;
+  har band (017.1–017.5) tekshirilib push qilindi, BR-031 tuzatildi.

@@ -135,6 +135,7 @@ import {
   type BuyMenuItemHud,
   type CameraPose,
   type DebugConfig,
+  type DebugWeaponConfig,
   type DebugSnapshot,
   type DetonationEvent,
   type EconomyHud,
@@ -1156,39 +1157,46 @@ export class GameRuntime {
   }
 
   /** The configuration this runtime runs with (debug hook / e2e: tests read it instead of copying it). */
+  /** One weapon as the debug config describes it (the runtime's own definition). */
+  private debugWeapon(id: WeaponId): DebugWeaponConfig {
+    const w = this.weaponCtx.weapons[id];
+    const common = { id: w.id, name: w.name, kind: w.kind, slot: w.slot };
+    const none = { magazineSize: 0, reserveAmmo: 0, reloadSeconds: 0, scopeFovs: [], lightRange: 0, lightDamage: 0, heavyDamage: 0 };
+    const noShots = { pellets: 0, burstShots: null };
+    if (isGrenade(w)) {
+      const fuse = w.detonation.kind === 'timer' ? w.detonation.seconds : w.detonation.maxSeconds;
+      return { ...common, ...none, ...noShots, fireIntervalSeconds: fuse, effect: w.effect, maxCarry: w.maxCarry };
+    }
+    if (isBomb(w)) return { ...common, ...none, ...noShots, fireIntervalSeconds: 0, effect: null, maxCarry: 0 };
+    if (!isFirearm(w)) {
+      const melee = { magazineSize: 0, reserveAmmo: 0, reloadSeconds: 0, fireIntervalSeconds: w.light.intervalSeconds, scopeFovs: [] };
+      const strikes = { lightRange: w.light.rangeMeters, lightDamage: w.light.damage, heavyDamage: w.heavy.damage };
+      return { ...common, ...melee, ...strikes, ...noShots, effect: null, maxCarry: 0 };
+    }
+    return {
+      ...common,
+      magazineSize: w.magazineSize,
+      reserveAmmo: w.reserveAmmo,
+      reloadSeconds: w.reloadSeconds,
+      fireIntervalSeconds: w.fireIntervalSeconds,
+      scopeFovs: w.scope?.fovLevels ?? [],
+      lightRange: 0,
+      lightDamage: 0,
+      heavyDamage: 0,
+      effect: null,
+      maxCarry: 0,
+      pellets: w.pellets ?? 1,
+      burstShots: w.fireMode === 'burst' ? (w.burst?.shots ?? null) : null,
+    };
+  }
+
   getDebugConfig(): DebugConfig {
     const { movement } = this.ctx;
     const physics = this.physics.config.character;
     return {
       audio: this.audio,
-      loadout: this.loadout.map((id) => {
-        const w = this.weaponCtx.weapons[id];
-        const common = { id: w.id, name: w.name, kind: w.kind, slot: w.slot };
-        const none = { magazineSize: 0, reserveAmmo: 0, reloadSeconds: 0, scopeFovs: [], lightRange: 0, lightDamage: 0, heavyDamage: 0 };
-        if (isGrenade(w)) {
-          const fuse = w.detonation.kind === 'timer' ? w.detonation.seconds : w.detonation.maxSeconds;
-          return { ...common, ...none, fireIntervalSeconds: fuse, effect: w.effect, maxCarry: w.maxCarry };
-        }
-        if (isBomb(w)) return { ...common, ...none, fireIntervalSeconds: 0, effect: null, maxCarry: 0 };
-        if (!isFirearm(w)) {
-          const melee = { magazineSize: 0, reserveAmmo: 0, reloadSeconds: 0, fireIntervalSeconds: w.light.intervalSeconds, scopeFovs: [] };
-          const strikes = { lightRange: w.light.rangeMeters, lightDamage: w.light.damage, heavyDamage: w.heavy.damage };
-          return { ...common, ...melee, ...strikes, effect: null, maxCarry: 0 };
-        }
-        return {
-          ...common,
-          magazineSize: w.magazineSize,
-          reserveAmmo: w.reserveAmmo,
-          reloadSeconds: w.reloadSeconds,
-          fireIntervalSeconds: w.fireIntervalSeconds,
-          scopeFovs: w.scope?.fovLevels ?? [],
-          lightRange: 0,
-          lightDamage: 0,
-          heavyDamage: 0,
-          effect: null,
-          maxCarry: 0,
-        };
-      }),
+      loadout: this.loadout.map((id) => this.debugWeapon(id)),
+      arsenal: (Object.keys(this.weaponCtx.weapons) as WeaponId[]).map((id) => this.debugWeapon(id)),
       walkSpeed: movement.walkSpeed,
       runSpeed: movement.runSpeed,
       capsuleRadius: physics.radius,

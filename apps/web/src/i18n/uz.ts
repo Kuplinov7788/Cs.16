@@ -33,12 +33,12 @@ export const uz = {
   menu: {
     play: "Mashg'ulot maydoni",
     playHint:
-      "Nishonlarni avtomat, snayper, to'pponcha, pichoq yoki granata bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
+      "Nishonlarni istalgan asosiy qurol (Esc menyusida tanlanadi), to'pponcha, pichoq yoki granata bilan yiqiting: boshga tekkan o'q kuchliroq, zirh va dubulg'a himoya qiladi",
     playRounds: 'Raundlar',
     playRoundsHint:
       "Siz — Hujumchilar: to'pponcha bilan boshlaysiz, qolganini pulga olasiz (B). Himoyachi nishonlarni yiqiting yoki bombani A yoki B saytiga qo'yib, portlashini kuting. 15 raund, 8 ta g'alaba o'yinni yutadi",
     map: 'Xarita',
-    version: 'Prototip v0.12 · single-player',
+    version: 'Prototip v0.13 · single-player',
     notYet: "Multiplayer va bot'lar keyingi bosqichlarda qo'shiladi.",
   },
   maps,

@@ -657,3 +657,30 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
 - **Yakuniy:** `npm run verify` ✅ (boundaries 152 fayl, typecheck + scripts, 433 test: web 157, shared 52, game-logic 178,
   game-physics 46; `test:hooks` 11/11, `check:node`, build), lint 0, `test:e2e` 134/134, `test:e2e:dev` 134/134.
 - Avtomatik tekshirilmagan: modellar "hissi" (o'lcham, rang) real o'yinda; har kategoriyadan xarid va otish e2e'da — 017.5.
+
+### Q-051 — 017.5: arsenal e2e, 0.13.0
+- **Debug config:** `arsenal` — runtime'ning butun qurol to'plami (sotib olinadiganlar ham), har biri `pellets` va `burstShots` bilan
+  (`debugWeapon()` — loadout bilan umumiy). Runtime testi: to'plam tartibi, AR-7 nomi o'z to'plamidan, D-12 pellet'lari, P-3 burst'i,
+  pichoq 0/null. E2E 9 va 3 sonlarini nusxalamaydi (BR-024 ruhida).
+- **E2E (+9, yangi raundlar sahifasi, `/play?mode=rounds&map=training`):** hujumchi menyusida 5 bo'lim, M-4 hujumchiga kalitsiz;
+  1-raund muzlatishida P-3 sotib olinadi (qo'lda, $600, HUD "×3"); bitta bosish — 3 o'q, 3 iz, magazin −3, keyin boshqa o'q yo'q;
+  P-3 bilan 1-raund yutiladi; 2-raund muzlatishida D-50 (P-3 o'rniga), HE, D-12 — har biri narxi bilan ($4650 → $2550); jonli
+  raundda D-50 bitta klikka bitta o'q; D-12 bitta patron — bitta o'q, magazin −1, qumda **9 ta iz**; xarid vaqtida S-5 (D-12 o'rniga),
+  0.5 s bosib turish — 7 o'q, magazin shuncha kamaydi. Mashqda Esc tanlovi runtime to'plamidagi har slot-1 o'q otuvchini (8 ta)
+  ko'rsatadi. Skrinshotlar ko'rildi: `29-arsenal-burst-pistol` (P-3 modeli, "18 / 72 ×3", $600), `30-arsenal-shotgun` (qumda 9 ta
+  izdan iborat to'da, D-12 modeli), `31-arsenal-smg` (S-5 modeli, 23 / 120, $1350), `01-main-menu` ("Prototip v0.13").
+- **O'z xatoim (typecheck bilan):** yangi bo'limda `before` nomi oldingi bo'limdagi bilan to'qnashdi (`TS2451`) → `armsBefore`.
+- **Mutatsiyalar (4/4 qizil, runtime testi):** pellet doim 1, `burstShots` doim null, `arsenal` = loadout, pichoqqa pellet 1.
+- **E2E poygasi (BR-032, testniki, systematic-debugging):** uchinchi `test:e2e:dev` da Sarob va Sohil yurish/qo'yish tekshiruvlari FAIL (4).
+  Skrinshot taymeri sekinlikni rad etdi; probe har siklni yozib ko'rsatdi: haydovchi yo'l nuqtasidan har siklda o'tib ketib, uning
+  atrofida ~1.4 m da tebranadi (dev 3/6, `next start` 1/3). Tuzatish — nuqtadan o'tishni sahifa har kadrda tekshiradi (`walkThrough`).
+  Probe: eski haydovchi (+300 ms sikl) 3/3 tiqildi, yangisi 3/3 o'tdi, tabiiy tezlikda 8/8. Keyin e2e: `next start` 143/143, `next dev`
+  143/143 (×2 — quyida).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 152 fayl, typecheck + scripts, 433 test: web 157, shared 52, game-logic 178,
+  game-physics 46; `test:hooks` 11/11, `check:node`, build), lint 0 (tuzatishdan keyin `typecheck` va `smoke.mjs` lint qayta — 0),
+  `test:e2e` 143/143 (×4, oxirgisi tuzatishdan keyin), `test:e2e:dev` 143/143 (×4, ikkitasi tuzatishdan keyin; 1 ishga tushirish —
+  139/143, BR-032, yuqorida).
+- Avtomatik tekshirilmagan: qurollar balansi va "hissi" (burst pauzasi, drobovik konusi, PP aniqligi) real o'yinda; TASK 017 BR-032
+  ni tez-tez chiqarganmi — o'lchanmagan.
+- **Release:** `npm version 0.13.0 --workspaces --include-workspace-root --no-git-tag-version` (lockfile'da faqat 6 ta versiya
+  qatori), menyu matni "Prototip v0.13", mashq tavsifi butun arsenalni aytadi.

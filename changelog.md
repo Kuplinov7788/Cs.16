@@ -3,8 +3,10 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0.x` — prototip davri).
 
 ## [Unreleased]
+
+## [0.13.0] — 2026-12-26 — TASK 017: barcha qurollar (D-042)
 ### Added
-- **Barcha qurollar (TASK 017, D-042), 1-qism:** 8 ta yangi qurol katalogda (Uchqun P-3, Bars D-50, Shamol S-5, Bo'ron S-9, To'fon
+- **Barcha qurollar:** 8 ta yangi qurol katalogda (Uchqun P-3, Bars D-50, Shamol S-5, Bo'ron S-9, To'fon
   D-12, Sunqor M-4, Kalxat SR-2, Ajdar MG-1) ovozlari bilan; drobovik bir o'qda 9 ta pellet otadi (har biri iz qoldiradi, nishonga
   bitta tegish va bitta kill feed); Uchqun P-3 bir bosishda 3 ta o'q (burst); AR-7 — hujumchilarniki, M-4 — himoyachilarniki.
 - **Xarid menyusi bo'limlar bilan:** B — bo'limlar (To'pponchalar, Og'ir qurollar, Pistolet-pulemyotlar, Miltiqlar, Granatalar),
@@ -12,13 +14,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0
   tomonning quroli ko'rinmaydi.
 - **Har qurolning o'z birinchi shaxs modeli** (8 ta yangi: P-3, D-50, S-5, S-9, D-12, M-4, SR-2, MG-1); burst to'pponchada o'q soni
   yonida "×3"; mashqda (Esc) istalgan asosiy qurolni tanlash — 8 ta, pulsiz sinab ko'rish uchun.
-- Testlar 410 → 433, e2e 133 → 134.
+- Testlar 410 → 433, e2e 133 → 143 (har bo'limdan xarid va otish: burst — bitta bosishda 3 o'q, drobovik — bitta patron 9 ta iz,
+  PP bosib turilganda otadi; mashq tanlovida barcha asosiy qurollar).
 ### Fixed
 - E2E: portlashdan keyin 2-raundni kutish sekin kadrlarda vaqtidan oldin tugardi (BR-031).
+- E2E: Sarob va Sohil yo'llarida haydovchi yo'l nuqtasi atrofida aylanib qolardi — nuqtadan o'tishni endi sahifa har kadrda tekshiradi (BR-032).
 - Mashq rejimida (bomba yo'q) saytlar yerga chizilmaydi — bomba yo'q joyda bo'yalgan sayt "qo'yish buzilgan" degan taassurot berardi.
 - `npm run test:hooks` Node 22–24 da ham ishlaydi (papka o'rniga `scripts/hooks/*.test.mjs`; avval faqat Node 26 da) — BR-029.
 ### Changed
 - Repo GitHub'ga ulandi: `origin` → `github.com/Kuplinov7788/Cs.16`.
+- Menyu matnlari v0.13; mashq tavsifi butun arsenalni aytadi.
 
 ## [0.12.0] — 2026-12-18 — TASK 016: ovoz (D-041)
 ### Added

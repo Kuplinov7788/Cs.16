@@ -283,6 +283,7 @@
 - Avtomatik tekshirilmaydi: tovush "sifati", balans va 3D yo'nalish hissi — qo'lda eshitib ko'rish kerak.
 
 ### TASK 017 — Barcha qurollar
+> ✅ 0.13.0 (2026-12-26, S-012). Qaror: D-042.
 > 2026-12-17 (S-009): foydalanuvchi "undan keyin qurollarni barchasini qo'shib qo'yishing kerak bo'ladi" dedi. Janrning to'liq arsenali,
 > nomlar va modellar original (D-009), qurol faqat ma'lumot (`WEAPONS`, D-028) + viewmodel modeli + ovozi (TASK 016).
 > 2026-12-26 (S-012): foydalanuvchi "ishni davom ettiraver, har bir task bajarilganda GitHub'ga push qil" dedi. Qaror: D-042.
@@ -299,7 +300,9 @@
 - [x] 017.4 Ko'rinish: 8 ta yangi birinchi shaxs modeli (`VIEWMODEL_FOR_WEAPON: Record<WeaponId, …>` — har o'q otuvchining
       o'zi, granatalar umumiy), HUD'da burst "×3", mashqda asosiy qurol — barcha slot-1 o'q otuvchilari (Esc panelida o'raladi,
       720p skrinshot — BR-027); testlar 431 → 433 (mutatsiyalar 6/6 qizil), probe skrinshotlari har qurolda (ovozlar — 017.2 da)
-- [ ] 017.5 E2E (har kategoriyadan xarid va otish, drobovik pellet'lari, burst), hujjatlar, 0.13.0
+- [x] 017.5 E2E (+9: yangi raundlar sahifasida har bo'limdan xarid — P-3 burst va "×3", D-50, HE, D-12 — bitta patron 9 ta iz,
+      S-5 avtomat; M-4 hujumchiga kalitsiz; mashq tanlovi barcha slot-1 qurollar), debug config `arsenal` (pellet, burst — e2e
+      nusxa saqlamaydi), e2e yo'l nuqtasi poygasi BR-032 tuzatildi, hujjatlar, 0.13.0 — 433 test, e2e 143/143 ikkala rejimda
 
 ### Phase 4 — funksiyalar ro'yxati
 - [x] Map format kengaytmasi (zonalar: spawn, buy zone, bombsite A/B, rotation, ramp) — TASK 013 (spawn/buy zone ikkala tomonga,

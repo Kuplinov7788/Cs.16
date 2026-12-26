@@ -218,6 +218,21 @@ test (mutatsiya bilan tekshirildi).
   O'yin xatosi emas.
 - **Tuzatildi:** kutish chegarasi `roundEndSeconds` + 10 s (faqat sekin holatda uzoqroq kutadi).
 
+#### BR-032 — E2E: yo'l nuqtasi atrofida aylanib qolish (Sarob, Sohil yo'llari) · tasdiqlangan · Tuzatildi (017.5)
+- **Fayl:** `apps/web/e2e/smoke.mjs` (`walkTo`, `aimAtPoint`).
+- **Qayta hosil qilish:** `test:e2e:dev` da 3 ishga tushirishdan 1 tasida "Sarob: walked … onto site B" va "Sohil: walked … onto site A"
+  (+ ularning qo'yish tekshiruvlari) FAIL — o'yinchi yo'l nuqtasidan 1.4–1.9 m narida 25 s turgan. Skrinshotdagi taymer o'yin vaqti real
+  vaqtga tengligini ko'rsatdi (sekinlik emas). Probe (Sohil yo'li, e2e haydovchisi, har siklni yozib): dev 3/6, `next start` 1/3
+  tiqilib qoldi — o'yinchi nuqtaning ikki tomonida (masalan (0.70, 25.54) ↔ (3.17, 26.91), nuqta (2, 26)) har 0.8 s da 2.8 m yurib
+  tebranadi.
+- **Sabab:** haydovchi masofani faqat sikl boshida tekshiradi; sikl (snapshot, 3 tagacha × 120 ms burilish, 80 ms) 0.8 s gacha cho'ziladi
+  va sprintda 1.6 m dan (0.8 m radius diametri) ko'p yuriladi. Nuqtadan o'tib ketilgach har siklda 180° burilish kerak — burilish yana
+  to'liq 3 qadam oladi, tebranish o'zini ushlab turadi. 0.11.0 dan beri o'zgarmagan haydovchi poygasi; o'yin xatosi emas. TASK 017
+  uni tez-tez chiqaradimi — o'lchanmagan.
+- **Tuzatildi:** `walkThrough` — nuqtadan o'tishni sahifa har kadrda tekshiradi (`waitForFunction`, `polling: 'raf'`; tebranishda ham
+  o'yinchi nuqtadan ~0.2 m o'tadi), o'tilgach burilish to'xtaydi; uchala yo'l (Training Yard, Sarob, Sohil). Probe: eski haydovchi
+  sikl +300 ms bilan 3/3 tiqildi, yangisi 3/3 o'tdi; tabiiy tezlikda dev 4/4, `next start` 4/4 (~12 s).
+
 ### Ochiq (TASK 005 qoldig'i)
 | ID | Severity | Nima qoladi |
 |---|---|---|

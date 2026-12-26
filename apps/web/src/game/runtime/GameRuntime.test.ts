@@ -543,6 +543,12 @@ describe('GameRuntime combat: zones, armor, death, respawn (TASK 007, real Rapie
     const config = rt.getDebugConfig();
     expect(config.loadout[0]).toMatchObject({ id: 'lochin_ar7', name: 'Sinov AR', kind: 'firearm', magazineSize: 25, reserveAmmo: RIFLE.reserveAmmo, reloadSeconds: RIFLE.reloadSeconds });
     expect(config.targetRespawnSeconds).toBe(DEFAULT_TARGET_CONFIG.respawnSeconds);
+    // The whole set, bought weapons too, with pellets and bursts (e2e reads them instead of copying, D-042).
+    expect(config.arsenal.map((w) => w.id)).toEqual(Object.keys(weapons));
+    expect(config.arsenal.find((w) => w.id === 'lochin_ar7')).toMatchObject({ name: 'Sinov AR', pellets: 1, burstShots: null });
+    expect(config.arsenal.find((w) => w.id === 'tofon_d12')).toMatchObject({ pellets: WEAPONS.tofon_d12.pellets, burstShots: null });
+    expect(config.arsenal.find((w) => w.id === 'uchqun_p3')).toMatchObject({ pellets: 1, burstShots: WEAPONS.uchqun_p3.burst?.shots });
+    expect(config.arsenal.find((w) => w.id === 'tig_knife')).toMatchObject({ pellets: 0, burstShots: null });
   });
 
   it('aiming lower hits chest, stomach and legs; armor protects the torso but not the legs', async () => {

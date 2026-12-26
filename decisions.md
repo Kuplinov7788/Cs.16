@@ -633,3 +633,5 @@
 - **Amalga oshirildi (017.4):** model qurol id'si bo'yicha (`VIEWMODEL_FOR_WEAPON`, `ViewmodelState.weaponId`; `category` maydoni
   olib tashlandi), granatalar bitta umumiy model; chaqnash stvol uchida (test). HUD `burstShots` ("×3"); drobovik magazini
   patronlarni sanaydi (alohida belgi kerak bo'lmadi). Mashq tanlovi `TRAINING_PRIMARIES` = barcha slot-1 o'q otuvchilari (test).
+- **Amalga oshirildi (017.5, 0.13.0):** debug config `arsenal` — runtime'ning butun qurol to'plami `pellets` va `burstShots` bilan
+  (`debugWeapon()`, loadout bilan umumiy): e2e 9 va 3 sonlarini nusxalamaydi (BR-024 ruhida). E2E har bo'limdan xarid va otadi (+9).

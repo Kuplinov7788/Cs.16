@@ -27,6 +27,8 @@ const MODE = process.env.E2E_MODE === 'dev' ? 'dev' : 'start';
 const SOUTH_WALL_INNER_Z = 24;
 const TARGET_AHEAD = 'target-mid'; // armor 100 + helmet (D-029)
 const TARGET_AHEAD_NAME = "O'rta nishon";
+/** A route point is passed within this distance (m) of it. */
+const WAYPOINT_RADIUS = 0.8;
 /**
  * Walking route from the spawn to bombsite A (TASK 011): round the west side of the crates and the cover wall,
  * then straight north to the site (its centre comes from the debug config).
@@ -601,6 +603,13 @@ const run = async () => {
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 3_000 }).catch(() => {});
     await becomesVisible(page.getByTestId('primary-burgut_sr1'));
+    const offered = await page.getByTestId('primary-weapon').locator('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('data-testid')));
+    const slotOneGuns = (await page.evaluate(() => window.__TACTICAL_DEBUG__.config())).arsenal.filter((w) => w.kind === 'firearm' && w.slot === 1);
+    check(
+      `the pause menu offers every primary (${slotOneGuns.length} slot-1 guns) for practice`,
+      offered.length === slotOneGuns.length && slotOneGuns.every((w) => offered.includes(`primary-${w.id}`)),
+      offered.join(','),
+    );
     await page.getByTestId('primary-burgut_sr1').click();
     const sniperActive = await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().weapon?.id === 'burgut_sr1');
     const sniperCfg = (await page.evaluate(() => window.__TACTICAL_DEBUG__.config())).loadout[0];
@@ -836,8 +845,9 @@ const run = async () => {
     // Aim with the mouse like a player (closed loop on the debug view angles) and shoot every head.
     let mouseX = 640;
     let mouseY = 360;
-    const aimAtPoint = async (p) => {
-      for (let i = 0; i < 3; i++) {
+    /** Turns the view at `p` with the mouse, up to three corrections; `stop` ends it early. */
+    const aimAtPoint = async (p, stop = () => false) => {
+      for (let i = 0; i < 3 && !stop(); i++) {
         const v = await snap();
         const eye = { x: v.position.x, y: v.position.y + v.eyeHeight, z: v.position.z };
         const yaw = Math.atan2(-(p.x - eye.x), -(p.z - eye.z));
@@ -1013,7 +1023,7 @@ const run = async () => {
     await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'live', undefined, rules.freezeSeconds * 1000 + 2_000);
     const onSiteNow = (v) => Math.abs(v.position.x - site.center.x) < site.size.x / 2 - 0.8 && Math.abs(v.position.z - site.center.z) < site.size.z / 2 - 0.8;
     /** Holds W (and Shift with `sprint`) and keeps turning towards `wp` (closed loop on the position) until `reached`. */
-    const walkTo = async (wp, reached, timeoutMs = 20_000, sprint = false) => {
+    const walkTo = async (wp, reached, timeoutMs = 20_000, sprint = false, stopTurning = () => false) => {
       const deadline = Date.now() + timeoutMs;
       if (sprint) await page.keyboard.down('ShiftLeft');
       await page.keyboard.down('KeyW');
@@ -1021,7 +1031,7 @@ const run = async () => {
         while (Date.now() < deadline) {
           const v = await snap();
           if (reached(v)) return true;
-          await aimAtPoint({ x: wp.x, y: v.position.y + v.eyeHeight, z: wp.z });
+          await aimAtPoint({ x: wp.x, y: v.position.y + v.eyeHeight, z: wp.z }, stopTurning);
           await sleep(80);
         }
         return false;
@@ -1030,8 +1040,34 @@ const run = async () => {
         if (sprint) await page.keyboard.up('ShiftLeft');
       }
     };
+    /**
+     * Walks through a route point (within `WAYPOINT_RADIUS`). The page checks the distance every frame: one look of the
+     * driver (a snapshot, up to three mouse moves, sleeps) can take 0.8 s, longer than the player needs to cross the
+     * circle, and the driver then kept circling the point ~1.4 m off on both sides, never inside it on its looks (BR-032).
+     */
+    const walkThrough = async (wp, timeoutMs = 20_000, sprint = false) => {
+      let passed = false;
+      const watch = page
+        .waitForFunction(
+          ([x, z, r]) => {
+            const p = window.__TACTICAL_DEBUG__.snapshot().position;
+            return Math.hypot(p.x - x, p.z - z) < r;
+          },
+          [wp.x, wp.z, WAYPOINT_RADIUS],
+          { polling: 'raf', timeout: timeoutMs },
+        )
+        .then(
+          () => {
+            passed = true;
+          },
+          () => {},
+        );
+      await walkTo(wp, () => passed, timeoutMs, sprint, () => passed);
+      await watch;
+      return passed;
+    };
     let walked = true;
-    for (const wp of BOMBSITE_ROUTE) walked &&= await walkTo(wp, (v) => Math.hypot(v.position.x - wp.x, v.position.z - wp.z) < 0.8);
+    for (const wp of BOMBSITE_ROUTE) walked &&= await walkThrough(wp);
     s = await snap();
     await aimAtPoint({ x: site.center.x, y: s.position.y + s.eyeHeight - 0.8, z: site.center.z });
     await sleep(200);
@@ -1169,7 +1205,7 @@ const run = async () => {
     const onSiteB = (v) => Math.abs(v.position.x - siteB.center.x) < siteB.size.x / 2 - 0.8 && Math.abs(v.position.z - siteB.center.z) < siteB.size.z / 2 - 0.8;
     const walkStart = Date.now();
     let sarobWalked = true;
-    for (const wp of SAROB_MARKET_ROUTE) sarobWalked &&= await walkTo(wp, (v) => Math.hypot(v.position.x - wp.x, v.position.z - wp.z) < 0.8, 25_000, true);
+    for (const wp of SAROB_MARKET_ROUTE) sarobWalked &&= await walkThrough(wp, 25_000, true);
     sarobWalked &&= await walkTo(siteB.center, onSiteB, 15_000, true);
     await sleep(400); // come to a stop
     s = await snap();
@@ -1235,7 +1271,7 @@ const run = async () => {
     const onSohilA = (v) => Math.abs(v.position.x - sohilA.center.x) < sohilA.size.x / 2 - 0.8 && Math.abs(v.position.z - sohilA.center.z) < sohilA.size.z / 2 - 0.8;
     const sohilWalkStart = Date.now();
     let sohilWalked = true;
-    for (const wp of SOHIL_MID_A_ROUTE) sohilWalked &&= await walkTo(wp, (v) => Math.hypot(v.position.x - wp.x, v.position.z - wp.z) < 0.8, 25_000, true);
+    for (const wp of SOHIL_MID_A_ROUTE) sohilWalked &&= await walkThrough(wp, 25_000, true);
     // Sprinting, the driver can run past a waypoint between two looks and reach it walking back south; the slide after
     // letting go then carries the player out of the site's inner part (seen at z −19.4). Walk in until stopped inside.
     for (let tries = 0; tries < 3 && sohilWalked; tries++) {
@@ -1267,6 +1303,149 @@ const run = async () => {
     await aimAtPoint({ x: sohilA.center.x + 10, y: 2, z: sohilA.center.z - 8 });
     await sleep(300);
     await page.screenshot({ path: join(artifactsDir, '27-sohil-site-a.png') });
+    await page.keyboard.press('Escape');
+
+    // ---- The arsenal (TASK 017, D-042): a weapon from every buy category; burst, pellets, automatic fire ----------
+    // A fresh match: round 1 with the burst pistol (bought in the freeze time), round 2 with the heavy pistol, a grenade,
+    // the shotgun and the submachine gun. Rounds, keys, prices, pellets and bursts all come from the game's own config.
+    await page.goto(`${BASE}/play?mode=rounds&map=training&debug=1`);
+    await page.getByTestId('play-button').waitFor({ state: 'visible', timeout: 30_000 });
+    await page.waitForFunction(() => Boolean(window.__TACTICAL_DEBUG__), null, { timeout: 10_000 });
+    const armsCfg = await page.evaluate(() => window.__TACTICAL_DEBUG__.config());
+    const armsMenu = armsCfg.economy?.menu ?? [];
+    const gunOf = (id) => armsCfg.arsenal.find((w) => w.id === id);
+    const entryOf = (id) => armsMenu.find((item) => item.id === id);
+    check(
+      'the attackers\' menu has every category; the defenders\' rifle (M-4) has no key for them',
+      new Set(armsMenu.filter((item) => item.keys.attack !== null).map((item) => item.category)).size === 5 &&
+        entryOf('sunqor_m4')?.keys.attack === null && entryOf('sunqor_m4')?.keys.defense !== null,
+      JSON.stringify(entryOf('sunqor_m4')?.keys),
+    );
+    /** B (if closed), the item's category, the item — as an attacker; true once the purchase is counted. */
+    const buyFromMenu = async (id) => {
+      const entry = entryOf(id);
+      if (!entry || entry.keys.attack === null) return false;
+      const before = (await snap()).economy?.purchases ?? 0;
+      if (!(await snap()).economy?.menuOpen) await page.keyboard.press('KeyB');
+      await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().economy?.menuOpen === true);
+      await page.keyboard.press(`Digit${entry.categoryKey}`);
+      await waitSnap((category) => window.__TACTICAL_DEBUG__.snapshot().economy?.menuCategory === category, entry.category);
+      await page.keyboard.press(`Digit${entry.keys.attack}`);
+      return waitSnap((n) => (window.__TACTICAL_DEBUG__.snapshot().economy?.purchases ?? 0) > n, before);
+    };
+    const closeBuyMenu = async () => {
+      if ((await snap()).economy?.menuCategory) await page.keyboard.press('KeyB');
+      if ((await snap()).economy?.menuOpen) await page.keyboard.press('KeyB');
+      return waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().economy?.menuOpen === false);
+    };
+    const drawnWeapon = (id) =>
+      waitSnap((wid) => {
+        const w = window.__TACTICAL_DEBUG__.snapshot().weapon;
+        return w?.id === wid && !w.deploying;
+      }, id, 4_000);
+    /** Aim at the sand a few metres ahead (nothing in the way), so every bullet and pellet leaves a mark. */
+    const aimAtSand = async () => {
+      const v = await snap();
+      await aimAtPoint({ x: v.position.x - 5 * Math.sin(v.yaw), y: 0, z: v.position.z - 5 * Math.cos(v.yaw) });
+    };
+    await page.getByTestId('play-button').click();
+    await page.waitForFunction(() => window.__TACTICAL_DEBUG__?.pointerLocked(), null, { timeout: 5_000 }).catch(() => {});
+    const burstGun = gunOf('uchqun_p3');
+    const armsStart = (await snap()).economy?.money ?? 0;
+    const boughtBurst = (await buyFromMenu('uchqun_p3')) && (await drawnWeapon('uchqun_p3'));
+    s = await snap();
+    const burstMark = await page.getByTestId('hud-burst').textContent().catch(() => null);
+    check(
+      `pistols: the burst pistol is bought and drawn; the HUD marks its burst (×${burstGun?.burstShots})`,
+      boughtBurst && s.weapon?.slot === 2 && s.economy?.money === armsStart - (entryOf('uchqun_p3')?.price ?? NaN) && burstMark === `×${burstGun?.burstShots}`,
+      `${s.weapon?.id} · $${s.economy?.money} · ${burstMark}`,
+    );
+    await closeBuyMenu();
+    await page.screenshot({ path: join(artifactsDir, '29-arsenal-burst-pistol.png') });
+    await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'live', undefined, rules.freezeSeconds * 1000 + 2_000);
+    await aimAtSand();
+    let armsBefore = await snap();
+    await page.mouse.down();
+    await page.mouse.up();
+    const burstDone = await waitSnap(
+      ([n, shots]) => window.__TACTICAL_DEBUG__.snapshot().shotsFired >= n + shots,
+      [armsBefore.shotsFired, burstGun?.burstShots ?? 0],
+    );
+    await sleep((burstGun?.fireIntervalSeconds ?? 0) * 1000 + 300);
+    s = await snap();
+    check(
+      'one press of the burst pistol fires the whole burst — and no more',
+      burstDone && s.shotsFired - armsBefore.shotsFired === burstGun?.burstShots && (armsBefore.weapon?.magazine ?? 0) - (s.weapon?.magazine ?? 0) === burstGun?.burstShots &&
+        s.impacts - armsBefore.impacts === burstGun?.burstShots,
+      `shots +${s.shotsFired - armsBefore.shotsFired}, marks +${s.impacts - armsBefore.impacts}, magazine ${s.weapon?.magazine}`,
+    );
+    await shootAllHeads(8);
+    const armsRound2 = await waitSnap(
+      () => {
+        const match = window.__TACTICAL_DEBUG__.snapshot().match;
+        return match?.round === 2 && match.phase === 'freeze' && match.score[0] === 1;
+      },
+      undefined,
+      rules.roundEndSeconds * 1000 + 10_000,
+    );
+    check('the burst pistol wins round 1', armsRound2, JSON.stringify((await matchOf())?.score));
+    const round2Money = (await snap()).economy?.money ?? 0;
+    const boughtHeavyPistol = (await buyFromMenu('bars_d50')) && (await drawnWeapon('bars_d50'));
+    const boughtGrenade = await buyFromMenu('guldurak_he');
+    const boughtShotgun = (await buyFromMenu('tofon_d12')) && (await drawnWeapon('tofon_d12'));
+    s = await snap();
+    const spent = ['bars_d50', 'guldurak_he', 'tofon_d12'].reduce((sum, id) => sum + (entryOf(id)?.price ?? NaN), 0);
+    check(
+      'pistols, grenades, heavy: the heavy pistol replaces the burst pistol, a grenade, the shotgun drawn; each paid',
+      boughtHeavyPistol && boughtGrenade && boughtShotgun && s.weapon?.slot === 1 && (s.grenades.guldurak_he ?? 0) >= 1 && s.economy?.money === round2Money - spent,
+      `${s.weapon?.id} · HE ${s.grenades.guldurak_he} · $${s.economy?.money} (from $${round2Money}, spent ${spent})`,
+    );
+    await closeBuyMenu();
+    await waitSnap(() => window.__TACTICAL_DEBUG__.snapshot().match?.phase === 'live', undefined, rules.freezeSeconds * 1000 + 2_000);
+    await page.keyboard.press('Digit2');
+    const heavyDrawn = await drawnWeapon('bars_d50');
+    await aimAtSand();
+    armsBefore = await snap();
+    await page.mouse.down();
+    await page.mouse.up();
+    const heavyShot = await waitSnap((n) => window.__TACTICAL_DEBUG__.snapshot().impacts > n, armsBefore.impacts);
+    s = await snap();
+    check('the heavy pistol (slot 2) fires one round per click', heavyDrawn && heavyShot && s.shotsFired - armsBefore.shotsFired === 1, `shots +${s.shotsFired - armsBefore.shotsFired}`);
+    await page.keyboard.press('Digit1');
+    const shotgun = gunOf('tofon_d12');
+    const shotgunDrawn = await drawnWeapon('tofon_d12');
+    await aimAtSand();
+    armsBefore = await snap();
+    await page.mouse.down();
+    await page.mouse.up();
+    const pelletsLanded = await waitSnap(([n, pellets]) => window.__TACTICAL_DEBUG__.snapshot().impacts >= n + pellets, [armsBefore.impacts, shotgun?.pellets ?? 0]);
+    await sleep(200);
+    s = await snap();
+    check(
+      `the shotgun: one shell (one shot, one round) puts ${shotgun?.pellets} pellet marks in the sand`,
+      shotgunDrawn && pelletsLanded && s.shotsFired - armsBefore.shotsFired === 1 && (armsBefore.weapon?.magazine ?? 0) - (s.weapon?.magazine ?? 0) === 1 &&
+        s.impacts - armsBefore.impacts === shotgun?.pellets && (shotgun?.pellets ?? 0) > 1,
+      `shots +${s.shotsFired - armsBefore.shotsFired}, marks +${s.impacts - armsBefore.impacts}`,
+    );
+    await page.screenshot({ path: join(artifactsDir, '30-arsenal-shotgun.png') });
+    const boughtSmg = (await buyFromMenu('shamol_s5')) && (await drawnWeapon('shamol_s5'));
+    await closeBuyMenu();
+    const smg = gunOf('shamol_s5');
+    await aimAtSand();
+    armsBefore = await snap();
+    await page.mouse.down();
+    await sleep(500);
+    await page.mouse.up();
+    await sleep(200);
+    s = await snap();
+    const smgShots = s.shotsFired - armsBefore.shotsFired;
+    check(
+      'submachine guns: bought during the round, replaces the shotgun, fires while the button is held',
+      boughtSmg && s.weapon?.slot === 1 && smgShots >= 4 && (armsBefore.weapon?.magazine ?? 0) - (s.weapon?.magazine ?? 0) === smgShots &&
+        smgShots <= Math.ceil(0.7 / (smg?.fireIntervalSeconds ?? 1)) + 1,
+      `${s.weapon?.id} · shots +${smgShots}, magazine ${s.weapon?.magazine}`,
+    );
+    await page.screenshot({ path: join(artifactsDir, '31-arsenal-smg.png') });
     await page.keyboard.press('Escape');
 
     // ---- An unknown map (TASK 013, D-038): the game's own error, nothing is loaded ----------------
