@@ -152,7 +152,8 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
 3. Kamera: `getCameraPose(alpha)` — oldingi va joriy tick orasida interpolatsiya + crouch bo'yicha ko'z balandligi; yaw/pitch ga recoil
    qo'shiladi; `fov` — prizma darajasi yoki `baseFovDeg`, `FirstPersonCamera` unga silliq yaqinlashadi (D-030).
    Qurol modeli: `Viewmodel` (`useFrame` priority 1) avval dunyoni, keyin `clearDepth` bilan o'z sahnasini chizadi;
-   `getViewmodelState()` → `viewmodelPose()` (sof animatsiya, `game/render/viewmodelModel.ts`). Pichoq zarbalari `stepWeapons().strikes`
+   `getViewmodelState()` → `viewmodelPose()` (sof animatsiya, `game/render/viewmodelModel.ts`); model qurol id'si bo'yicha
+   (`VIEWMODEL_FOR_WEAPON`, D-042). Pichoq zarbalari `stepWeapons().strikes`
    → `resolveStrike()` (qisqa nur, qat'iy zarar) → o'qlar bilan umumiy `damageTarget()`.
    Granatalar (D-033): `stepWeapons().throws` → `throwGrenade()` (`createProjectile`, CCD) → har tick `physics.step()` dan keyin
    `updateGrenades()` → `grenadeDetonates()` → `detonate()`: HE — `lineOfSight` + `explosionDamageAt` → `damageTarget()`; flash —

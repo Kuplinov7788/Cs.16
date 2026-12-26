@@ -73,6 +73,7 @@ function AmmoPanel() {
   const reloading = useHudStore((s) => s.hud.reloading);
   const usesAmmo = useHudStore((s) => s.hud.usesAmmo);
   const grenadeCount = useHudStore((s) => s.hud.grenadeCount);
+  const burstShots = useHudStore((s) => s.hud.burstShots);
   return (
     <div className="absolute bottom-6 right-6 min-w-44 rounded-sm bg-black/35 px-4 py-3 text-right" data-testid="hud-weapon">
       <div className="text-xs text-hud-dim" data-testid="hud-weapon-name">
@@ -87,6 +88,11 @@ function AmmoPanel() {
             {' / '}
             <span data-testid="hud-reserve">{reserve}</span>
           </span>
+          {burstShots !== null && (
+            <span className="ml-2 text-lg text-hud-dim" data-testid="hud-burst" title={uz.hud.burst(burstShots)}>
+              ×{burstShots}
+            </span>
+          )}
         </div>
       )}
       {name && grenadeCount !== null && (

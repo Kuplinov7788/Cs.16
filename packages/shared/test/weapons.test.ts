@@ -58,6 +58,10 @@ describe('weapon catalogue', () => {
       expect(WEAPONS[primary].slot).toBe(1);
     }
     expect(TRAINING_LOADOUT).toEqual(trainingLoadout('lochin_ar7'));
+    // Every slot-1 firearm can be tried in training, the first is the default (D-042).
+    const primaries = WEAPON_IDS.filter((id) => WEAPONS[id].kind === 'firearm' && WEAPONS[id].slot === 1);
+    expect([...TRAINING_PRIMARIES].sort()).toEqual([...primaries].sort());
+    expect(TRAINING_PRIMARIES[0]).toBe('lochin_ar7');
     expect(isTrainingPrimary('burgut_sr1')).toBe(true);
     expect(isTrainingPrimary('qalqon_p9')).toBe(false);
   });

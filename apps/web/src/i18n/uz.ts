@@ -165,6 +165,8 @@ export const uz = {
     armorUnit: 'zirh',
     targetDown: 'yiqildi',
     noWeapon: "Qurol yo'q",
+    /** Tooltip of the burst mark "×3" by the ammo counter (D-042). */
+    burst: (shots: number) => `Bir bosishda ${shots} ta o'q`,
     you: 'Siz',
     headshot: 'Boshga',
     killFeed: 'Yiqitishlar',

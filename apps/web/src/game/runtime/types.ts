@@ -13,13 +13,10 @@ import type {
   GrenadeEffect,
   Team,
   Vec3,
-  WeaponDefinition,
   WeaponId,
   WeaponInput,
   WeaponSlot,
 } from '@tactical/shared';
-
-export type WeaponCategory = WeaponDefinition['category'];
 
 /** Free practice (targets stand up again) or rounds against the targets (D-034). */
 export type GameMode = 'training' | 'rounds';
@@ -294,9 +291,8 @@ export interface CameraPose {
 
 /** What the first-person weapon model shows this frame (written into a reused object, no allocation). */
 export interface ViewmodelState {
+  /** The weapon in hand: its model is `VIEWMODEL_FOR_WEAPON[weaponId]` (D-042). */
   weaponId: WeaponId | null;
-  /** Which model to show (from the runtime's own weapon set). */
-  category: WeaponCategory | null;
   /** Draw progress after a switch: 0 → 1 (1 = ready). */
   deploy: number;
   /** Reload progress 0 → 1, or null while not reloading. */
@@ -320,7 +316,6 @@ export interface ViewmodelState {
 
 export const createViewmodelState = (): ViewmodelState => ({
   weaponId: null,
-  category: null,
   deploy: 1,
   reload: null,
   attackAge: Number.POSITIVE_INFINITY,
@@ -352,6 +347,8 @@ export interface HudSnapshot {
   readonly scoped: boolean;
   /** Grenades of the held type, or null when not holding a grenade. */
   readonly grenadeCount: number | null;
+  /** Rounds per press of a burst weapon (the HUD shows "×3"), otherwise null (D-042). */
+  readonly burstShots: number | null;
   /** Last target hit (rounded), or null before the first hit. */
   readonly lastHitDamage: number | null;
   readonly lastHitDistance: number | null;

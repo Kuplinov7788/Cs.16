@@ -1,5 +1,7 @@
+import type { WeaponId } from '@tactical/shared';
+
 /**
- * First-person weapon models (viewmodels): original low-poly designs built from boxes (D-009, D-030).
+ * First-person weapon models (viewmodels): original low-poly designs built from boxes (D-009, D-030, D-042).
  * View space of the viewmodel camera: x right, y up, the barrel points towards -Z. Each model is merged
  * into one vertex-coloured mesh (one draw call).
  */
@@ -31,6 +33,9 @@ const CHARGE = '#3d4030';
 const STRAP = '#2a2620';
 const DISPLAY = '#6fae5a';
 const WIRE = '#a8322b';
+const TAN = '#7d6a48';
+const GRAPHITE = '#3b4045';
+const BRASS = '#b08d3c';
 
 /** Gloved hands and sleeves: shared by every model (left hand position differs per weapon). */
 const arms = (leftHandZ: number, leftHandY = -0.03): ViewmodelPart[] => [
@@ -38,6 +43,14 @@ const arms = (leftHandZ: number, leftHandY = -0.03): ViewmodelPart[] => [
   { name: 'sleeve-r', color: SLEEVE, size: [0.085, 0.085, 0.36], center: [0.04, -0.15, 0.33] },
   { name: 'hand-l', color: GLOVE, size: [0.07, 0.06, 0.09], center: [-0.02, leftHandY, leftHandZ] },
   { name: 'sleeve-l', color: SLEEVE, size: [0.085, 0.085, 0.36], center: [-0.1, leftHandY - 0.07, leftHandZ + 0.2] },
+];
+
+/** Both hands on a pistol grip (the left one cups the right). */
+const pistolArms = (gripZ = 0): ViewmodelPart[] => [
+  { name: 'hand-r', color: GLOVE, size: [0.07, 0.08, 0.08], center: [0.005, -0.075, gripZ + 0.02] },
+  { name: 'sleeve-r', color: SLEEVE, size: [0.085, 0.085, 0.34], center: [0.03, -0.14, gripZ + 0.22] },
+  { name: 'hand-l', color: GLOVE, size: [0.06, 0.07, 0.08], center: [-0.045, -0.08, gripZ + 0.025] },
+  { name: 'sleeve-l', color: SLEEVE, size: [0.085, 0.085, 0.34], center: [-0.12, -0.15, gripZ + 0.22] },
 ];
 
 export const VIEWMODELS = {
@@ -91,6 +104,141 @@ export const VIEWMODELS = {
       ...arms(-0.25, -0.04),
     ],
   },
+  /** Uchqun P-3: tan polymer frame, ported compensator, extended magazine below the grip (burst). */
+  burstPistol: {
+    offset: [0.15, -0.15, -0.52],
+    muzzle: [0, 0.03, -0.25],
+    parts: [
+      { name: 'slide', color: STEEL, size: [0.035, 0.04, 0.2], center: [0, 0.03, -0.095] },
+      { name: 'compensator', color: STEEL_LIGHT, size: [0.04, 0.045, 0.045], center: [0, 0.03, -0.215] },
+      { name: 'frame', color: TAN, size: [0.034, 0.03, 0.16], center: [0, -0.005, -0.085] },
+      { name: 'grip', color: TAN, size: [0.034, 0.11, 0.05], center: [0, -0.07, 0.0] },
+      { name: 'magazine', color: STEEL, size: [0.03, 0.06, 0.045], center: [0, -0.15, 0.0] },
+      { name: 'sight', color: STEEL_LIGHT, size: [0.01, 0.015, 0.01], center: [0, 0.057, -0.18] },
+      { name: 'trigger-guard', color: TAN, size: [0.012, 0.03, 0.05], center: [0, -0.035, -0.05] },
+      ...pistolArms(),
+    ],
+  },
+  /** Bars D-50: a big steel slide on a wooden grip, exposed hammer. */
+  heavyPistol: {
+    offset: [0.15, -0.15, -0.54],
+    muzzle: [0, 0.035, -0.255],
+    parts: [
+      { name: 'slide', color: STEEL_LIGHT, size: [0.042, 0.05, 0.24], center: [0, 0.035, -0.11] },
+      { name: 'barrel', color: STEEL, size: [0.022, 0.022, 0.02], center: [0, 0.035, -0.24] },
+      { name: 'frame', color: STEEL, size: [0.04, 0.035, 0.18], center: [0, -0.006, -0.095] },
+      { name: 'grip', color: WOOD, size: [0.04, 0.12, 0.055], center: [0, -0.075, 0.005] },
+      { name: 'hammer', color: STEEL, size: [0.015, 0.025, 0.02], center: [0, 0.055, 0.02] },
+      { name: 'sight', color: STEEL, size: [0.012, 0.018, 0.012], center: [0, 0.068, -0.21] },
+      { name: 'trigger-guard', color: STEEL, size: [0.012, 0.03, 0.055], center: [0, -0.04, -0.055] },
+      ...pistolArms(0.005),
+    ],
+  },
+  /** Shamol S-5: compact boxy SMG, short shrouded barrel, long straight magazine, folding wire stock. */
+  smg: {
+    offset: [0.15, -0.16, -0.62],
+    muzzle: [0, 0.01, -0.33],
+    parts: [
+      { name: 'receiver', color: POLYMER, size: [0.055, 0.07, 0.26], center: [0, 0, -0.02] },
+      { name: 'shroud', color: STEEL, size: [0.035, 0.035, 0.1], center: [0, 0.01, -0.2] },
+      { name: 'barrel', color: STEEL, size: [0.02, 0.02, 0.07], center: [0, 0.01, -0.285] },
+      { name: 'front-sight', color: STEEL, size: [0.01, 0.03, 0.01], center: [0, 0.04, -0.24] },
+      { name: 'rear-sight', color: STEEL, size: [0.025, 0.02, 0.02], center: [0, 0.045, 0.06] },
+      { name: 'magazine', color: STEEL, size: [0.035, 0.18, 0.04], center: [0, -0.12, -0.08] },
+      { name: 'grip', color: POLYMER, size: [0.038, 0.1, 0.045], center: [0, -0.08, 0.08] },
+      { name: 'stock-arm', color: STEEL_LIGHT, size: [0.012, 0.012, 0.2], center: [0.02, -0.01, 0.2] },
+      { name: 'stock-butt', color: STEEL_LIGHT, size: [0.04, 0.07, 0.015], center: [0, -0.03, 0.3] },
+      ...arms(-0.17),
+    ],
+  },
+  /** Bo'ron S-9: olive bullpup, the magazine behind the grip, a carry sight on top. */
+  bullpupSmg: {
+    offset: [0.15, -0.17, -0.64],
+    muzzle: [0, 0.02, -0.4],
+    parts: [
+      { name: 'body', color: OLIVE, size: [0.06, 0.085, 0.42], center: [0, 0, 0] },
+      { name: 'barrel', color: STEEL, size: [0.024, 0.024, 0.18], center: [0, 0.02, -0.3] },
+      { name: 'carry-sight', color: STEEL, size: [0.03, 0.035, 0.16], center: [0, 0.06, -0.04] },
+      { name: 'grip', color: POLYMER, size: [0.04, 0.1, 0.05], center: [0, -0.085, -0.06] },
+      { name: 'trigger-guard', color: POLYMER, size: [0.012, 0.03, 0.06], center: [0, -0.06, -0.11] },
+      { name: 'magazine', color: STEEL, size: [0.04, 0.13, 0.06], center: [0, -0.1, 0.09] },
+      { name: 'butt-pad', color: POLYMER, size: [0.062, 0.1, 0.03], center: [0, -0.005, 0.22] },
+      { name: 'hand-r', color: GLOVE, size: [0.07, 0.07, 0.09], center: [0.005, -0.09, -0.05] },
+      { name: 'sleeve-r', color: SLEEVE, size: [0.085, 0.085, 0.36], center: [0.04, -0.15, 0.17] },
+      { name: 'hand-l', color: GLOVE, size: [0.07, 0.06, 0.09], center: [-0.02, -0.035, -0.22] },
+      { name: 'sleeve-l', color: SLEEVE, size: [0.085, 0.085, 0.36], center: [-0.1, -0.105, -0.02] },
+    ],
+  },
+  /** To'fon D-12: long barrel over a tube magazine, wooden pump and stock. */
+  shotgun: {
+    offset: [0.16, -0.17, -0.66],
+    muzzle: [0, 0.02, -0.52],
+    parts: [
+      { name: 'receiver', color: STEEL, size: [0.06, 0.075, 0.22], center: [0, 0, 0.02] },
+      { name: 'barrel', color: STEEL, size: [0.03, 0.03, 0.42], center: [0, 0.02, -0.3] },
+      { name: 'tube', color: STEEL_LIGHT, size: [0.026, 0.026, 0.34], center: [0, -0.02, -0.26] },
+      { name: 'pump', color: WOOD, size: [0.055, 0.05, 0.13], center: [0, -0.02, -0.27] },
+      { name: 'bead', color: BRASS, size: [0.01, 0.012, 0.01], center: [0, 0.04, -0.49] },
+      { name: 'grip', color: WOOD, size: [0.04, 0.1, 0.05], center: [0, -0.075, 0.11] },
+      { name: 'stock', color: WOOD, size: [0.05, 0.09, 0.24], center: [0, -0.03, 0.3] },
+      ...arms(-0.27, -0.04),
+    ],
+  },
+  /** Sunqor M-4: black polymer carbine, top rail with a small optic, telescoping stock. */
+  carbine: {
+    offset: [0.16, -0.17, -0.64],
+    muzzle: [0, 0.015, -0.54],
+    parts: [
+      { name: 'receiver', color: POLYMER, size: [0.058, 0.08, 0.3], center: [0, 0, 0] },
+      { name: 'rail', color: STEEL, size: [0.03, 0.012, 0.36], center: [0, 0.046, -0.06] },
+      { name: 'optic', color: STEEL, size: [0.035, 0.04, 0.07], center: [0, 0.07, 0.0] },
+      { name: 'optic-lens', color: LENS, size: [0.03, 0.03, 0.006], center: [0, 0.072, -0.038] },
+      { name: 'handguard', color: GRAPHITE, size: [0.062, 0.062, 0.2], center: [0, 0.004, -0.25] },
+      { name: 'barrel', color: STEEL, size: [0.022, 0.022, 0.14], center: [0, 0.015, -0.42] },
+      { name: 'flash-hider', color: STEEL_LIGHT, size: [0.03, 0.03, 0.04], center: [0, 0.015, -0.505] },
+      { name: 'magazine', color: STEEL_LIGHT, size: [0.045, 0.14, 0.065], center: [0, -0.105, -0.06] },
+      { name: 'grip', color: POLYMER, size: [0.04, 0.1, 0.05], center: [0, -0.08, 0.09] },
+      { name: 'stock-tube', color: STEEL, size: [0.03, 0.03, 0.12], center: [0, -0.01, 0.2] },
+      { name: 'stock', color: POLYMER, size: [0.05, 0.09, 0.1], center: [0, -0.03, 0.3] },
+      ...arms(-0.24),
+    ],
+  },
+  /** Kalxat SR-2: light tan bolt-action, short barrel, a small scope. */
+  lightSniper: {
+    offset: [0.17, -0.18, -0.66],
+    muzzle: [0, 0.01, -0.59],
+    parts: [
+      { name: 'receiver', color: TAN, size: [0.055, 0.07, 0.32], center: [0, 0, 0] },
+      { name: 'barrel', color: STEEL, size: [0.022, 0.022, 0.3], center: [0, 0.01, -0.43] },
+      { name: 'forend', color: TAN, size: [0.05, 0.048, 0.14], center: [0, -0.01, -0.23] },
+      { name: 'scope', color: STEEL, size: [0.034, 0.034, 0.2], center: [0, 0.068, -0.02] },
+      { name: 'scope-lens', color: LENS, size: [0.036, 0.036, 0.01], center: [0, 0.068, -0.125] },
+      { name: 'scope-mount', color: STEEL_LIGHT, size: [0.018, 0.028, 0.1], center: [0, 0.042, -0.02] },
+      { name: 'bolt', color: STEEL_LIGHT, size: [0.03, 0.015, 0.015], center: [0.04, 0.02, 0.09] },
+      { name: 'magazine', color: STEEL, size: [0.036, 0.05, 0.06], center: [0, -0.06, -0.03] },
+      { name: 'grip', color: TAN, size: [0.04, 0.1, 0.05], center: [0, -0.08, 0.1] },
+      { name: 'stock', color: TAN, size: [0.048, 0.09, 0.22], center: [0, -0.03, 0.28] },
+      ...arms(-0.23, -0.04),
+    ],
+  },
+  /** Ajdar MG-1: heavy receiver, shrouded thick barrel, box magazine, folded bipod, carry handle. */
+  machinegun: {
+    offset: [0.17, -0.19, -0.7],
+    muzzle: [0, 0.02, -0.63],
+    parts: [
+      { name: 'receiver', color: STEEL, size: [0.075, 0.095, 0.38], center: [0, 0, 0] },
+      { name: 'shroud', color: STEEL_LIGHT, size: [0.045, 0.045, 0.24], center: [0, 0.02, -0.31] },
+      { name: 'barrel', color: STEEL, size: [0.028, 0.028, 0.14], center: [0, 0.02, -0.5] },
+      { name: 'flash-hider', color: STEEL, size: [0.035, 0.035, 0.05], center: [0, 0.02, -0.595] },
+      { name: 'carry-handle', color: STEEL, size: [0.015, 0.04, 0.12], center: [0, 0.07, -0.1] },
+      { name: 'box-magazine', color: OLIVE, size: [0.09, 0.12, 0.1], center: [-0.02, -0.11, -0.05] },
+      { name: 'bipod-l', color: STEEL, size: [0.01, 0.01, 0.2], center: [-0.02, -0.02, -0.4] },
+      { name: 'bipod-r', color: STEEL, size: [0.01, 0.01, 0.2], center: [0.02, -0.02, -0.4] },
+      { name: 'grip', color: POLYMER, size: [0.042, 0.1, 0.05], center: [0, -0.09, 0.12] },
+      { name: 'stock', color: POLYMER, size: [0.06, 0.1, 0.25], center: [0, -0.03, 0.32] },
+      ...arms(-0.25, -0.04),
+    ],
+  },
   /** Tig': straight single-edged blade, dark handle with a steel guard. */
   knife: {
     offset: [0.17, -0.16, -0.52],
@@ -138,19 +286,28 @@ export const VIEWMODELS = {
 
 export type ViewmodelKind = keyof typeof VIEWMODELS;
 
-/** Model for each weapon category. */
-export const VIEWMODEL_FOR_CATEGORY = {
-  rifle: 'rifle',
-  pistol: 'pistol',
-  sniper: 'sniper',
-  // Until each weapon has its own model (TASK 017.4): the nearest existing one.
-  smg: 'rifle',
-  shotgun: 'rifle',
-  machinegun: 'rifle',
-  knife: 'knife',
-  grenade: 'grenade',
-  bomb: 'bomb',
-} as const satisfies Record<string, ViewmodelKind>;
+/**
+ * Model of each weapon (D-042): every firearm its own, grenades share one. A new weapon does not compile without a
+ * model (`Record<WeaponId, …>`).
+ */
+export const VIEWMODEL_FOR_WEAPON = {
+  qalqon_p9: 'pistol',
+  uchqun_p3: 'burstPistol',
+  bars_d50: 'heavyPistol',
+  shamol_s5: 'smg',
+  boron_s9: 'bullpupSmg',
+  tofon_d12: 'shotgun',
+  lochin_ar7: 'rifle',
+  sunqor_m4: 'carbine',
+  kalxat_sr2: 'lightSniper',
+  burgut_sr1: 'sniper',
+  ajdar_mg1: 'machinegun',
+  tig_knife: 'knife',
+  guldurak_he: 'grenade',
+  chaqin_fb: 'grenade',
+  tuman_sg: 'grenade',
+  zilzila_z1: 'bomb',
+} as const satisfies Record<WeaponId, ViewmodelKind>;
 
 /** Inputs of the weapon model animation (a subset of the runtime's `ViewmodelState`). */
 export interface ViewmodelAnimationInput {

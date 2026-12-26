@@ -3,11 +3,12 @@
 > Oxirgi yangilanish: 2026-12-18, S-010 (TASK 016, 0.12.0 — ovoz). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
-**TASK 017.4** (2026-12-26 holati): 017.1–017.3 ✅ va push qilingan (D-042; katalog, pellet, burst, jamoa, kategoriyali menyu va UI).
-Qolgani: 017.4 — `VIEWMODEL_FOR_WEAPON` (har o'q otuvchining o'z modeli; hozir yangi kategoriyalar vaqtincha `rifle` modelida),
-HUD'da burst "×3", mashqda asosiy qurol tanlovi barcha slot-1 o'q otuvchilari (Esc panelida flex-wrap, 720p skrinshot — BR-027);
-017.5 — e2e (har kategoriyadan xarid va otish, pellet, burst), hujjatlar, 0.13.0. Foydalanuvchi qoidasi: har band tekshirilgach
-commit va `git push origin main`.
+**TASK 017.5** (2026-12-26 holati): 017.1–017.4 ✅ va push qilingan (D-042; katalog, pellet, burst, jamoa, kategoriyali menyu va UI,
+8 ta model — `VIEWMODEL_FOR_WEAPON`, HUD "×3", mashqda barcha slot-1 qurollar). Qolgani: 017.5 — e2e (raundlarda har bo'limdan
+xarid va otish: P-3 burst — bitta bosishda 3 o'q va "×3", D-12 — bitta patron bir nechta iz, S-5/MG-1/SR-2; model skrinshotlari),
+hujjatlar, 0.13.0 (`npm version 0.13.0 --workspaces --include-workspace-root --no-git-tag-version`, menyu matni v0.13). Pulga
+e'tibor: raund 1 da $1000 — xaridlar uchun bir necha raund yoki "Qaytadan boshlash". Foydalanuvchi qoidasi: har band
+tekshirilgach commit va `git push origin main`.
 
 Quyida — 017 boshlanishidagi reja (tarix uchun):
 **TASK 017 — Barcha qurollar** (`task.md` 017.1–017.5). Navbatni foydalanuvchi belgilagan (S-009): 016 ovoz ✅ → **017** → Phase 5
@@ -59,8 +60,8 @@ Ochiq bug'lar faqat Low: BR-026 va uchinchi tomon (BR-004/006/018).
 - Raundlar (D-034): match o'yinchi birinchi kirganda boshlanadi (`GameShell` → `restartMatch`); rounds rejimida nishon faqat
   `resetRound` da turadi. Yangi holat (bomba, pul) qo'shsang — raund boshida tiklanishini `resetRound` da yoz va testda tekshir.
   Raund vaqti tick'larda (`ticksFor`), float emas.
-- Bomba (D-035): o'yinchi qurollari `freshWeapons()` orqali (bomba yo'qolmasin); yangi qurol `kind` — `getDebugConfig` va
-  viewmodel kategoriyasi typecheck'da qizil bo'ladi. Esc paneliga qator qo'shsang — BR-027 (720p skrinshot).
+- Bomba (D-035): o'yinchi qurollari `freshWeapons()` orqali (bomba yo'qolmasin); yangi qurol `kind` — `getDebugConfig`
+  typecheck'da qizil bo'ladi; har qurol id'si — `VIEWMODEL_FOR_WEAPON` da (D-042). Esc paneliga qator qo'shsang — BR-027 (720p skrinshot).
 - Iqtisod (D-037): raund boshida qurollar `resetRound(fresh)` — saqlanadi va to'ldiriladi (`restockWeapons`), yangi match/halftime'da
   yangidan. Menyu ochiq paytda 1–5 xarid qiladi — testda va e2e'da avval B bilan yopish. Rounds rejimi P-9 bilan boshlanadi: AR-7
   kutadigan runtime testlariga `loadout: TRAINING_LOADOUT`. Yangi xarita buy zone'siz bo'lsa xarid umuman ochilmaydi.

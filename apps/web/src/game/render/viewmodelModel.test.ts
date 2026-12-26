@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RENDER_CONFIG, WEAPONS } from '@tactical/shared';
+import { DEFAULT_RENDER_CONFIG, WEAPONS, WEAPON_IDS } from '@tactical/shared';
 import {
   GRENADE_THROW_SECONDS,
   KNIFE_SLASH_SECONDS,
   KNIFE_STAB_SECONDS,
   VIEWMODELS,
-  VIEWMODEL_FOR_CATEGORY,
+  VIEWMODEL_FOR_WEAPON,
   viewmodelPose,
   type ViewmodelAnimationInput,
 } from './viewmodelModel';
@@ -29,11 +29,28 @@ const rest: ViewmodelAnimationInput = {
 };
 
 describe('viewmodel models (TASK 008)', () => {
-  it('every weapon category has a model; only firearms have a muzzle', () => {
+  it('every weapon has a model; only firearms have a muzzle', () => {
     for (const w of Object.values(WEAPONS)) {
-      const model = VIEWMODELS[VIEWMODEL_FOR_CATEGORY[w.category]];
+      const model = VIEWMODELS[VIEWMODEL_FOR_WEAPON[w.id]];
       expect(model.parts.length, w.id).toBeGreaterThan(3);
       expect(model.muzzle !== null, w.id).toBe(w.kind === 'firearm');
+    }
+  });
+
+  it('every firearm has its own model (D-042), grenades share one, and no model is left unused', () => {
+    const firearms = WEAPON_IDS.filter((id) => WEAPONS[id].kind === 'firearm');
+    expect(new Set(firearms.map((id) => VIEWMODEL_FOR_WEAPON[id])).size).toBe(firearms.length);
+    const grenades = WEAPON_IDS.filter((id) => WEAPONS[id].kind === 'grenade');
+    expect(new Set(grenades.map((id) => VIEWMODEL_FOR_WEAPON[id]))).toEqual(new Set(['grenade']));
+    expect(new Set(WEAPON_IDS.map((id) => VIEWMODEL_FOR_WEAPON[id]))).toEqual(new Set(Object.keys(VIEWMODELS)));
+  });
+
+  it('the muzzle flash sits just in front of the barrel: nothing of the gun sticks out past it', () => {
+    for (const [kind, model] of Object.entries(VIEWMODELS)) {
+      if (!model.muzzle) continue;
+      const front = Math.min(...model.parts.map((p) => p.center[2] - p.size[2] / 2));
+      expect(model.muzzle[2], kind).toBeLessThanOrEqual(front + 1e-9);
+      expect(model.muzzle[2], kind).toBeGreaterThan(front - 0.03);
     }
   });
 

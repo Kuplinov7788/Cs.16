@@ -149,7 +149,7 @@ export function PauseOverlay({ status, mode, mapName, error, lockFailed, started
           {mode === 'training' && (
             <fieldset data-testid="primary-weapon">
               <legend>{uz.overlay.primaryWeapon}</legend>
-              <div className="mt-1 flex gap-2">
+              <div className="mt-1 flex flex-wrap gap-2">
                 {TRAINING_PRIMARIES.map((id) => (
                   <button
                     key={id}

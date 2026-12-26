@@ -636,3 +636,24 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
 - **Yakuniy:** `npm run verify` ✅ (boundaries 152 fayl, typecheck + scripts, 431 test: web 155, shared 52, game-logic 178,
   game-physics 46; `test:hooks` 11/11, `check:node`, build), lint 0, `test:e2e` 134/134 (4 ishga tushirishdan 3 tasi; 1 tasi BR-031, tuzatishdan keyin qayta — quyida), `test:e2e:dev` 134/134.
 - Avtomatik tekshirilmagan: drobovik va burst "hissi" (konus kengligi, so'nish, pauza) — o'yinda sinab sozlanadi.
+
+### Q-050 — 017.4: modellar, HUD "×3", mashq tanlovi
+- **Modellar:** 8 ta yangi original low-poly model (`viewmodelModel.ts`): P-3 (jigarrang korpus, kompensator), D-50 (kumush slayd,
+  yog'och dasta, tepki), S-5 (to'rtburchak korpus, uzun magazin, sim qo'ndoq), S-9 (zaytun rang bullpup, magazin dasta ortida),
+  D-12 (uzun stvol, quvur magazin, yog'och pompa), M-4 (qora polimer, reyka va optika), SR-2 (jigarrang yengil snayper, kichik prizma),
+  MG-1 (og'ir korpus, quti magazin, bipod). `VIEWMODEL_FOR_CATEGORY` → `VIEWMODEL_FOR_WEAPON` (`Record<WeaponId, ViewmodelKind>` —
+  modelsiz yangi qurol kompilyatsiya bo'lmaydi); `ViewmodelState.category` olib tashlandi (model `weaponId` dan).
+- **HUD:** `HudSnapshot.burstShots` — burst qurolda o'q soni yonida "×3" (`hud-burst`, izoh "Bir bosishda 3 ta o'q"). Drobovikda
+  magazin patronlarni sanaydi (pellet'larni emas) — o'zgarish kerak emas.
+- **Mashq:** `TRAINING_PRIMARIES` — barcha slot-1 o'q otuvchilari (8 ta, AR-7 birinchi — default); Esc panelida `flex-wrap`.
+- **Testlar (+2):** har o'q otuvchining o'z modeli, granatalar bitta, ishlatilmagan model yo'q; o'q chaqnashi stvol uchida (hech qism
+  undan oldinga chiqmaydi, 3 sm ichida); runtime: HUD `burstShots` (AR-7 — null, P-3 — 3); shared: tanlov = barcha slot-1 o'q
+  otuvchilari. **Mutatsiyalar 6/6 qizil:** S-5 → avtomat modeli, drobovik chaqnashi stvol ichida, FB → pichoq modeli, `burstShots`
+  doim null, har o'q otuvchiga 3, tanlovdan MG-1 tushib qolsa.
+- **Brauzer (probe, `next start`, headless Chrome):** mashqda saqlangan tanlov bilan 8 ta asosiy qurol, raundlarda xarid bilan
+  P-3 va D-50 — har biri faol (`weapon.id`), skrinshotlar ko'rildi: modellar AR-7/P-9 uslubida, bir-biridan farqli, pastki o'ng
+  chorakda, ekranni to'smaydi; P-3 da HUD "18 / 72 ×3"; drobovik o'qida izlar devorda. E2E skrinshoti `02-play-overlay` (720p):
+  tanlov 3 qatorga o'ralgan, "O'ynash" tugmasi joyida (BR-027 buzilmagan).
+- **Yakuniy:** `npm run verify` ✅ (boundaries 152 fayl, typecheck + scripts, 433 test: web 157, shared 52, game-logic 178,
+  game-physics 46; `test:hooks` 11/11, `check:node`, build), lint 0, `test:e2e` 134/134, `test:e2e:dev` 134/134.
+- Avtomatik tekshirilmagan: modellar "hissi" (o'lcham, rang) real o'yinda; har kategoriyadan xarid va otish e2e'da — 017.5.

@@ -931,7 +931,6 @@ export class GameRuntime {
     const def = id ? this.weaponCtx.weapons[id] : null;
     const w = this.weapons;
     out.weaponId = id;
-    out.category = def?.category ?? null;
     out.deploy = def && def.deploySeconds > 0 ? 1 - w.deployRemaining / def.deploySeconds : 1;
     out.reload = def && isFirearm(def) && w.reloadRemaining > 0 ? 1 - w.reloadRemaining / def.reloadSeconds : null;
     out.attackAge = this.lastAttackTick === null ? Number.POSITIVE_INFINITY : this.ageSince(this.lastAttackTick);
@@ -1676,10 +1675,11 @@ export class GameRuntime {
 
   private weaponHud(): Pick<
     HudSnapshot,
-    'weaponName' | 'weaponSlot' | 'magazine' | 'reserve' | 'reloading' | 'usesAmmo' | 'scoped' | 'grenadeCount'
+    'weaponName' | 'weaponSlot' | 'magazine' | 'reserve' | 'reloading' | 'usesAmmo' | 'scoped' | 'grenadeCount' | 'burstShots'
   > {
     const id = activeWeaponId(this.weapons);
     const ammo = id ? this.weapons.ammo[id] : undefined;
+    const def = id ? this.weaponCtx.weapons[id] : undefined;
     return {
       weaponName: id ? this.weaponCtx.weapons[id].name : null,
       weaponSlot: this.weapons.active,
@@ -1689,6 +1689,7 @@ export class GameRuntime {
       usesAmmo: id !== null && isFirearm(this.weaponCtx.weapons[id]),
       scoped: this.weapons.zoomLevel > 0,
       grenadeCount: id !== null && isGrenade(this.weaponCtx.weapons[id]) ? (this.weapons.grenades[id] ?? 0) : null,
+      burstShots: def && isFirearm(def) && def.fireMode === 'burst' ? (def.burst?.shots ?? null) : null,
     };
   }
 

@@ -296,7 +296,9 @@
       yopish), pellet zarbasi bitta hit marker/kill feed, HUD/debug; testlar 418 → 431, e2e 133 → 134 (mutatsiyalar: game-logic 7/7,
       runtime 12/12 qizil). Menyu UI (kategoriyalar) shu yerga olindi — HUD shakli o'zgargani uchun eski menyu bo'sh ko'rinardi. Tekis
       `BUY_MENU` olib tashlandi
-- [ ] 017.4 Ko'rinish: har o'q otuvchining birinchi shaxs modeli, HUD "×3", mashqda qurol tanlovi (ovozlar — 017.2 da)
+- [x] 017.4 Ko'rinish: 8 ta yangi birinchi shaxs modeli (`VIEWMODEL_FOR_WEAPON: Record<WeaponId, …>` — har o'q otuvchining
+      o'zi, granatalar umumiy), HUD'da burst "×3", mashqda asosiy qurol — barcha slot-1 o'q otuvchilari (Esc panelida o'raladi,
+      720p skrinshot — BR-027); testlar 431 → 433 (mutatsiyalar 6/6 qizil), probe skrinshotlari har qurolda (ovozlar — 017.2 da)
 - [ ] 017.5 E2E (har kategoriyadan xarid va otish, drobovik pellet'lari, burst), hujjatlar, 0.13.0
 
 ### Phase 4 — funksiyalar ro'yxati

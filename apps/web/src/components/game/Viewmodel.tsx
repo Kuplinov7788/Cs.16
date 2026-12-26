@@ -23,7 +23,7 @@ import type { GameRuntime } from '@/game/runtime/GameRuntime';
 import { createViewmodelState, type ViewmodelState } from '@/game/runtime/types';
 import {
   VIEWMODELS,
-  VIEWMODEL_FOR_CATEGORY,
+  VIEWMODEL_FOR_WEAPON,
   createViewmodelPose,
   viewmodelPose,
   type ViewmodelDefinition,
@@ -148,7 +148,7 @@ export function Viewmodel({ runtime }: { runtime: GameRuntime }) {
     const r = resources.current;
     if (!r) return;
     const state = runtime.getViewmodelState(r.state);
-    const kind = state.category ? VIEWMODEL_FOR_CATEGORY[state.category] : null;
+    const kind = state.weaponId ? VIEWMODEL_FOR_WEAPON[state.weaponId] : null;
     showModel(r, kind);
     if (!kind || state.scoped) return; // the scope overlay replaces the model
 

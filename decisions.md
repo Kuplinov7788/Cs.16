@@ -630,3 +630,6 @@
   zarari ikki qadam: `applyHit` (HP/zirh, o'lim, kill puli) va `reportHit` (last hit, tegish ovozi, `onTargetHit`, `onKill`); o'qlar
   patron bo'yicha yig'iladi (`mergeHitReports`), pichoq va portlash — `damageTarget` (ikkalasi birga). Bo'sh kategoriya (tomon uchun)
   ochilmaydi. Disk ichida tekis: pellet radiusi `cone · sqrt(u)`.
+- **Amalga oshirildi (017.4):** model qurol id'si bo'yicha (`VIEWMODEL_FOR_WEAPON`, `ViewmodelState.weaponId`; `category` maydoni
+  olib tashlandi), granatalar bitta umumiy model; chaqnash stvol uchida (test). HUD `burstShots` ("×3"); drobovik magazini
+  patronlarni sanaydi (alohida belgi kerak bo'lmadi). Mashq tanlovi `TRAINING_PRIMARIES` = barcha slot-1 o'q otuvchilari (test).

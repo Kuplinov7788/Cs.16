@@ -10,7 +10,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0
 - **Xarid menyusi bo'limlar bilan:** B — bo'limlar (To'pponchalar, Og'ir qurollar, Pistolet-pulemyotlar, Miltiqlar, Granatalar),
   raqam — bo'lim, yana raqam — sotib olish (keyin yana bo'limlar: B 4 1, 5 1); bo'limda B — orqaga, yuqorida B — yopish. Boshqa
   tomonning quroli ko'rinmaydi.
-- Testlar 410 → 431, e2e 133 → 134.
+- **Har qurolning o'z birinchi shaxs modeli** (8 ta yangi: P-3, D-50, S-5, S-9, D-12, M-4, SR-2, MG-1); burst to'pponchada o'q soni
+  yonida "×3"; mashqda (Esc) istalgan asosiy qurolni tanlash — 8 ta, pulsiz sinab ko'rish uchun.
+- Testlar 410 → 433, e2e 133 → 134.
 ### Fixed
 - E2E: portlashdan keyin 2-raundni kutish sekin kadrlarda vaqtidan oldin tugardi (BR-031).
 - Mashq rejimida (bomba yo'q) saytlar yerga chizilmaydi — bomba yo'q joyda bo'yalgan sayt "qo'yish buzilgan" degan taassurot berardi.

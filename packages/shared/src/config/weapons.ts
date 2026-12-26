@@ -710,8 +710,17 @@ export const GRENADE_OCCLUSION_LIFT_METERS = 0.1;
 /** Grenades in the training loadout (slot 4; pressing 4 again picks the next type). */
 export const TRAINING_GRENADES = Object.freeze(['guldurak_he', 'chaqin_fb', 'tuman_sg'] as const);
 
-/** Primary weapons offered in the training mode (slot 1). */
-export const TRAINING_PRIMARIES = Object.freeze(['lochin_ar7', 'burgut_sr1'] as const);
+/** Primary weapons offered in the training mode: every slot-1 firearm, to try them without money (D-042). */
+export const TRAINING_PRIMARIES = Object.freeze([
+  'lochin_ar7',
+  'sunqor_m4',
+  'shamol_s5',
+  'boron_s9',
+  'tofon_d12',
+  'ajdar_mg1',
+  'kalxat_sr2',
+  'burgut_sr1',
+] as const satisfies readonly WeaponId[]);
 export type TrainingPrimary = (typeof TRAINING_PRIMARIES)[number];
 
 export const isTrainingPrimary = (value: unknown): value is TrainingPrimary =>

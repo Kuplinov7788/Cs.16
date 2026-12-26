@@ -666,11 +666,11 @@ describe('GameRuntime: scope, sniper rifle, knife, viewmodel (TASK 008, real Rap
     expect(events).toHaveLength(count);
   });
 
-  it('viewmodel state: model category, draw progress, attack age, reload, scope', async () => {
+  it('viewmodel state: weapon (its model), draw progress, attack age, reload, scope', async () => {
     const { rt, input, run } = await setup(undefined, { settings: sniperSettings });
     const vm = createViewmodelState();
     rt.getViewmodelState(vm);
-    expect(vm).toMatchObject({ weaponId: 'burgut_sr1', category: 'sniper', deploy: 1, reload: null, scoped: false });
+    expect(vm).toMatchObject({ weaponId: 'burgut_sr1', deploy: 1, reload: null, scoped: false });
     expect(vm.attackAge).toBe(Number.POSITIVE_INFINITY);
     input.tap({ attackPressed: true });
     run(TICK);
@@ -679,7 +679,7 @@ describe('GameRuntime: scope, sniper rifle, knife, viewmodel (TASK 008, real Rap
     input.tap({ selectSlot: 3 });
     run(KNIFE.deploySeconds / 2);
     rt.getViewmodelState(vm);
-    expect(vm.category).toBe('knife');
+    expect(vm.weaponId).toBe('tig_knife');
     expect(vm.deploy).toBeGreaterThan(0.3);
     expect(vm.deploy).toBeLessThan(0.7);
     input.tap({ selectSlot: 1 });
@@ -831,7 +831,7 @@ describe('GameRuntime: grenades (TASK 009, real Rapier physics)', () => {
     const { rt, input, run } = await setup(undefined, { refillGrenades: false });
     holdGrenade(rt, input, run, 'guldurak_he');
     const vm = createViewmodelState();
-    expect(rt.getViewmodelState(vm).category).toBe('grenade');
+    expect(rt.getViewmodelState(vm).weaponId).toBe('guldurak_he');
     throwIt(input, true);
     run(TICK);
     rt.getViewmodelState(vm);
@@ -1939,10 +1939,15 @@ describe('GameRuntime: shotgun pellets and burst fire (TASK 017, D-042, real Rap
     expect(of(heard(), 'impact')).toEqual([expect.objectContaining({ surface: 'sand' })]);
   });
 
-  it('a burst pistol: one press fires the whole burst, each shot heard and counted', async () => {
-    const { rt, input, run } = await setup(undefined, { loadout: ['lochin_ar7', 'uchqun_p3', 'tig_knife'] });
+  it('a burst pistol: one press fires the whole burst, each shot heard and counted; the HUD shows ×3', async () => {
+    let hud: HudSnapshot | null = null;
+    const { rt, input, run } = await setup((h) => (hud = h), { loadout: ['lochin_ar7', 'uchqun_p3', 'tig_knife'] });
+    rt.update(0.2);
+    expect(hud).toMatchObject({ weaponName: WEAPONS.lochin_ar7.name, burstShots: null }); // automatic: no mark
     input.tap({ selectSlot: 2 });
     run(BURST.deploySeconds + 0.1);
+    rt.update(0.2);
+    expect(hud).toMatchObject({ weaponName: BURST.name, burstShots: BURST.burst!.shots });
     const heard = listen(rt);
     const before = rt.getDebugSnapshot().shotsFired;
     input.tap({ attackPressed: true });

@@ -16,8 +16,8 @@
   navigatsiya grafi — Phase 5 bilan. **Foydalanuvchi navbati (S-009):** TASK 016 ovoz ✅ (0.12.0, D-041) → TASK 017 barcha qurollar → Phase 5.
 - **Ochiq bug'lar:** faqat Low — BR-026 (0.43–0.47 m to'siqda tebranish; 0.9.0 dan xarita validatori ushlaydi) va uchinchi tomon
   BR-004/006/018. TASK 005 va TASK 007 review'i to'liq yopildi (0.3.2). BR-028 (e2e poygasi) 0.12.0 da tuzatildi. Tafsilot: `bug-report.md`.
-- **Keyingi:** TASK 017 — barcha qurollar (D-042): 017.1–017.3 ✅ (katalog, pellet, burst, jamoa, kategoriyali menyu), navbatda
-  017.4 (modellar, HUD "×3", mashq tanlovi) va 017.5 (e2e, 0.13.0) — `next-session.md`.
+- **Keyingi:** TASK 017 — barcha qurollar (D-042): 017.1–017.4 ✅ (katalog, pellet, burst, jamoa, kategoriyali menyu, modellar,
+  HUD "×3", mashq tanlovi), navbatda 017.5 (e2e har kategoriya, 0.13.0) — `next-session.md`.
 - **Qoida:** `CLAUDE.md` "QONUN" — har sessiya boshida CLAUDE.md, MASTER_PROMPT.md va barcha root `*.md` to'liq o'qiladi.
   Claude Code'da hook bilan majburiy (D-036): o'qilmaguncha Bash/Edit/Write bloklanadi.
 - **Repo:** `~/Desktop/Cs.16`, git `main`, remote `origin` → `github.com/Kuplinov7788/Cs.16` (public, 2026-12-22).
@@ -36,6 +36,9 @@
 - HUD: crosshair (hit marker), tezlik, holat, sirt, oxirgi zarba, qurol/ammo paneli, FPS (10 Hz).
 - **Qurollar (D-028):** Lochin AR-7 (avtomat, slot 1) va Qalqon P-9 (to'pponcha, slot 2); chap tugma — otish, R — reload, 1–5 — slot,
   Q — oldingi qurol; spread (harakat/havo/cho'kish), recoil pattern + tiklanish, deploy vaqti, qurol bilan sekinroq yurish.
+- **TASK 017 (D-042, 0.13.0 da yakunlanadi):** 11 ta o'q otuvchi (+ P-3 burst, D-50, S-5, S-9, D-12 drobovik — 9 pellet, M-4 —
+  himoya, SR-2, MG-1), har birining o'z modeli va ovozi; xarid menyusi 5 bo'lim (B → raqam → raqam); HUD "×3"; mashqda istalgan
+  slot-1 qurol.
 - 3 ta mashq nishoni (hitbox + player clip, tekkanda chaqnaydi), devor/yerdagi o'q izlari.
 - **TASK 008 (D-030):** Burgut SR-1 snayper (o'ng tugma — prizma 40°/15°, overlay, zoom sezgirligi, bolt'dan keyin prizma qaytadi),
   Tig' pichog'i (3; chap — tez zarba, o'ng — sanchish), pauza menyusida asosiy qurol tanlovi (AR-7 / SR-1), birinchi shaxs qurol
@@ -145,7 +148,7 @@ Sohil 30 (chegara 50).
   Raund vaqti tick'da (`ticksFor`); HUD soniyasi `Math.max(0, ceil)` (`-0` tuzog'i).
 - **Bomba (D-035):** o'yinchining qurollari `freshWeapons()` dan (loadout + bomba, agar u o'yinchida bo'lsa) — respawn va
   `setSettings` bombani yo'qotmasin. `resetRound` da avval `armBomb()`, keyin `placeAtSpawn()`. Yangi qurol turi (`kind`) qo'shsang —
-  `getDebugConfig` va `VIEWMODEL_FOR_CATEGORY` typecheck'da qizil bo'ladi, ataylab.
+  `getDebugConfig` typecheck'da qizil bo'ladi, ataylab; yangi qurol id'si — `VIEWMODEL_FOR_WEAPON` da (D-042).
 - **Qonun to'sig'i (D-036):** Bash/Edit "QONUN … bloklandi" desa — ro'yxatdagi hujjatlarni Read bilan oxirigacha o'qi, chetlab
   o'tma. Siqilishdan keyin hammasi qaytadan. Hook skripti `scripts/hooks/doc-law.mjs`, testlari `npm run test:hooks`.
 - **Esc paneli (BR-027):** markazlash bolaning `m-auto` cheklari bilan; `items-center` + `overflow-y-auto` qaytarma — baland panel
@@ -176,6 +179,8 @@ Sohil 30 (chegara 50).
   `config().economy.menu` dan oladi (`categoryKey`, `keys.attack`). Yangi zarar manbai: bitta zarba — `damageTarget`; bir nechta
   bo'lak (pellet kabi) — `applyHit` har biriga, `reportHit` bir marta. `ShotRequest.pellet`: ovoz va `shotsFired` faqat `pellet === 0`.
   Jamoa quroli (`team`) boshqa tomon menyusida ko'rinmaydi; o'yinchi raundlarda hujumchi — M-4 faqat halftime testida.
+  Model qurol id'si bo'yicha (`VIEWMODEL_FOR_WEAPON`, `ViewmodelState.weaponId`), yangi model — chaqnash stvol uchida (test).
+  Mashq tanlovi `TRAINING_PRIMARIES` = barcha slot-1 o'q otuvchilari (test); P-3/D-50 faqat raundlarda xarid bilan.
 - **Ovoz (D-041):** runtime faqat `SoundEvent` yozadi (`this.sound(cue, position)`), Web Audio faqat `game/audio` da. Yangi hodisa turi —
   `SoundCue` ga, `recipes.ts` switch'iga (`never` — typecheck talab qiladi) va `recipes.test.ts` `SAMPLES` ga. Yangi qurol (TASK 017) —
   `WEAPON_SOUNDS` ga yozuv (typecheck talab qiladi; o'q otmaydigan — `null`). `AudioContext` faqat foydalanuvchi harakatidan keyin
