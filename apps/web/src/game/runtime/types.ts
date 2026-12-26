@@ -2,6 +2,7 @@ import type { BombStatus, BuyRefusal, MatchPhase, RoundEndReason, RoundResult } 
 import type {
   AudioConfig,
   Bombsite,
+  BuyCategoryId,
   BuyItemId,
   EconomyConfig,
   HitZone,
@@ -72,7 +73,13 @@ export interface RoundHud {
   readonly scoreboard: ScoreboardHud | null;
 }
 
-/** One line of the buy menu (D-037). */
+/** A category at the top of the buy menu (D-042): its number key opens it. */
+export interface BuyMenuCategoryHud {
+  readonly key: number;
+  readonly id: BuyCategoryId;
+}
+
+/** One line of an open category of the buy menu (D-037, D-042). */
 export interface BuyMenuItemHud {
   /** Number key that buys it. */
   readonly key: number;
@@ -90,7 +97,11 @@ export interface EconomyHud {
   /** Whole seconds of buying left while the player stands in a buy zone of its side; null otherwise. */
   readonly buySecondsLeft: number | null;
   readonly menuOpen: boolean;
-  /** The menu lines while it is open (empty while closed). */
+  /** The open category (D-042); null at the top of the menu or while it is closed. */
+  readonly category: BuyCategoryId | null;
+  /** The categories while the menu is open at the top (empty otherwise). */
+  readonly categories: readonly BuyMenuCategoryHud[];
+  /** The lines of the open category, for the player's side (empty otherwise). */
   readonly items: readonly BuyMenuItemHud[];
   /** The last money earned and a counter that changes with every gain (the "+N" flash). */
   readonly lastGain: number;
@@ -410,10 +421,20 @@ export interface DebugConfig {
     readonly pickupRadius: number;
     readonly pickupDelaySeconds: number;
   } | null;
-  /** Rounds mode: the money rules, the buy menu (number key order) and the buy zones (D-037); null in practice. */
+  /**
+   * Rounds mode: the money rules, the buy menu and the buy zones (D-037); null in practice. Each item of the menu with
+   * its category and the number keys that buy it (category key, then the item's key for each side, null if that side
+   * cannot buy it — D-042).
+   */
   readonly economy: {
     readonly config: EconomyConfig;
-    readonly menu: readonly { readonly id: BuyItemId; readonly price: number }[];
+    readonly menu: readonly {
+      readonly id: BuyItemId;
+      readonly price: number;
+      readonly category: BuyCategoryId;
+      readonly categoryKey: number;
+      readonly keys: Readonly<Record<Team, number | null>>;
+    }[];
     readonly buyZones: readonly { readonly team: Team; readonly center: Vec3; readonly size: Vec3 }[];
   } | null;
 }
@@ -485,6 +506,8 @@ export interface DebugSnapshot {
     /** In a buy zone during the buy time. */
     readonly canBuy: boolean;
     readonly menuOpen: boolean;
+    /** The open category of the buy menu (null at its top). */
+    readonly menuCategory: BuyCategoryId | null;
     readonly scoreboardOpen: boolean;
     readonly purchases: number;
     readonly matchKills: number;

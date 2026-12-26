@@ -16,7 +16,8 @@
   navigatsiya grafi — Phase 5 bilan. **Foydalanuvchi navbati (S-009):** TASK 016 ovoz ✅ (0.12.0, D-041) → TASK 017 barcha qurollar → Phase 5.
 - **Ochiq bug'lar:** faqat Low — BR-026 (0.43–0.47 m to'siqda tebranish; 0.9.0 dan xarita validatori ushlaydi) va uchinchi tomon
   BR-004/006/018. TASK 005 va TASK 007 review'i to'liq yopildi (0.3.2). BR-028 (e2e poygasi) 0.12.0 da tuzatildi. Tafsilot: `bug-report.md`.
-- **Keyingi:** TASK 017 — barcha qurollar (`next-session.md`): reja va qaror (017.1) dan boshlab.
+- **Keyingi:** TASK 017 — barcha qurollar (D-042): 017.1–017.3 ✅ (katalog, pellet, burst, jamoa, kategoriyali menyu), navbatda
+  017.4 (modellar, HUD "×3", mashq tanlovi) va 017.5 (e2e, 0.13.0) — `next-session.md`.
 - **Qoida:** `CLAUDE.md` "QONUN" — har sessiya boshida CLAUDE.md, MASTER_PROMPT.md va barcha root `*.md` to'liq o'qiladi.
   Claude Code'da hook bilan majburiy (D-036): o'qilmaguncha Bash/Edit/Write bloklanadi.
 - **Repo:** `~/Desktop/Cs.16`, git `main`, remote `origin` → `github.com/Kuplinov7788/Cs.16` (public, 2026-12-22).
@@ -171,6 +172,10 @@ Sohil 30 (chegara 50).
   devorda), runtime (`SOHIL_LANDMARKS`) va e2e yo'li (`SOHIL_MID_A_ROUTE` = `midToARoute`). Zinapoya: `stairs({ climb })`, `x, z` —
   pastki pog'onaning old qirrasi; landmark'ni clip ramp yoniga qo'yma (to'r ehtiyotkor). E2E'da o'yinga kirgandan keyingi sirt
   bir tick kechikadi (match qayta boshlanadi) — `waitSnap` bilan o'qi.
+- **Qurollar to'plami (D-042):** menyu ikki bosqichli — runtime testida `pressKeys(input, run, MENU.rifles, 1)`, e2e tugmalarni
+  `config().economy.menu` dan oladi (`categoryKey`, `keys.attack`). Yangi zarar manbai: bitta zarba — `damageTarget`; bir nechta
+  bo'lak (pellet kabi) — `applyHit` har biriga, `reportHit` bir marta. `ShotRequest.pellet`: ovoz va `shotsFired` faqat `pellet === 0`.
+  Jamoa quroli (`team`) boshqa tomon menyusida ko'rinmaydi; o'yinchi raundlarda hujumchi — M-4 faqat halftime testida.
 - **Ovoz (D-041):** runtime faqat `SoundEvent` yozadi (`this.sound(cue, position)`), Web Audio faqat `game/audio` da. Yangi hodisa turi —
   `SoundCue` ga, `recipes.ts` switch'iga (`never` — typecheck talab qiladi) va `recipes.test.ts` `SAMPLES` ga. Yangi qurol (TASK 017) —
   `WEAPON_SOUNDS` ga yozuv (typecheck talab qiladi; o'q otmaydigan — `null`). `AudioContext` faqat foydalanuvchi harakatidan keyin

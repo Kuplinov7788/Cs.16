@@ -1,6 +1,6 @@
 import { ROUND_END_REASONS, TEAMS, type RoundEndReason, type Team } from '../types/match.ts';
 import { WEAPON_SLOTS } from '../types/weapon.ts';
-import { WEAPON_IDS, WEAPONS, isWeaponId, type WeaponDefinition, type WeaponId } from './weapons.ts';
+import { WEAPONS, isWeaponId, type WeaponDefinition, type WeaponId } from './weapons.ts';
 
 /** Kill rewards are paid by the kind of weapon that made the kill (D-037). */
 export type KillRewardCategory = WeaponDefinition['category'];
@@ -72,12 +72,6 @@ export const DEFAULT_ECONOMY_CONFIG: EconomyConfig = Object.freeze({
   plantedLossBonus: 700,
   equipmentPrice: Object.freeze({ vest: 600, helmet: 350, defuseKit: 300 }),
 });
-
-/**
- * The buy menu (D-037): pressing 1… while it is open buys the item at that place. Armor and the defuse kit join it
- * once they can matter (a player that takes damage, a defending player: Phase 5).
- */
-export const BUY_MENU: readonly BuyItemId[] = Object.freeze(['lochin_ar7', 'burgut_sr1', 'guldurak_he', 'chaqin_fb', 'tuman_sg']);
 
 /** The buy menu's categories (D-042): the first number key picks one, the second buys in it. */
 export const BUY_CATEGORY_IDS = ['pistols', 'heavy', 'smgs', 'rifles', 'grenades'] as const;
@@ -163,17 +157,5 @@ export const validateEconomyConfig = (c: EconomyConfig): string[] => {
   for (const [name, value] of money) if (!Number.isInteger(value) || value < 0) problems.push(`${name} must be a whole amount >= 0`);
   if (!(c.startMoney <= c.maxMoney)) problems.push('startMoney must not exceed maxMoney');
   if (!(c.maxMoney > 0)) problems.push('maxMoney must be > 0');
-  return problems;
-};
-
-/** Returns a list of problems with a buy menu (empty = valid): known items, no repeats, one number key each. */
-export const validateBuyMenu = (menu: readonly BuyItemId[]): string[] => {
-  const problems: string[] = [];
-  if (menu.length === 0) problems.push('the buy menu is empty');
-  if (menu.length > WEAPON_SLOTS.length) problems.push(`the buy menu has more items than number keys (${WEAPON_SLOTS.length})`);
-  if (new Set(menu).size !== menu.length) problems.push('the buy menu repeats an item');
-  for (const item of menu) {
-    if (!isEquipmentId(item) && !(WEAPON_IDS as readonly string[]).includes(item)) problems.push(`unknown buy item "${item}"`);
-  }
   return problems;
 };

@@ -625,3 +625,8 @@
   yetarli); sichqoncha bilan bosiladigan menyu (D-037); yarim avtomat og'ir snayper (janrda balansni buzadi).
 - **Bajarilishi:** 017.2 `shared` (turlar, katalog, menyu, validatorlar) → 017.3 `game-logic` + runtime (pellet, burst, jamoa,
   kategoriyali menyu, HUD) → 017.4 ko'rinish (modellar, ovozlar, menyu UI, mashq tanlovi) → 017.5 e2e, hujjatlar, 0.13.0.
+- **Amalga oshirildi (017.2–017.3):** menyu `BUY_CATEGORIES` (`{ id, items }`, `buyCategoryItems(category, team)`,
+  `validateBuyCategories`); tekis `BUY_MENU`/`validateBuyMenu` olib tashlandi. Menyu UI 017.3 ga olindi (HUD shakli o'zgardi). Runtime
+  zarari ikki qadam: `applyHit` (HP/zirh, o'lim, kill puli) va `reportHit` (last hit, tegish ovozi, `onTargetHit`, `onKill`); o'qlar
+  patron bo'yicha yig'iladi (`mergeHitReports`), pichoq va portlash — `damageTarget` (ikkalasi birga). Bo'sh kategoriya (tomon uchun)
+  ochilmaydi. Disk ichida tekis: pellet radiusi `cone · sqrt(u)`.

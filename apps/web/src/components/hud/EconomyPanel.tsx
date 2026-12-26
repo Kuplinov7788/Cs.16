@@ -40,8 +40,13 @@ export function MoneyPanel() {
   );
 }
 
-/** The buy menu (B, D-037): one line per number key, with the price and why it cannot be bought now. */
+/**
+ * The buy menu (B, D-037, D-042): at the top one line per category, in a category one line per item for the player's
+ * side, with the price and why it cannot be bought now. Number keys choose; B goes back, then closes.
+ */
 export function BuyMenu() {
+  const categories = useHudStore(useShallow((s) => s.hud.round?.economy.categories ?? []));
+  const category = useHudStore((s) => s.hud.round?.economy.category ?? null);
   const items = useHudStore(useShallow((s) => s.hud.round?.economy.items ?? []));
   const open = useHudStore((s) => s.hud.round?.economy.menuOpen ?? false);
   const buySeconds = useHudStore((s) => s.hud.round?.economy.buySecondsLeft ?? null);
@@ -50,31 +55,42 @@ export function BuyMenu() {
     <div
       className="absolute left-6 top-1/2 w-80 -translate-y-1/2 rounded-sm border border-stone-700/70 bg-black/70 px-4 py-3 text-sm"
       data-testid="buy-menu"
+      data-category={category ?? ''}
     >
       <div className="mb-2 flex justify-between text-xs uppercase tracking-widest text-hud-dim">
-        <span>{uz.economy.menuTitle}</span>
+        <span>
+          {uz.economy.menuTitle}
+          {category && <span className="text-hud"> · {uz.economy.categories[category]}</span>}
+        </span>
         {buySeconds !== null && <span className="tabular-nums">{clock(buySeconds)}</span>}
       </div>
       <ol className="space-y-1">
-        {items.map((item) => (
-          <li
-            key={item.id}
-            className={`flex items-baseline gap-2 ${item.refusal ? 'text-stone-500' : 'text-hud'}`}
-            data-testid={`buy-item-${item.key}`}
-            data-refusal={item.refusal ?? ''}
-          >
-            <span className="w-5 text-hud-dim">{item.key}</span>
-            <span className="flex-1">
-              {itemName(item)}
-              {item.refusal && <span className="ml-2 text-[11px] text-stone-500">· {uz.economy.refusals[item.refusal]}</span>}
-            </span>
-            <span className={`tabular-nums ${item.refusal === 'money' ? 'text-red-400/80' : ''}`}>{money(item.price)}</span>
-          </li>
-        ))}
+        {category === null
+          ? categories.map((c) => (
+              <li key={c.id} className="flex items-baseline gap-2 text-hud" data-testid={`buy-category-${c.key}`}>
+                <span className="w-5 text-hud-dim">{c.key}</span>
+                <span className="flex-1">{uz.economy.categories[c.id]}</span>
+              </li>
+            ))
+          : items.map((item) => (
+              <li
+                key={item.id}
+                className={`flex items-baseline gap-2 ${item.refusal ? 'text-stone-500' : 'text-hud'}`}
+                data-testid={`buy-item-${item.key}`}
+                data-refusal={item.refusal ?? ''}
+              >
+                <span className="w-5 text-hud-dim">{item.key}</span>
+                <span className="flex-1">
+                  {itemName(item)}
+                  {item.refusal && <span className="ml-2 text-[11px] text-stone-500">· {uz.economy.refusals[item.refusal]}</span>}
+                </span>
+                <span className={`tabular-nums ${item.refusal === 'money' ? 'text-red-400/80' : ''}`}>{money(item.price)}</span>
+              </li>
+            ))}
       </ol>
       <div className="mt-2 flex justify-between text-[11px] text-stone-500">
-        <span>{uz.economy.menuHint}</span>
-        <span>{uz.economy.menuClose}</span>
+        <span>{category === null ? uz.economy.menuCategoryHint : uz.economy.menuHint}</span>
+        <span>{category === null ? uz.economy.menuClose : uz.economy.menuBack}</span>
       </div>
     </div>
   );

@@ -40,8 +40,10 @@ export interface WeaponsState {
   readonly reloadRemaining: number;
   /** Remaining draw time after a switch, s (0 = ready). */
   readonly deployRemaining: number;
-  /** Shots in the current burst (index into the recoil pattern). */
+  /** Shots in the current spray (index into the recoil pattern). */
   readonly burstShots: number;
+  /** Burst fire (D-042): rounds of the started burst still to come; they fire even with the trigger let go. */
+  readonly burstQueue: number;
   readonly recoil: Recoil;
   /** Total shots fired; with the seed it determines each shot's spread. */
   readonly shotCounter: number;
@@ -76,6 +78,8 @@ export interface ShotRequest {
   readonly falloffPer10m: number;
   readonly rangeMeters: number;
   readonly shotIndex: number;
+  /** Pellet of the shell (shotgun, D-042): 0… within one `shotIndex`; 0 for a single bullet. */
+  readonly pellet: number;
 }
 
 /** A melee strike to trace this tick: a short ray along the view, fixed damage (D-030). */
@@ -145,6 +149,7 @@ export const createWeaponsState = (
     reloadRemaining: 0,
     deployRemaining: 0,
     burstShots: 0,
+    burstQueue: 0,
     recoil: NO_RECOIL,
     shotCounter: 0,
     zoomLevel: 0,
@@ -222,6 +227,7 @@ export const removeWeapon = (
     cooldown: 0,
     reloadRemaining: 0,
     burstShots: 0,
+    burstQueue: 0,
     recoil: NO_RECOIL,
     zoomLevel: 0,
     rezoomLevel: 0,
@@ -250,6 +256,7 @@ const atRest = {
   cooldown: 0,
   reloadRemaining: 0,
   burstShots: 0,
+  burstQueue: 0,
   recoil: NO_RECOIL,
   zoomLevel: 0,
   rezoomLevel: 0,
@@ -394,6 +401,7 @@ const stepMelee = (
       cooldown: next,
       reloadRemaining: 0,
       burstShots: 0,
+      burstQueue: 0,
       recoil: NO_RECOIL,
       zoomLevel: 0,
       rezoomLevel: 0,
@@ -473,6 +481,7 @@ const stepGrenade = (
       cooldown: next,
       reloadRemaining: 0,
       burstShots: 0,
+      burstQueue: 0,
       recoil: NO_RECOIL,
       zoomLevel: 0,
       rezoomLevel: 0,
@@ -500,6 +509,7 @@ export const stepWeapons = (
   let reload = state.reloadRemaining;
   let cooldown = state.cooldown - dt;
   let burst = state.burstShots;
+  let queue = state.burstQueue;
   let recoil = state.recoil;
   let shotCounter = state.shotCounter;
   let zoom = state.zoomLevel;
@@ -529,6 +539,7 @@ export const stepWeapons = (
     reload = 0;
     cooldown = 0;
     burst = 0;
+    queue = 0;
     recoil = NO_RECOIL;
     zoom = 0;
     rezoom = 0;
@@ -537,7 +548,16 @@ export const stepWeapons = (
   const weaponId = active === null ? null : (slots[active] ?? null);
   if (!weaponId) {
     return {
-      state: { ...state, slots, active, previous, deployRemaining: deploy, reloadRemaining: 0, cooldown: Math.max(0, cooldown) },
+      state: {
+        ...state,
+        slots,
+        active,
+        previous,
+        deployRemaining: deploy,
+        reloadRemaining: 0,
+        burstQueue: 0,
+        cooldown: Math.max(0, cooldown),
+      },
       shots: [],
       strikes: [],
       throws: [],
@@ -561,6 +581,7 @@ export const stepWeapons = (
         cooldown: 0,
         reloadRemaining: 0,
         burstShots: 0,
+        burstQueue: 0,
         recoil: NO_RECOIL,
         zoomLevel: 0,
         rezoomLevel: 0,
@@ -599,9 +620,12 @@ export const stepWeapons = (
     else zoom = (zoom + 1) % (weapon.scope.fovLevels.length + 1);
   }
 
-  // 4. Firing.
+  // 4. Firing. Automatic fires while held, semi once per press, burst starts a burst per press that finishes on its
+  // own (D-042).
   const trigger = input.attack || input.attackPressed;
-  const wantsShot = weapon.fireMode === 'automatic' ? trigger : input.attackPressed;
+  const burstFire = weapon.fireMode === 'burst' ? weapon.burst : undefined;
+  const wantsShot =
+    weapon.fireMode === 'automatic' ? trigger : burstFire && queue > 0 ? true : input.attackPressed;
   const ready = deploy === 0 && reload === 0;
   const shots: ShotRequest[] = [];
   if (wantsShot && ready) {
@@ -609,39 +633,58 @@ export const stepWeapons = (
       if (input.attackPressed && reserve > 0) reload = weapon.reloadSeconds; // empty: pressing fire reloads
     } else {
       const inaccuracy = inaccuracyFor(weapon, aim, ctx.movement, zoom > 0);
+      const pellets = weapon.pellets ?? 1;
+      const pelletCone = degToRad(weapon.pelletSpreadDeg ?? 0);
       while (cooldown <= 0 && magazine > 0) {
+        if (burstFire && queue === 0) queue = burstFire.shots; // a new burst
         // The shot follows the current recoil; its own kick applies to the next one (first shot is accurate).
         const radius = inaccuracy * Math.sqrt(hashUnit(ctx.seed, shotCounter, 0));
         const angle = 2 * Math.PI * hashUnit(ctx.seed, shotCounter, 1);
-        shots.push({
-          weaponId,
-          origin: aim.eye,
-          direction: deviatedDirection(
-            aim.yaw + recoil.yaw,
-            aim.pitch + recoil.pitch,
-            radius * Math.cos(angle),
-            radius * Math.sin(angle),
-          ),
-          damage: weapon.damage,
-          armorPenetration: weapon.armorPenetration,
-          falloffPer10m: weapon.falloffPer10m,
-          rangeMeters: weapon.rangeMeters,
-          shotIndex: shotCounter,
-        });
+        const right = radius * Math.cos(angle);
+        const up = radius * Math.sin(angle);
+        for (let pellet = 0; pellet < pellets; pellet++) {
+          // A shell's pellets scatter around the shot's own (inaccurate) direction, each deterministically (D-042).
+          const spread = pellets > 1 ? pelletCone * Math.sqrt(hashUnit(ctx.seed, shotCounter, 2 + 2 * pellet)) : 0;
+          const turn = pellets > 1 ? 2 * Math.PI * hashUnit(ctx.seed, shotCounter, 3 + 2 * pellet) : 0;
+          shots.push({
+            weaponId,
+            origin: aim.eye,
+            direction: deviatedDirection(
+              aim.yaw + recoil.yaw,
+              aim.pitch + recoil.pitch,
+              right + spread * Math.cos(turn),
+              up + spread * Math.sin(turn),
+            ),
+            damage: weapon.damage,
+            armorPenetration: weapon.armorPenetration,
+            falloffPer10m: weapon.falloffPer10m,
+            rangeMeters: weapon.rangeMeters,
+            shotIndex: shotCounter,
+            pellet,
+          });
+        }
         magazine--;
         shotCounter++;
         const kick = recoilKick(weapon, burst);
         burst++;
         recoil = clampRecoil({ pitch: recoil.pitch + kick.pitch, yaw: recoil.yaw + kick.yaw }, weapon);
-        cooldown += weapon.fireIntervalSeconds;
         if (weapon.scope?.rezoomAfterShot && zoom > 0) {
           rezoom = zoom; // bolt action: the scope drops until the next round is chambered
           zoom = 0;
         }
-        if (weapon.fireMode === 'semi') break;
+        if (burstFire) {
+          queue--;
+          // Within a burst its own interval; after the last round the pause before the next burst.
+          cooldown += queue > 0 ? burstFire.intervalSeconds : weapon.fireIntervalSeconds;
+          if (queue === 0) break; // one burst per press
+        } else {
+          cooldown += weapon.fireIntervalSeconds;
+          if (weapon.fireMode === 'semi') break;
+        }
       }
     }
   }
+  if (!ready || magazine === 0) queue = 0; // a reload, a draw or an empty magazine ends the burst
   if (reload > 0) {
     zoom = 0; // reloading drops the scope
     rezoom = 0;
@@ -649,7 +692,7 @@ export const stepWeapons = (
     if (magazine > 0) zoom = rezoom;
     rezoom = 0;
   }
-  const spraying = weapon.fireMode === 'automatic' && wantsShot && ready && magazine > 0;
+  const spraying = ((weapon.fireMode === 'automatic' && wantsShot) || queue > 0) && ready && magazine > 0;
   if (!spraying) cooldown = Math.max(cooldown, 0); // no fractional carry while not firing
 
   // 5. Recoil recovers while not spraying; the burst ends once the aim is back on the crosshair.
@@ -670,6 +713,7 @@ export const stepWeapons = (
       reloadRemaining: reload,
       deployRemaining: deploy,
       burstShots: burst,
+      burstQueue: queue,
       recoil,
       shotCounter,
       zoomLevel: zoom,

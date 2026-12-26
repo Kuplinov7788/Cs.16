@@ -1,5 +1,5 @@
 import {
-  BUY_MENU,
+  BUY_CATEGORIES,
   DEFAULT_AUDIO_CONFIG,
   DEFAULT_COMBAT_CONFIG,
   DEFAULT_ECONOMY_CONFIG,
@@ -15,6 +15,7 @@ import {
   ROUNDS_START_LOADOUT,
   WEAPONS,
   bombBeepPeriod,
+  buyCategoryItems,
   cloneVec3,
   degToRad,
   horizontalLength,
@@ -31,6 +32,8 @@ import {
   type BombDefinition,
   type Bombsite,
   type BulletHit,
+  type BuyCategory,
+  type BuyCategoryId,
   type BuyItemId,
   type CombatConfig,
   type EconomyConfig,
@@ -128,6 +131,7 @@ import {
   type BombHud,
   type BombPose,
   type BombsiteMarker,
+  type BuyMenuCategoryHud,
   type BuyMenuItemHud,
   type CameraPose,
   type DebugConfig,
@@ -178,9 +182,9 @@ export interface GameRuntimeOptions {
   readonly mode?: GameMode;
   /** Rounds mode: match rules (default `TARGET_ROUNDS_RULES`). */
   readonly rules?: MatchRulesConfig;
-  /** Rounds mode: money rules and the buy menu (D-037). */
+  /** Rounds mode: money rules and the buy menu by category (D-037, D-042). */
   readonly economy?: EconomyConfig;
-  readonly buyMenu?: readonly BuyItemId[];
+  readonly buyCategories?: readonly BuyCategory[];
   /** Footsteps, bounces and bomb beeps (TASK 016). */
   readonly audio?: AudioConfig;
 }
@@ -216,6 +220,36 @@ interface TargetRuntime {
   /** Times killed this match (scoreboard). */
   deaths: number;
 }
+
+/**
+ * What one bullet, pellet, strike or blast did to a target, reported to the player once (D-042: the pellets of a shell
+ * together, by `mergeHitReports`).
+ */
+interface TargetHitReport {
+  readonly target: TargetRuntime;
+  readonly weaponId: WeaponId;
+  /** The zone of the hit that killed, otherwise of the strongest one. */
+  readonly zone: HitZone;
+  /** The largest health damage of a single hit (picks the zone). */
+  readonly strongest: number;
+  readonly damage: number;
+  readonly armorDamage: number;
+  /** The nearest hit, m. */
+  readonly distance: number;
+  /** Kill feed number of the kill, null while the target is still up. */
+  readonly killSeq: number | null;
+}
+
+const mergeHitReports = (a: TargetHitReport, b: TargetHitReport): TargetHitReport => ({
+  target: a.target,
+  weaponId: a.weaponId,
+  zone: a.killSeq === null && (b.killSeq !== null || b.strongest > a.strongest) ? b.zone : a.zone,
+  strongest: Math.max(a.strongest, b.strongest),
+  damage: a.damage + b.damage,
+  armorDamage: a.armorDamage + b.armorDamage,
+  distance: Math.min(a.distance, b.distance),
+  killSeq: a.killSeq ?? b.killSeq,
+});
 
 /** A grenade in the air or rolling: physics projectile plus the last two tick positions (interpolation). */
 interface ThrownGrenade {
@@ -303,12 +337,14 @@ export class GameRuntime {
   private bomb: BombState | null = null;
   private droppedBomb: DroppedBomb | null = null;
   private readonly economy: EconomyConfig;
-  private readonly buyMenu: readonly BuyItemId[];
+  private readonly buyCategories: readonly BuyCategory[];
   /** Rounds mode (D-037): the player's money and equipment, each squad's losses in a row, the menus. */
   private money = 0;
   private equipment: Equipment = NO_EQUIPMENT;
   private lossStreak: [number, number] = [0, 0];
   private buyMenuOpen = false;
+  /** The open category of the buy menu (index), null at its top (D-042). */
+  private buyCategory: number | null = null;
   private scoreboardOpen = false;
   private purchases = 0;
   private matchKills = 0;
@@ -374,7 +410,7 @@ export class GameRuntime {
     // Rounds start with the pistol and the knife, the rest is bought (D-037); practice has everything.
     this.loadout = options.loadout ?? (this.mode === 'rounds' ? ROUNDS_START_LOADOUT : trainingLoadout(this.settings.trainingPrimary));
     this.economy = options.economy ?? DEFAULT_ECONOMY_CONFIG;
-    this.buyMenu = options.buyMenu ?? BUY_MENU;
+    this.buyCategories = options.buyCategories ?? BUY_CATEGORIES;
     this.money = this.economy.startMoney;
     this.weaponCtx = {
       weapons: options.weapons ?? WEAPONS,
@@ -506,15 +542,38 @@ export class GameRuntime {
     this.weapons = result.state;
     if (this.state.grounded) this.walkDistance += horizontalLength(this.state.velocity) * dt;
     const query = { combat: this.combat, ignoreTargetId: LOCAL_PLAYER_ID };
+    // A shell's pellets are one shot to the player (D-042): every pellet leaves its mark and does its damage, but the
+    // wall is heard once and each target hit is reported once (hit marker, sound, last hit, kill feed).
+    const reports = new Map<TargetRuntime, TargetHitReport>();
+    const report = (): void => {
+      for (const r of reports.values()) this.reportHit(r);
+      reports.clear();
+    };
+    let shell: number | null = null;
+    let wallHeard = false;
     for (const shot of result.shots) {
-      this.shotsFired++;
-      this.lastAttackTick = this.tickCount;
-      this.lastAttackHeavy = false;
+      if (shot.shotIndex !== shell) {
+        report();
+        shell = shot.shotIndex;
+        wallHeard = false;
+        this.shotsFired++;
+        this.lastAttackTick = this.tickCount;
+        this.lastAttackHeavy = false;
+      }
       const { hit, damage } = resolveShot(shot, this.physics, query);
-      if (hit) this.recordImpact(hit);
-      if (hit && hit.targetId === null) this.sound({ kind: 'impact', surface: hit.surface }, hit.point);
-      if (hit) this.damageTarget(hit, damage, shot.armorPenetration, shot.weaponId);
+      if (!hit) continue;
+      this.recordImpact(hit);
+      if (hit.targetId === null && !wallHeard) {
+        this.sound({ kind: 'impact', surface: hit.surface }, hit.point);
+        wallHeard = true;
+      }
+      const r = this.applyHit(hit, damage, shot.armorPenetration, shot.weaponId);
+      if (r) {
+        const earlier = reports.get(r.target);
+        reports.set(r.target, earlier ? mergeHitReports(earlier, r) : r);
+      }
     }
+    report();
     for (const t of result.throws) this.throwGrenade(t);
     for (const strike of result.strikes) {
       this.strikes++;
@@ -751,9 +810,10 @@ export class GameRuntime {
   }
 
   /**
-   * The scoreboard (held key) and the buy menu (D-037): B opens and closes it where and while buying is possible;
-   * it closes by itself when that ends. While it is open a number key buys the item at that place and is not
-   * passed on as a weapon switch. Returns the weapon input for this tick.
+   * The scoreboard (held key) and the buy menu (D-037, D-042): B opens it at its categories where and while buying is
+   * possible; a number key opens a category, a number key in a category buys that item and goes back to the
+   * categories. B in a category goes back, B at the top closes; the menu closes by itself when buying ends. While it is
+   * open the number keys are not passed on as weapon switches. Returns the weapon input for this tick.
    */
   private stepMenus(ui: UiInput, weaponInput: WeaponInput): WeaponInput {
     if (!this.match) return weaponInput;
@@ -761,29 +821,57 @@ export class GameRuntime {
       this.scoreboardOpen = ui.scoreboard;
       this.hudDirty = true;
     }
-    const canBuy = this.canBuyHere();
     const wasOpen = this.buyMenuOpen;
-    this.buyMenuOpen = canBuy && (ui.buyMenuPressed ? !this.buyMenuOpen : this.buyMenuOpen);
-    if (this.buyMenuOpen !== wasOpen) {
-      this.hudDirty = true;
-      this.sound({ kind: 'buyMenu', open: this.buyMenuOpen });
+    const wasCategory = this.buyCategory;
+    if (!this.canBuyHere()) this.closeBuyMenu();
+    else if (ui.buyMenuPressed) {
+      if (!this.buyMenuOpen) this.buyMenuOpen = true;
+      else if (this.buyCategory !== null) this.buyCategory = null; // back to the categories
+      else this.closeBuyMenu();
     }
-    if (!this.buyMenuOpen || weaponInput.selectSlot === null) return weaponInput;
-    const item = this.buyMenu[weaponInput.selectSlot - 1];
-    if (item) {
-      const result = buy(item, { money: this.money, weapons: this.weapons, equipment: this.equipment }, this.buyContext(true));
-      if (result.ok) {
-        this.money = result.loadout.money;
-        this.weapons = result.loadout.weapons;
-        this.equipment = result.loadout.equipment;
-        this.purchases++;
-        this.hudDirty = true;
-        this.sound({ kind: 'buy' });
+    if (this.buyMenuOpen !== wasOpen) this.sound({ kind: 'buyMenu', open: this.buyMenuOpen });
+    if (this.buyMenuOpen && weaponInput.selectSlot !== null) {
+      const index = weaponInput.selectSlot - 1;
+      if (this.buyCategory === null) {
+        if (this.categoryItems(index).length > 0) this.buyCategory = index;
       } else {
-        this.sound({ kind: 'buyDenied' });
+        const item = this.categoryItems(this.buyCategory)[index];
+        if (item) this.buyItem(item);
       }
     }
-    return { ...weaponInput, selectSlot: null };
+    if (this.buyMenuOpen !== wasOpen || this.buyCategory !== wasCategory) this.hudDirty = true;
+    return this.buyMenuOpen ? { ...weaponInput, selectSlot: null } : weaponInput;
+  }
+
+  private closeBuyMenu(): void {
+    this.buyMenuOpen = false;
+    this.buyCategory = null;
+  }
+
+  /** The items of category `index` that the player's side may buy, in number key order (D-042). */
+  private categoryItems(index: number): readonly BuyItemId[] {
+    const category = this.buyCategories[index];
+    return category ? buyCategoryItems(category, this.playerTeam, this.weaponCtx.weapons) : [];
+  }
+
+  private get openCategoryId(): BuyCategoryId | null {
+    return this.buyMenuOpen && this.buyCategory !== null ? (this.buyCategories[this.buyCategory]?.id ?? null) : null;
+  }
+
+  /** Buys `item` (D-037); after a purchase the menu goes back to its categories (D-042). */
+  private buyItem(item: BuyItemId): void {
+    const result = buy(item, { money: this.money, weapons: this.weapons, equipment: this.equipment }, this.buyContext(true));
+    if (!result.ok) {
+      this.sound({ kind: 'buyDenied' });
+      return;
+    }
+    this.money = result.loadout.money;
+    this.weapons = result.loadout.weapons;
+    this.equipment = result.loadout.equipment;
+    this.purchases++;
+    this.hudDirty = true;
+    this.buyCategory = null;
+    this.sound({ kind: 'buy' });
   }
 
   /**
@@ -795,7 +883,7 @@ export class GameRuntime {
     this.lastBeepTick = null;
     this.placeAtSpawn();
     this.weapons = fresh ? this.freshWeapons() : this.restockedWeapons();
-    this.buyMenuOpen = false;
+    this.closeBuyMenu();
     for (const target of this.targets.values()) {
       target.health = createHealthState(this.combat, target.spawn.armor ?? 0, target.spawn.helmet ?? false);
       target.diedTick = null;
@@ -998,19 +1086,24 @@ export class GameRuntime {
     const ticks = buyTicksLeft(m, this.rules, dt);
     const loadout = { money: this.money, weapons: this.weapons, equipment: this.equipment };
     const ctx = this.buyContext(this.canBuyHere());
-    const items: BuyMenuItemHud[] = this.buyMenuOpen
-      ? this.buyMenu.map((id, i) => ({
-          key: i + 1,
-          id,
-          name: id in this.weaponCtx.weapons ? this.weaponCtx.weapons[id as WeaponId].name : null,
-          price: buyPrice(id, this.equipment, ctx),
-          refusal: buyRefusal(id, loadout, ctx),
-        }))
-      : [];
+    const atTop = this.buyMenuOpen && this.buyCategory === null;
+    const categories: BuyMenuCategoryHud[] = atTop ? this.buyCategories.map((c, i) => ({ key: i + 1, id: c.id })) : [];
+    const items: BuyMenuItemHud[] =
+      this.buyMenuOpen && this.buyCategory !== null
+        ? this.categoryItems(this.buyCategory).map((id, i) => ({
+            key: i + 1,
+            id,
+            name: id in this.weaponCtx.weapons ? this.weaponCtx.weapons[id as WeaponId].name : null,
+            price: buyPrice(id, this.equipment, ctx),
+            refusal: buyRefusal(id, loadout, ctx),
+          }))
+        : [];
     return {
       money: this.money,
       buySecondsLeft: inZone && ticks > 0 ? Math.ceil(ticks * dt - 1e-9) : null,
       menuOpen: this.buyMenuOpen,
+      category: this.openCategoryId,
+      categories,
       items,
       lastGain: this.lastGain,
       gainSeq: this.gainSeq,
@@ -1126,7 +1219,19 @@ export class GameRuntime {
       economy: this.match
         ? {
             config: this.economy,
-            menu: this.buyMenu.map((id) => ({ id, price: buyPrice(id, NO_EQUIPMENT, this.buyContext(true)) })),
+            menu: this.buyCategories.flatMap((category, c) => {
+              const keyFor = (team: Team, id: BuyItemId): number | null => {
+                const index = buyCategoryItems(category, team, this.weaponCtx.weapons).indexOf(id);
+                return index < 0 ? null : index + 1;
+              };
+              return category.items.map((id) => ({
+                id,
+                price: buyPrice(id, NO_EQUIPMENT, this.buyContext(true)),
+                category: category.id,
+                categoryKey: c + 1,
+                keys: { attack: keyFor('attack', id), defense: keyFor('defense', id) },
+              }));
+            }),
             buyZones: (this.map.buyZones ?? []).map((z) => ({ team: z.team, center: cloneVec3(z.center), size: cloneVec3(z.size) })),
           }
         : null,
@@ -1199,6 +1304,7 @@ export class GameRuntime {
             lossStreak: [this.lossStreak[0], this.lossStreak[1]],
             canBuy: this.canBuyHere(),
             menuOpen: this.buyMenuOpen,
+            menuCategory: this.openCategoryId,
             scoreboardOpen: this.scoreboardOpen,
             purchases: this.purchases,
             matchKills: this.matchKills,
@@ -1385,15 +1491,22 @@ export class GameRuntime {
     this.impactCount++;
   }
 
-  /** Applies a bullet's or a knife strike's damage to the target it hit (armor by zone, D-029). */
+  /** Applies a bullet's, a knife strike's or a blast's damage to the target it hit and tells the player. */
   private damageTarget(hit: BulletHit, damage: number, armorPenetration: number, weaponId: WeaponId): void {
+    const report = this.applyHit(hit, damage, armorPenetration, weaponId);
+    if (report) this.reportHit(report);
+  }
+
+  /**
+   * Applies damage to the target hit (armor by zone, D-029): health and armor, death (later bullets pass through the
+   * body), kill money. Returns what to report, or null if no target was hit.
+   */
+  private applyHit(hit: BulletHit, damage: number, armorPenetration: number, weaponId: WeaponId): TargetHitReport | null {
     const target = hit.targetId === null ? undefined : this.targets.get(hit.targetId);
-    if (!target || !hit.zone) return;
+    if (!target || !hit.zone) return null;
     const outcome = applyDamage(target.health, { damage, zone: hit.zone, armorPenetration }, this.combat);
     target.health = outcome.state;
-    target.hits++;
     target.lastHitTick = this.tickCount;
-    this.lastHit = { targetId: target.spawn.id, damage: outcome.healthDamage, distance: hit.distance, zone: hit.zone };
     if (outcome.killed) {
       target.diedTick = this.tickCount;
       for (const hitbox of target.hitboxes) hitbox.setEnabled(false); // later bullets pass through the body
@@ -1404,29 +1517,47 @@ export class GameRuntime {
         this.earn(killRewardFor(this.weaponCtx.weapons[weaponId], this.economy));
       }
     }
-    // Confirmation for bullets and the knife; a blast already makes its own sound.
-    const source = this.weaponCtx.weapons[weaponId];
-    if (isFirearm(source) || source.kind === 'melee') {
-      this.sound({ kind: 'hit', zone: hit.zone, armored: outcome.armorDamage > 0, killed: outcome.killed });
-    }
-    this.options.onTargetHit?.({
-      targetId: target.spawn.id,
+    return {
+      target,
+      weaponId,
       zone: hit.zone,
+      strongest: outcome.healthDamage,
       damage: outcome.healthDamage,
       armorDamage: outcome.armorDamage,
       distance: hit.distance,
-      killed: outcome.killed,
-      health: outcome.state.health,
-      armor: outcome.state.armor,
+      killSeq: outcome.killed ? this.kills : null,
+    };
+  }
+
+  /** Tells the player about a hit once: the last-hit line, the confirmation sound, the hit marker and the kill feed. */
+  private reportHit(r: TargetHitReport): void {
+    const { target, weaponId } = r;
+    const killed = r.killSeq !== null;
+    target.hits++;
+    this.lastHit = { targetId: target.spawn.id, damage: r.damage, distance: r.distance, zone: r.zone };
+    // Confirmation for bullets and the knife; a blast already makes its own sound.
+    const source = this.weaponCtx.weapons[weaponId];
+    if (isFirearm(source) || source.kind === 'melee') {
+      this.sound({ kind: 'hit', zone: r.zone, armored: r.armorDamage > 0, killed });
+    }
+    this.options.onTargetHit?.({
+      targetId: target.spawn.id,
+      zone: r.zone,
+      damage: r.damage,
+      armorDamage: r.armorDamage,
+      distance: r.distance,
+      killed,
+      health: target.health.health,
+      armor: target.health.armor,
     });
-    if (outcome.killed) {
+    if (r.killSeq !== null) {
       this.options.onKill?.({
-        seq: this.kills,
+        seq: r.killSeq,
         killerId: LOCAL_PLAYER_ID,
         victimId: target.spawn.id,
         weaponId,
-        weaponName: this.weaponCtx.weapons[weaponId].name,
-        headshot: hit.zone === 'head',
+        weaponName: source.name,
+        headshot: r.zone === 'head',
         tick: this.tickCount,
       });
     }
@@ -1483,7 +1614,7 @@ export class GameRuntime {
     zoomChanged: boolean,
   ): void {
     const after = result.state;
-    for (const shot of result.shots) this.sound({ kind: 'shot', weaponId: shot.weaponId });
+    for (const shot of result.shots) if (shot.pellet === 0) this.sound({ kind: 'shot', weaponId: shot.weaponId }); // a shell once
     for (const strike of result.strikes) this.sound({ kind: 'swing', heavy: strike.heavy });
     // The pin comes first, also when the button went down and up within one tick (grip and throw in the same step).
     if (before.grip === 0 && (after.grip > 0 || result.throws.length > 0)) this.sound({ kind: 'pin' });

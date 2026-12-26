@@ -47,8 +47,8 @@ export const buyZoneAt = (zones: readonly BuyZone[], team: Team, point: Vec3): B
 
 /**
  * Why an item cannot be bought: buying is closed here or now, not enough money, already owned (same weapon in its
- * slot, the kit), full (grenades at `maxCarry`, armor at its maximum), the wrong side (the kit is for defenders),
- * or not for sale (the bomb).
+ * slot, the kit), full (grenades at `maxCarry`, armor at its maximum), the wrong side (the kit is for defenders, a
+ * team weapon for its own side — D-042), or not for sale (the bomb).
  */
 export type BuyRefusal = 'closed' | 'money' | 'owned' | 'full' | 'team' | 'unavailable';
 
@@ -94,6 +94,7 @@ export const buyRefusal = (item: BuyItemId, loadout: Loadout, ctx: BuyContext): 
   } else {
     const def = ctx.weapons[item];
     if (isBomb(def)) return 'unavailable';
+    if (def.team !== undefined && def.team !== ctx.team) return 'team';
     if (isGrenade(def) && (weapons.grenades[item] ?? 0) >= def.maxCarry) return 'full';
     if (!isGrenade(def) && weapons.slots[def.slot] === item) return 'owned';
   }

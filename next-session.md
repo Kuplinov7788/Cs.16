@@ -3,6 +3,13 @@
 > Oxirgi yangilanish: 2026-12-18, S-010 (TASK 016, 0.12.0 — ovoz). Oldingi handoff'lar quyida "Tarix" bo'limida saqlangan.
 
 ## Keyingi vazifa
+**TASK 017.4** (2026-12-26 holati): 017.1–017.3 ✅ va push qilingan (D-042; katalog, pellet, burst, jamoa, kategoriyali menyu va UI).
+Qolgani: 017.4 — `VIEWMODEL_FOR_WEAPON` (har o'q otuvchining o'z modeli; hozir yangi kategoriyalar vaqtincha `rifle` modelida),
+HUD'da burst "×3", mashqda asosiy qurol tanlovi barcha slot-1 o'q otuvchilari (Esc panelida flex-wrap, 720p skrinshot — BR-027);
+017.5 — e2e (har kategoriyadan xarid va otish, pellet, burst), hujjatlar, 0.13.0. Foydalanuvchi qoidasi: har band tekshirilgach
+commit va `git push origin main`.
+
+Quyida — 017 boshlanishidagi reja (tarix uchun):
 **TASK 017 — Barcha qurollar** (`task.md` 017.1–017.5). Navbatni foydalanuvchi belgilagan (S-009): 016 ovoz ✅ → **017** → Phase 5
 (bot'lar). Boshlash:
 - 017.1 — reja va qaror (D-042): janr arsenali original nomlar bilan (D-009) — to'pponchalar (2–3), pistolet-pulemyotlar (2), drobovik

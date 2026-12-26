@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   BUY_CATEGORIES,
   BUY_CATEGORY_IDS,
-  BUY_MENU,
   CONTROL_ACTIONS,
   WEAPON_IDS,
   buyCategoryItems,
@@ -18,7 +17,6 @@ import {
   ROUNDS_START_LOADOUT,
   WEAPONS,
   isEquipmentId,
-  validateBuyMenu,
   validateEconomyConfig,
   DEFAULT_KEY_BINDINGS,
   DEFAULT_MAP_RULES,
@@ -246,22 +244,6 @@ describe('economy (D-037)', () => {
     );
   });
 
-  it('the buy menu: known items, each with a number key and a price; armor is not in it yet', () => {
-    expect(validateBuyMenu(BUY_MENU)).toEqual([]);
-    for (const item of BUY_MENU) {
-      expect(isEquipmentId(item)).toBe(false);
-      if (!isEquipmentId(item)) expect(WEAPONS[item].price).toBeGreaterThan(0);
-    }
-    expect(validateBuyMenu([])).toEqual(['the buy menu is empty']);
-    expect(validateBuyMenu(['lochin_ar7', 'lochin_ar7'])).toEqual(['the buy menu repeats an item']);
-    expect(validateBuyMenu(['lochin_ar7', 'burgut_sr1', 'qalqon_p9', 'guldurak_he', 'chaqin_fb', 'tuman_sg'])).toEqual([
-      'the buy menu has more items than number keys (5)',
-    ]);
-    expect(validateBuyMenu(['bazooka' as never])).toEqual(['unknown buy item "bazooka"']);
-    expect(DEFAULT_ECONOMY_CONFIG.equipmentPrice.vest).toBeGreaterThan(0);
-    expect(DEFAULT_COMBAT_CONFIG.maxArmor).toBeGreaterThan(0);
-  });
-
   it('the buy menu by category (D-042): every gun for sale in one place, at most 5 per side in each category', () => {
     expect(validateBuyCategories(BUY_CATEGORIES)).toEqual([]);
     expect(BUY_CATEGORIES.map((c) => c.id)).toEqual([...BUY_CATEGORY_IDS]);
@@ -274,6 +256,10 @@ describe('economy (D-037)', () => {
     // The same key buys each side's own rifle.
     expect(buyCategoryItems(rifles, 'attack').indexOf('lochin_ar7')).toBe(buyCategoryItems(rifles, 'defense').indexOf('sunqor_m4'));
     for (const c of BUY_CATEGORIES) for (const item of c.items) if (!isEquipmentId(item)) expect(WEAPONS[item].kind).not.toBe('bomb');
+    // Armor and the kit have their prices and rules, but wait for a reason to buy them (Phase 5, D-037).
+    expect(listed.some((item) => isEquipmentId(item))).toBe(false);
+    expect(DEFAULT_ECONOMY_CONFIG.equipmentPrice.vest).toBeGreaterThan(0);
+    expect(DEFAULT_COMBAT_CONFIG.maxArmor).toBeGreaterThan(0);
   });
 
   it('the categorised menu validator reports mistakes', () => {

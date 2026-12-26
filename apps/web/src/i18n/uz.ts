@@ -1,4 +1,5 @@
 import type { MapId } from '@tactical/game-logic';
+import type { BuyCategoryId } from '@tactical/shared';
 
 /** Map names and one-line descriptions for the menus; every registered map needs one (typecheck, D-038). */
 const maps = {
@@ -15,6 +16,15 @@ const maps = {
     hint: "Dengiz bo'yidagi qishloq, tor ko'chalar: A — bandargoh (yuk supasi), B — zaytun hovlisi (juvoz), markazda maydon, sharqda sohil yo'li. 5 ta himoyachi nishon",
   },
 } as const satisfies Record<MapId, { readonly name: string; readonly hint: string }>;
+
+/** Buy menu categories (D-042); every category needs a name (typecheck). */
+const buyCategories = {
+  pistols: "To'pponchalar",
+  heavy: "Og'ir qurollar",
+  smgs: 'Pistolet-pulemyotlar',
+  rifles: 'Miltiqlar',
+  grenades: 'Granatalar',
+} as const satisfies Record<BuyCategoryId, string>;
 
 /** UI strings (Uzbek, Latin). Game code never hardcodes visible text. */
 export const uz = {
@@ -69,7 +79,10 @@ export const uz = {
     buyHint: 'B — xarid',
     menuTitle: 'Xarid',
     menuClose: 'B — yopish',
+    menuBack: 'B — orqaga',
     menuHint: 'Raqam — sotib olish',
+    menuCategoryHint: "Raqam — bo'lim",
+    categories: buyCategories,
     refusals: {
       closed: 'xarid yopiq',
       money: 'pul yetmaydi',
@@ -112,7 +125,7 @@ export const uz = {
     grenade: "Granata: chap — uzoqqa, o'ng — yaqinga (qo'yib yuborganda otiladi)",
     grenadeKey: "Granata qo'lda",
     lastWeapon: 'Oldingi qurol',
-    buyMenu: "Xarid menyusi (raundlarda, spawn atrofida, raund boshida): ochiq paytda 1–5 — sotib olish",
+    buyMenu: "Xarid menyusi (raundlarda, spawn atrofida, raund boshida): raqam — bo'lim, yana raqam — sotib olish; B — orqaga",
     scoreboard: 'Hisob jadvali (raundlarda, bosib turing)',
   },
   overlay: {

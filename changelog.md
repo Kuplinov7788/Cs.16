@@ -3,7 +3,16 @@
 Format: [Keep a Changelog](https://keepachangelog.com/), versiyalash: SemVer (`0.x` — prototip davri).
 
 ## [Unreleased]
+### Added
+- **Barcha qurollar (TASK 017, D-042), 1-qism:** 8 ta yangi qurol katalogda (Uchqun P-3, Bars D-50, Shamol S-5, Bo'ron S-9, To'fon
+  D-12, Sunqor M-4, Kalxat SR-2, Ajdar MG-1) ovozlari bilan; drobovik bir o'qda 9 ta pellet otadi (har biri iz qoldiradi, nishonga
+  bitta tegish va bitta kill feed); Uchqun P-3 bir bosishda 3 ta o'q (burst); AR-7 — hujumchilarniki, M-4 — himoyachilarniki.
+- **Xarid menyusi bo'limlar bilan:** B — bo'limlar (To'pponchalar, Og'ir qurollar, Pistolet-pulemyotlar, Miltiqlar, Granatalar),
+  raqam — bo'lim, yana raqam — sotib olish (keyin yana bo'limlar: B 4 1, 5 1); bo'limda B — orqaga, yuqorida B — yopish. Boshqa
+  tomonning quroli ko'rinmaydi.
+- Testlar 410 → 431, e2e 133 → 134.
 ### Fixed
+- E2E: portlashdan keyin 2-raundni kutish sekin kadrlarda vaqtidan oldin tugardi (BR-031).
 - Mashq rejimida (bomba yo'q) saytlar yerga chizilmaydi — bomba yo'q joyda bo'yalgan sayt "qo'yish buzilgan" degan taassurot berardi.
 - `npm run test:hooks` Node 22–24 da ham ishlaydi (papka o'rniga `scripts/hooks/*.test.mjs`; avval faqat Node 26 da) — BR-029.
 ### Changed

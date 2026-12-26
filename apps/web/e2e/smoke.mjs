@@ -899,17 +899,34 @@ const run = async () => {
       `z ${fmt(s.position.z)}`,
     );
 
-    // ---- Buying (TASK 012, D-037): B opens the menu in the freeze time, 1 buys the rifle; Tab shows the scoreboard ----
+    // ---- Buying (TASK 012, D-037, D-042): B opens the categories in the freeze time, then the rifles, then the rifle;
+    // Tab shows the scoreboard. The keys come from the game's own menu (debug config), not copied here.
+    const rifleEntry = economyCfg.menu.find((item) => item.id === 'lochin_ar7');
+    const rifleKey = rifleEntry?.keys.attack ?? null;
+    if (!rifleEntry || rifleKey === null) throw new Error('The rifle is not in the attackers\' buy menu.');
+    const menu = page.getByTestId('buy-menu');
+    const menuCategory = async () => menu.getAttribute('data-category');
     await page.keyboard.press('KeyB');
-    const menuShown = await becomesVisible(page.getByTestId('buy-menu'));
-    const rifleLine = page.getByTestId('buy-item-1');
+    const menuShown = await becomesVisible(menu);
+    const riflesLine = page.getByTestId(`buy-category-${rifleEntry.categoryKey}`);
     check(
-      'B opens the buy menu: 1 — Lochin AR-7 with its price, affordable',
-      menuShown && String(await rifleLine.textContent()).includes('Lochin AR-7') && (await rifleLine.getAttribute('data-refusal')) === '',
+      `B opens the buy menu at its categories: ${rifleEntry.categoryKey} — rifles`,
+      menuShown && (await menuCategory()) === '' && String(await riflesLine.textContent()).includes('Miltiqlar') &&
+        (await page.getByTestId('buy-category-1').count()) === 1,
+      String(await riflesLine.textContent()),
+    );
+    await page.screenshot({ path: join(artifactsDir, '28-buy-categories.png') });
+    await page.keyboard.press(`Digit${rifleEntry.categoryKey}`);
+    const rifleLine = page.getByTestId(`buy-item-${rifleKey}`);
+    const inRifles = await page.waitForFunction(() => document.querySelector('[data-testid="buy-menu"]')?.getAttribute('data-category') === 'rifles', null, { timeout: 3_000 }).then(() => true, () => false);
+    check(
+      `${rifleEntry.categoryKey} opens the rifles: ${rifleKey} — Lochin AR-7 with its price, affordable; no weapon switch`,
+      inRifles && String(await rifleLine.textContent()).includes('Lochin AR-7') && (await rifleLine.getAttribute('data-refusal')) === '' &&
+        (await snap()).weapon?.id === 'qalqon_p9',
       String(await rifleLine.textContent()),
     );
     await page.screenshot({ path: join(artifactsDir, '19-buy-menu.png') });
-    await page.keyboard.press('Digit1');
+    await page.keyboard.press(`Digit${rifleKey}`);
     const bought = await waitSnap(() => {
       const w = window.__TACTICAL_DEBUG__.snapshot().weapon;
       return w?.id === 'lochin_ar7' && !w.deploying;
@@ -917,18 +934,23 @@ const run = async () => {
     s = await snap();
     const boughtAmmo = { magazine: s.weapon?.magazine, reserve: s.weapon?.reserve };
     check(
-      '1 buys the rifle: drawn, money down by its price',
-      bought && s.economy?.money === afterRound1 - priceOf('lochin_ar7') && (await text('money')) === `$${afterRound1 - priceOf('lochin_ar7')}`,
-      `${s.weapon?.id} · ${s.economy?.money} · ${await text('money')}`,
+      `${rifleKey} buys the rifle: drawn, money down by its price, the menu back at its categories`,
+      bought && s.economy?.money === afterRound1 - priceOf('lochin_ar7') && (await text('money')) === `$${afterRound1 - priceOf('lochin_ar7')}` &&
+        s.economy?.menuCategory === null && (await menuCategory()) === '',
+      `${s.weapon?.id} · ${s.economy?.money} · ${await text('money')} · ${s.economy?.menuCategory}`,
     );
-    check('pressing 1 again: already owned, nothing spent', await (async () => {
-      await page.keyboard.press('Digit1');
+    check('buying it again: already owned, nothing spent', await (async () => {
+      await page.keyboard.press(`Digit${rifleEntry.categoryKey}`);
+      await page.waitForFunction(() => document.querySelector('[data-testid="buy-menu"]')?.getAttribute('data-category') === 'rifles', null, { timeout: 3_000 }).catch(() => {});
+      await page.keyboard.press(`Digit${rifleKey}`);
       await sleep(200);
       return (await snap()).economy?.purchases === 1 && (await rifleLine.getAttribute('data-refusal')) === 'owned';
     })());
-    await page.keyboard.press('KeyB');
-    const menuClosed = await page.getByTestId('buy-menu').waitFor({ state: 'hidden', timeout: 3_000 }).then(() => true, () => false);
-    check('B closes the buy menu', menuClosed && (await snap()).economy?.menuOpen === false);
+    await page.keyboard.press('KeyB'); // back to the categories
+    const backAtTop = await page.waitForFunction(() => document.querySelector('[data-testid="buy-menu"]')?.getAttribute('data-category') === '', null, { timeout: 3_000 }).then(() => true, () => false);
+    await page.keyboard.press('KeyB'); // closes
+    const menuClosed = await menu.waitFor({ state: 'hidden', timeout: 3_000 }).then(() => true, () => false);
+    check('B in a category goes back, B at the top closes the menu', backAtTop && menuClosed && (await snap()).economy?.menuOpen === false);
     await page.keyboard.down('Tab');
     const boardShown = await becomesVisible(page.getByTestId('scoreboard'));
     const ownRow = await page.getByTestId('scoreboard-row-player').locator('td').allTextContents();
@@ -1093,13 +1115,15 @@ const run = async () => {
         (roundSounds.roundEnd ?? 0) >= 2,
       JSON.stringify(roundSounds),
     );
+    // Game time, not wall time: after the blast the software renderer draws slow frames (fireball, falling targets redraw
+    // the shadow map) and the fixed timestep falls behind the clock (BR-031) — a generous limit, it only matters when slow.
     const bombBack = await waitSnap(
       () => {
         const v = window.__TACTICAL_DEBUG__.snapshot();
         return v.match?.round === 2 && v.bomb?.status === 'carried';
       },
       undefined,
-      rules.roundEndSeconds * 1000 + 2_000,
+      rules.roundEndSeconds * 1000 + 10_000,
     );
     check('round 2 gives the bomb back to the player', bombBack, JSON.stringify((await snap()).bomb));
     s = await snap();

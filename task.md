@@ -292,9 +292,11 @@
 - [x] 017.2 `shared`: kategoriyalar (`smg`, `shotgun`, `machinegun`), `pellets`/`pelletSpreadDeg`, `burst` rejimi, `team`, 8 ta qurol
       katalogda (+ ovozlari), kill mukofotlari, `BUY_CATEGORIES` + `buyCategoryItems` + validator; testlar 410 → 418 (mutatsiyalar qizil).
       Runtime hali eski tekis `BUY_MENU` da, yangi modellar o'rniga vaqtincha yaqin model (017.3–017.4 da almashadi)
-- [ ] 017.3 `game-logic` + runtime: pellet'lar (deterministik), burst navbati, jamoa bo'yicha xarid, kategoriyali menyu holati (B — orqaga/
-      yopish), pellet zarbasi bitta hit marker/kill feed, HUD/debug; testlar
-- [ ] 017.4 Ko'rinish: har o'q otuvchining birinchi shaxs modeli, ovozlari, menyu UI (kategoriyalar), HUD "×3", mashqda qurol tanlovi
+- [x] 017.3 `game-logic` + runtime: pellet'lar (deterministik), burst navbati, jamoa bo'yicha xarid, kategoriyali menyu holati (B — orqaga/
+      yopish), pellet zarbasi bitta hit marker/kill feed, HUD/debug; testlar 418 → 431, e2e 133 → 134 (mutatsiyalar: game-logic 7/7,
+      runtime 12/12 qizil). Menyu UI (kategoriyalar) shu yerga olindi — HUD shakli o'zgargani uchun eski menyu bo'sh ko'rinardi. Tekis
+      `BUY_MENU` olib tashlandi
+- [ ] 017.4 Ko'rinish: har o'q otuvchining birinchi shaxs modeli, HUD "×3", mashqda qurol tanlovi (ovozlar — 017.2 da)
 - [ ] 017.5 E2E (har kategoriyadan xarid va otish, drobovik pellet'lari, burst), hujjatlar, 0.13.0
 
 ### Phase 4 — funksiyalar ro'yxati

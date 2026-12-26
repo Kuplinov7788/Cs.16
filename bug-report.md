@@ -206,6 +206,18 @@ test (mutatsiya bilan tekshirildi).
 - **Fayl:** `GameRuntime.ts` (`bombsiteMarkers`). Bomba yo'q rejimda sayt belgisi "qo'yish buzilgan" taassurotini berardi (MASTER_PROMPT §4.7).
 - **Tuzatildi:** belgilar faqat bomba bo'lganda (`bombDef`); runtime testi `bombsiteMarkers` → `[]` (mashq), e2e 133/133.
 
+## TASK 017 davomida topilgan (2026-12-26)
+
+#### BR-031 — E2E: portlashdan keyin 2-raundni real vaqt bilan kutish · tasdiqlangan (1/4) · Tuzatildi (017.3)
+- **Fayl:** `apps/web/e2e/smoke.mjs` ("round 2 gives the bomb back to the player").
+- **Qayta hosil qilish:** `next start` da 4 ishga tushirishdan 1 tasida FAIL — bomba hali `exploded`; keyingi tekshiruv (portlash g'alabasi
+  puli, $4550) o'tgan, ya'ni raund natijasi to'g'ri, faqat 2-raund kutish oynasiga sig'magan. Qolgan 3 tasi va `next dev` — PASS.
+- **Sabab:** tekshiruv `roundEndSeconds` + 2 s real vaqt kutardi; portlashdan keyin dasturiy renderer (swiftshader) og'ir kadrlarni
+  chizadi (olov shari, yiqilayotgan nishonlar soya xaritasini qayta chizadi — D-027) va fixed timestep kadrga 8 tick bilan cheklangani
+  uchun o'yin vaqti real vaqtdan orqada qoladi. Avvaldan bor poyga (TASK 017 kodi bu bo'limga tegmaydi), mashina yuklanganda ko'rinadi.
+  O'yin xatosi emas.
+- **Tuzatildi:** kutish chegarasi `roundEndSeconds` + 10 s (faqat sekin holatda uzoqroq kutadi).
+
 ### Ochiq (TASK 005 qoldig'i)
 | ID | Severity | Nima qoladi |
 |---|---|---|

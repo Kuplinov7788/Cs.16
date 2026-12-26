@@ -165,7 +165,10 @@ nomlaydi (`./maps/index.ts`) va faqat o'chiriladigan TS sintaksisi (`erasableSyn
    bomba fizikasi va olish), so'ng `stepMatch({ alive, bomb })`; `detonation` → `detonateBomb()` (zarar, katta portlash).
    Render: `BombView` (sayt belgisi — `bombsiteMarkers`, yerdagi bomba — `getBombPose`), HUD: `BombPanel`.
    Iqtisod (D-037): tick'da qurol inputidan keyin `stepMenus(sampleUi())` — Tab (scoreboard), B (menyu faqat `buyTicksLeft > 0` va
-   o'z buy zone'ida, aks holda yopiladi); menyu ochiq bo'lsa raqam `buy()` ga ketadi va `stepWeapons` ga `selectSlot: null`.
+   o'z buy zone'ida, aks holda yopiladi); menyu ochiq bo'lsa raqam kategoriyani ochadi yoki uning bandini `buy()` qiladi (D-042:
+   `BUY_CATEGORIES`, tomon bo'yicha `buyCategoryItems`; B — orqaga/yopish) va `stepWeapons` ga `selectSlot: null`.
+   Drobovik (D-042): bitta patron — bir xil `shotIndex` li N ta o'q; har biri `resolveShot` → `applyHit` (zarar, iz), nishonga xabar
+   (`reportHit`: last hit, tegish ovozi, hit marker, kill feed) patron bo'yicha bir marta (`mergeHitReports`).
    Pul: `damageTarget` (o'lim → `killRewardFor`), plant tugaganda `plantReward`, `roundEnd` → `payRound` (`roundPayout` ikkala
    guruhga, pul faqat o'yinchiga). `roundStart` → `resetRound(fresh)`: yangi match/halftime — yangi loadout va boshlang'ich pul,
    aks holda `restockWeapons`. HUD: `round.economy` (pul, buy vaqti, menyu bandlari rad sababi bilan), `round.scoreboard`.

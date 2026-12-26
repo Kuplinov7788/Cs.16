@@ -593,3 +593,46 @@ Tartib: kichik → tooling → server to'sig'i → xavfsizlik → fizika. Har tu
   (boundaries 152 fayl, typecheck, test 410/410, `test:hooks` 11/11, `check:node`, build) · `lint` ✅ 0. E2E ishga tushirilmadi —
   kod o'zgarmagan, faqat `.md`.
 - `AI_MEMORY.md` dagi eskirgan repo yo'li (`~/Desktop/counter 1.6`) → `~/Desktop/Cs.16`.
+
+## S-012 (davomi) · 2026-12-26 · TASK 017 — barcha qurollar (017.1–017.3)
+
+### Q-047 — Boshlash asosi
+- Foydalanuvchi: **"ishni davom etiraver, har bir task bajarilganda GitHub'ga push qil"** → `next-session.md` dagi TASK 017; har
+  `task.md` bandi tekshirilgach commit va `git push origin main` (Claude memory'ga ish qoidasi sifatida yozildi).
+- Qonun bo'yicha 12 hujjat har siqilishdan keyin qaytadan to'liq o'qildi (hook, D-036).
+- Texnik tanlovlar o'zimniki (D-042): 8 ta qurol va balans jadvali, pellet/burst modeli, 5 kategoriyali menyu, jamoa qurollari.
+
+### Q-048 — 017.1–017.2 (`0291b6c`, `969562b`)
+- 017.1: D-042 va `task.md` rejasi. 017.2: `shared` — `burst` rejimi, `pellets`/`pelletSpreadDeg`, `team`, 3 yangi kategoriya,
+  8 qurol + ovozlari, kill mukofotlari, `BUY_CATEGORIES` + `buyCategoryItems` + `validateBuyCategories`; validator yangi qoidalari
+  (pellet butun ≥ 1, pellet > 1 → konus > 0, burst config ↔ burst rejimi, burst ≤ magazin).
+- **Dalil:** `npm run verify` ✅ (boundaries 152 fayl, typecheck, test 418: web 149, shared 53, game-logic 170, physics 46;
+  `test:hooks` 11/11, `check:node`, build), lint 0. Shared testlaridagi o'z xatoim: `pellets: 0` uchun ikkinchi xato kutilgan — bitta.
+
+### Q-049 — 017.3: pellet'lar, burst, jamoa, kategoriyali menyu
+- **game-logic:** `stepWeapons` — bitta patron N ta `ShotRequest` (bir xil `shotIndex`, `pellet` indeksi; konus ichida tekis disk:
+  radius `sqrt(hashUnit(…, 2+2p))`, burchak `hashUnit(…, 3+2p)`), `burstQueue` (bosish navbatni boshlaydi, interval, keyin
+  `fireIntervalSeconds` pauza; almashtirish/reload/magazin tugashi bekor qiladi); `buy` — boshqa tomon quroli `team` bilan rad.
+- **Runtime:** kategoriyali menyu (`buyCategory`, B — ochish / orqaga / yopish, raqam — kategoriya, keyin xarid va yana
+  kategoriyalar; tomonga bo'sh kategoriya ochilmaydi); zarar `applyHit` + `reportHit` ga bo'lindi — patron pellet'lari bitta
+  `TargetHitReport` ga yig'iladi (zarar yig'indisi, eng yaqin masofa, o'ldirgan yoki eng kuchli zona, kill bir marta); devorga
+  tegish ovozi, `shot` ovozi va `shotsFired` — patronga bitta, iz — har pellet'ga. HUD: `category`, `categories`; debug:
+  `menuCategory`, menyu bandlari kategoriya va tomon tugmalari bilan (e2e tugmalarni o'yindan o'qiydi, BR-024 ruhida).
+- **UI:** menyu yuqorida kategoriyalar ("Raqam — bo'lim · B — yopish"), ichida bandlar ("B — orqaga"); `uz.economy.categories`
+  (`Record<BuyCategoryId, string>` — typecheck talab qiladi). Tekis `BUY_MENU` va `validateBuyMenu` olib tashlandi.
+- **Mutatsiyalar:** game-logic 7/7 qizil — pellet radius va burchak tuzi umumiy bo'lsa (**ikkalasi avval yashil qoldi**: test faqat
+  konus ichida va farqli ekanini ko'rardi → baseDeg 0 da radius va burchaklar har xil testi qo'shildi), burst davom etmasa, reload'da
+  saqlansa, pauzasiz, pellet e'tiborsiz, jamoa tekshiruvisiz. Runtime 12/12 qizil — pellet'lar alohida xabar qilinsa, devor ovozi
+  yoki `shot` ovozi har pellet'ga, zarar yig'ilmasa, keyingi pellet o'ldirsa kill yo'qolsa, B kategoriyada yopsa, xariddan keyin
+  kategoriyada qolsa, menyu/debug tomonni e'tiborsiz qoldirsa, kategoriyalar ichkarida ham ko'rinsa; **ikkitasi avval yashil qoldi**:
+  bo'sh kategoriya ochilishi (standart menyuda bo'sh kategoriya yo'q — validator) → o'z kategoriyalari bilan test; yopilganda
+  kategoriya saqlanishi → zonadan chiqib qaytib B bosish testi.
+- **O'z xatoim (test bilan):** burst pauzasi testi 0.45 s ni aniq kutgan — tick qoldig'i bilan 0.4375 → ±1 tick.
+- **E2E poygasi (BR-031, testniki):** ikkinchi `test:e2e` da "round 2 gives the bomb back" FAIL (1/4 ishga tushirish) — portlashdan keyin
+  o'yin vaqti real vaqtdan orqada qoladi; keyingi pul tekshiruvi o'tgan. 2 marta qayta: 134/134. Kutish chegarasi kengaytirildi →
+  `test:e2e` 134/134.
+- Skrinshotlar ko'rildi: `28-buy-categories` (5 kategoriya, maslahat), `19-buy-menu` ("Xarid · Miltiqlar": AR-7, SR-2, SR-1 — M-4
+  hujumchiga ko'rinmaydi, "B — orqaga").
+- **Yakuniy:** `npm run verify` ✅ (boundaries 152 fayl, typecheck + scripts, 431 test: web 155, shared 52, game-logic 178,
+  game-physics 46; `test:hooks` 11/11, `check:node`, build), lint 0, `test:e2e` 134/134 (4 ishga tushirishdan 3 tasi; 1 tasi BR-031, tuzatishdan keyin qayta — quyida), `test:e2e:dev` 134/134.
+- Avtomatik tekshirilmagan: drobovik va burst "hissi" (konus kengligi, so'nish, pauza) — o'yinda sinab sozlanadi.

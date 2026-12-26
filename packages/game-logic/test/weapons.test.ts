@@ -229,6 +229,94 @@ describe('stepWeapons — switching', () => {
   });
 });
 
+describe('shotgun pellets and burst fire (D-042)', () => {
+  const SHOTGUN = WEAPONS.tofon_d12;
+  const BURST = WEAPONS.uchqun_p3;
+  const armed = (): WeaponsState => createWeaponsState(['tofon_d12', 'uchqun_p3', 'tig_knife'], WEAPONS);
+  const withPistol = (): WeaponsState => ({ ...armed(), active: 2 });
+  const press = input({ attack: true, attackPressed: true });
+  const view = viewDirection(aim.yaw, aim.pitch);
+
+  it('one press of the shotgun fires one shell: its pellets share the shot index, each with its own number', () => {
+    const r = stepWeapons(armed(), press, aim, ctx, DT);
+    expect(r.shots.length).toBe(SHOTGUN.pellets);
+    expect(r.shots.map((s) => s.pellet)).toEqual([...Array(SHOTGUN.pellets).keys()]);
+    expect(new Set(r.shots.map((s) => s.shotIndex))).toEqual(new Set([0]));
+    for (const s of r.shots) expect(s.damage).toBe(SHOTGUN.damage);
+    expect(r.state.ammo.tofon_d12!.magazine).toBe(SHOTGUN.magazineSize - 1);
+    expect(r.state.shotCounter).toBe(1);
+    // Holding the trigger does not pump the next shell: semi-automatic.
+    expect(run(r.state, 1, () => input({ attack: true })).shots.length).toBe(0);
+  });
+
+  it('the pellets scatter inside the cone around the view, differently from each other, the same for the same seed', () => {
+    const shots = stepWeapons(armed(), press, aim, ctx, DT).shots;
+    const limit = inaccuracyFor(SHOTGUN, aim, DEFAULT_MOVEMENT_CONFIG) + degToRad(SHOTGUN.pelletSpreadDeg) + 1e-9;
+    const angles = shots.map((s) => angleBetween(s.direction, view));
+    for (const a of angles) expect(a).toBeLessThanOrEqual(limit);
+    // They really spread: the widest pellet is well outside the single-bullet cone.
+    expect(Math.max(...angles)).toBeGreaterThan(degToRad(SHOTGUN.pelletSpreadDeg) / 2);
+    const keys = new Set(shots.map((s) => `${s.direction.x.toFixed(6)},${s.direction.y.toFixed(6)}`));
+    expect(keys.size).toBe(shots.length);
+    const again = stepWeapons(armed(), press, aim, ctx, DT).shots;
+    expect(again.map((s) => s.direction)).toEqual(shots.map((s) => s.direction));
+    const other = stepWeapons(armed(), press, aim, { ...ctx, seed: 777 }, DT).shots;
+    expect(other.map((s) => s.direction)).not.toEqual(shots.map((s) => s.direction));
+  });
+
+  it('each pellet has its own distance and direction from the shell centre (a filled disc, not a ring or a line)', () => {
+    // Without the shot's own inaccuracy the shell centre is the view itself (yaw 0, pitch 0: right +X, up +Y).
+    const exact = { ...ctx, weapons: { ...WEAPONS, tofon_d12: { ...SHOTGUN, spread: { ...SHOTGUN.spread, baseDeg: 0 } } } };
+    const shots = stepWeapons(armed(), press, aim, exact, DT).shots;
+    const radii = shots.map((s) => angleBetween(s.direction, view));
+    const turns = shots.map((s) => Math.atan2(s.direction.y, s.direction.x));
+    for (const r of radii) expect(r).toBeLessThanOrEqual(degToRad(SHOTGUN.pelletSpreadDeg) + 1e-9);
+    expect(new Set(radii.map((r) => r.toFixed(5))).size).toBe(shots.length);
+    expect(new Set(turns.map((t) => t.toFixed(5))).size).toBe(shots.length);
+  });
+
+  it('single-bullet weapons are untouched: one shot per round, pellet 0', () => {
+    const r = stepWeapons(fresh(), press, aim, ctx, DT);
+    expect(r.shots.length).toBe(1);
+    expect(r.shots[0]!.pellet).toBe(0);
+  });
+
+  it('burst: one press fires the whole burst at its interval even after letting go, then waits for the next press', () => {
+    let tick = 0;
+    const r = run(withPistol(), 1.5, (i) => (tick = i) === 0 ? press : EMPTY_WEAPON_INPUT);
+    expect(tick).toBeGreaterThan(0);
+    expect(r.shots.length).toBe(BURST.burst.shots);
+    const gaps = r.shotTicks.slice(1).map((t, i) => (t - r.shotTicks[i]!) * DT);
+    for (const g of gaps) expect(Math.abs(g - BURST.burst.intervalSeconds)).toBeLessThan(DT);
+    expect(r.state.ammo.uchqun_p3!.magazine).toBe(BURST.magazineSize - BURST.burst.shots);
+    expect(r.state.burstQueue).toBe(0);
+  });
+
+  it('holding the trigger is one burst; clicking all the time is held back by the pause between bursts', () => {
+    expect(run(withPistol(), 1.5, (i) => (i === 0 ? press : input({ attack: true }))).shots.length).toBe(BURST.burst.shots);
+    const spam = run(withPistol(), 1, () => press);
+    const cycle = (BURST.burst.shots - 1) * BURST.burst.intervalSeconds + BURST.fireIntervalSeconds;
+    expect(spam.shots.length).toBe(BURST.burst.shots * Math.ceil(1 / cycle));
+    const pause = (spam.shotTicks[BURST.burst.shots]! - spam.shotTicks[BURST.burst.shots - 1]!) * DT;
+    expect(Math.abs(pause - BURST.fireIntervalSeconds)).toBeLessThan(DT); // whole ticks, the fraction carried over
+  });
+
+  it('switching away, reloading or running dry ends the burst', () => {
+    const started = stepWeapons(withPistol(), press, aim, ctx, DT).state;
+    expect(started.burstQueue).toBe(BURST.burst.shots - 1);
+    const switched = run(started, 1, (i) => (i === 0 ? input({ selectSlot: 1 }) : i === 70 ? input({ selectSlot: 2 }) : EMPTY_WEAPON_INPUT));
+    expect(switched.shots.length).toBe(0);
+    expect(switched.state.ammo.uchqun_p3!.magazine).toBe(BURST.magazineSize - 1);
+    const reloaded = run(started, 0.3, (i) => (i === 0 ? input({ reloadPressed: true }) : EMPTY_WEAPON_INPUT));
+    expect(reloaded.shots.length).toBe(0);
+    expect(reloaded.state.burstQueue).toBe(0);
+    const almostEmpty = { ...withPistol(), ammo: { ...withPistol().ammo, uchqun_p3: { magazine: 2, reserve: 0 } } };
+    const dry = run(almostEmpty, 1, (i) => (i === 0 ? press : EMPTY_WEAPON_INPUT));
+    expect(dry.shots.length).toBe(2);
+    expect(dry.state.burstQueue).toBe(0);
+  });
+});
+
 describe('resolveShot', () => {
   const shot: ShotRequest = {
     weaponId: 'lochin_ar7',
@@ -239,6 +327,7 @@ describe('resolveShot', () => {
     falloffPer10m: 0.97,
     rangeMeters: 150,
     shotIndex: 0,
+    pellet: 0,
   };
   const worldReturning = (hit: BulletHit | null) => {
     const calls: { max: number; ignore: string | undefined }[] = [];

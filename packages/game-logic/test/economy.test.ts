@@ -224,6 +224,23 @@ describe('buying (D-037)', () => {
     expect(l.money).toBe(5000 - 2 * WEAPONS.chaqin_fb.price - WEAPONS.guldurak_he.price);
   });
 
+  it('team rifles (D-042): each side buys only its own; the rest of the arsenal is for both, slot 1 or 2', () => {
+    const rich = start(12_000);
+    expect(buy('sunqor_m4', rich, ctx())).toEqual({ ok: false, reason: 'team' });
+    expect(buyRefusal('lochin_ar7', rich, ctx({ team: 'defense' }))).toBe('team');
+    expect(buyRefusal('sunqor_m4', rich, ctx({ team: 'defense' }))).toBeNull();
+    // The side comes before the money: a poor attacker is told it is not their rifle.
+    expect(buyRefusal('sunqor_m4', start(0), ctx())).toBe('team');
+    const m4 = bought('sunqor_m4', rich, ctx({ team: 'defense' }));
+    expect(m4.weapons.slots[1]).toBe('sunqor_m4');
+    for (const id of ['shamol_s5', 'tofon_d12', 'ajdar_mg1', 'kalxat_sr2'] as const) {
+      for (const team of ['attack', 'defense'] as const) expect(buyRefusal(id, rich, ctx({ team })), `${id} ${team}`).toBeNull();
+    }
+    const p3 = bought('uchqun_p3', rich);
+    expect(p3.weapons.slots[2]).toBe('uchqun_p3'); // replaces the start pistol
+    expect(p3.weapons.ammo.qalqon_p9).toBeUndefined();
+  });
+
   it('outside the buy zone or after the buy time nothing can be bought, not even what is affordable', () => {
     expect(buy('guldurak_he', start(5000), ctx({ open: false }))).toEqual({ ok: false, reason: 'closed' });
     expect(buyRefusal('lochin_ar7', start(0), ctx({ open: false }))).toBe('closed');
@@ -277,6 +294,7 @@ describe('weapons kept from round to round (D-037)', () => {
       deployRemaining: 0.4,
       zoomLevel: 1,
       burstShots: 7,
+      burstQueue: 2,
       grip: 1,
     };
     const r = restockWeapons(s, WEAPONS);
@@ -284,7 +302,7 @@ describe('weapons kept from round to round (D-037)', () => {
     expect(r.ammo.qalqon_p9).toEqual({ magazine: WEAPONS.qalqon_p9.magazineSize, reserve: WEAPONS.qalqon_p9.reserveAmmo });
     expect(r.grenades).toEqual({ guldurak_he: 0, chaqin_fb: 1 });
     expect(r.slots[4]).toBe('chaqin_fb'); // the empty HE is no longer selected
-    expect(r).toMatchObject({ active: 1, previous: null, reloadRemaining: 0, deployRemaining: 0, zoomLevel: 0, burstShots: 0, grip: 0 });
+    expect(r).toMatchObject({ active: 1, previous: null, reloadRemaining: 0, deployRemaining: 0, zoomLevel: 0, burstShots: 0, burstQueue: 0, grip: 0 });
     const noneLeft = restockWeapons({ ...s, grenades: { guldurak_he: 0, chaqin_fb: 0 } }, WEAPONS);
     expect(noneLeft.slots[4]).toBeUndefined();
   });
